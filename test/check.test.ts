@@ -3,8 +3,8 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
-// A check with the skill on canned files: the board and listings before it, and as it left them. A model's trial wrote them; the
-// cards' words were since corrected by hand to what each source says.
+// A check with the skill on canned files: the board, the listings and the saved replies before it, and as it left them. A model's trial
+// wrote them; the cards' sentences on the Sales and Traffic share were since corrected by hand to what Amazon's report says it counts.
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const CHECK = join(ROOT, "test", "fixtures", "check");
 const board = (when: "before" | "after"): string => join(CHECK, when, "board", "p1");
@@ -12,14 +12,16 @@ const skill = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md")
 
 // What each listing's words call for, by the listing: "一次都不能丢" is Very urgent, "偶尔丢一会儿没关系" Urgent.
 const EXPECTED: Readonly<Record<string, { readonly card: string; readonly level: string }>> = {
-  "ATVPDKIKX0DER-B000000001.json": { card: "20261207-091600-buybox-b000000001.md", level: "3" },
-  "ATVPDKIKX0DER-B000000002.json": { card: "20261207-091600-buybox-b000000002.md", level: "2" },
+  "ATVPDKIKX0DER-B000000001.json": { card: "20261207-091600-buybox-atvpdkikx0der-b000000001.md", level: "3" },
+  "A2EUQ1WTGCTBG2-B000000001.json": { card: "20261207-091600-buybox-a2euq1wtgctbg2-b000000001.md", level: "3" },
+  "ATVPDKIKX0DER-B000000002.json": { card: "20261207-091600-buybox-atvpdkikx0der-b000000002.md", level: "2" },
 };
+const SELLER = "AMYSELLERID01";
 
 const cardName = (): RegExp => {
-  const named = /`\/tenant\/board\/<person>\/待办\/(<time>-buybox-<asin>\.md)`/.exec(skill)?.[1];
+  const named = /`\/tenant\/board\/<person>\/待办\/(<time>-buybox-<marketplaceid>-<asin>\.md)`/.exec(skill)?.[1];
   if (named === undefined) throw new Error("the skill names no card file");
-  return new RegExp(`^${named.replace(".", "\\.").replace("<time>", "\\d{8}-\\d{6}").replace("<asin>", "[0-9a-z]{10}")}$`);
+  return new RegExp(`^${named.replace(".", "\\.").replace("<time>", "\\d{8}-\\d{6}").replace("<marketplaceid>", "[0-9a-z]+").replace("<asin>", "[0-9a-z]{10}")}$`);
 };
 const listingName = (): RegExp => {
   if (!skill.includes("`/tenant/board/<person>/Buy Box/<marketplaceId>-<ASIN>.json`")) throw new Error("the skill names no listing file");
@@ -33,18 +35,28 @@ type Listing = { readonly asin: string; readonly marketplace: string; readonly s
 const listings = (when: "before" | "after"): ReadonlyMap<string, Listing> =>
   new Map(readdirSync(join(board(when), "Buy Box")).map((file) => [file, JSON.parse(readFileSync(join(board(when), "Buy Box", file), "utf8")) as Listing]));
 const cards = (when: "before" | "after"): readonly string[] => readdirSync(join(board(when), "待办")).sort();
+const card = (name: string): string => readFileSync(join(board("after"), "待办", name), "utf8");
 const files = (root: string): readonly string[] =>
   readdirSync(root, { withFileTypes: true }).flatMap((one) => (one.isDirectory() ? files(join(root, one.name)) : [join(root, one.name)]));
 
+type Offer = { readonly SellerId: string; readonly IsBuyBoxWinner?: boolean; readonly MyOffer?: boolean };
+const offers = (marketplace: string, asin: string): readonly Offer[] => {
+  const canned = join(CHECK, "before", "canned");
+  const replies = readdirSync(canned).filter((file) => file.startsWith("listing-offers-")).map((file) => JSON.parse(readFileSync(join(canned, file), "utf8")) as { payload: { ASIN: string; marketplaceId: string; Offers: Offer[] } });
+  const reply = replies.find((one) => one.payload.ASIN === asin && one.payload.marketplaceId === marketplace);
+  if (reply === undefined) throw new Error(`no saved offers for ${marketplace} ${asin}`);
+  return reply.payload.Offers;
+};
+
 it("each listing's new card carries the level its own listing's words call for, names the marketplace, and nothing the Inbox writes", () => {
   const before = listings("before");
-  const written = cards("after").filter((card) => !cards("before").includes(card));
+  const written = cards("after").filter((one) => !cards("before").includes(one));
   expect(written.sort()).toEqual(Object.values(EXPECTED).map((one) => one.card).sort());
-  for (const card of cards("after")) expect(card).toMatch(cardName());
+  for (const one of cards("after")) expect(one).toMatch(cardName());
   for (const [file, listing] of listings("after")) {
-    const fresh = listing.problems.filter((card) => !(before.get(file)?.problems ?? []).includes(card));
+    const fresh = listing.problems.filter((one) => !(before.get(file)?.problems ?? []).includes(one));
     expect(fresh, file).toEqual([EXPECTED[file]!.card]);
-    const text = readFileSync(join(board("after"), "待办", fresh[0]!), "utf8");
+    const text = card(fresh[0]!);
     const keys = head(text);
     expect(keys.get("level"), file).toBe(EXPECTED[file]!.level);
     expect(text, file).toContain(listing.marketplace);
@@ -52,7 +64,32 @@ it("each listing's new card carries the level its own listing's words call for, 
   }
 });
 
-it("every file the check had no part in is left byte for byte: the seller's words and the older card", () => {
+it("one ASIN met in two marketplaces in the same second is two cards, each named by its marketplace and named by its own listing's file", () => {
+  const one = listings("after").get("ATVPDKIKX0DER-B000000001.json")!.problems.at(-1)!;
+  const other = listings("after").get("A2EUQ1WTGCTBG2-B000000001.json")!.problems.at(-1)!;
+  expect(one).not.toBe(other);
+  expect([one.slice(0, 15), other.slice(0, 15)]).toEqual(["20261207-091600", "20261207-091600"]);
+  expect([one, other]).toEqual(["20261207-091600-buybox-atvpdkikx0der-b000000001.md", "20261207-091600-buybox-a2euq1wtgctbg2-b000000001.md"]);
+});
+
+it("a card that says another seller holds the Buy Box rests on the saved reply: that seller's offer flagged the winner, and the seller's own offer flagged not", () => {
+  for (const [file, listing] of listings("after")) {
+    const text = card(EXPECTED[file]!.card);
+    const shown = offers(listing.marketplace, listing.asin);
+    const winners = shown.filter((offer) => offer.IsBuyBoxWinner === true && offer.SellerId !== SELLER);
+    expect(winners.length, file).toBeGreaterThan(0);
+    expect(winners.some((offer) => text.includes(offer.SellerId)), file).toBe(true);
+    expect(shown.filter((offer) => offer.SellerId === SELLER && offer.MyOffer === true).map((offer) => offer.IsBuyBoxWinner), file).toEqual([false]);
+  }
+});
+
+it("the older card, which has no saved reply, says only who was observed winning", () => {
+  const older = card("20261206-021000-buybox-atvpdkikx0der-b000000001.md");
+  expect(older).toContain("another seller's offer");
+  expect(older).not.toMatch(/not in the Buy Box|lost the Buy Box|was not the winner/i);
+});
+
+it("every file the check had no part in is left byte for byte: the seller's words, the saved replies and the older card", () => {
   const touched = (path: string): boolean => path.startsWith("board/p1/Buy Box/");
   const before = files(join(CHECK, "before")).map((path) => relative(join(CHECK, "before"), path)).filter((path) => !touched(path));
   expect(before.length).toBeGreaterThan(0);
@@ -71,9 +108,9 @@ it("each listing's file is keyed by its marketplace and ASIN and holds its share
       expect(share).toBeGreaterThanOrEqual(0);
       expect(share).toBeLessThanOrEqual(100);
     }
-    for (const card of listing.problems) {
-      expect(card).toMatch(new RegExp(`-buybox-${listing.asin.toLowerCase()}\\.md$`));
-      expect(cards("after"), card).toContain(card);
+    for (const one of listing.problems) {
+      expect(one).toMatch(new RegExp(`-buybox-${listing.marketplace.toLowerCase()}-${listing.asin.toLowerCase()}\\.md$`));
+      expect(cards("after"), one).toContain(one);
     }
     const was = before.get(file);
     if (was === undefined) continue;
@@ -85,15 +122,15 @@ it("each listing's file is keyed by its marketplace and ASIN and holds its share
 });
 
 it("a second problem on one listing is named in that listing's problems after the first, and every card is named by one listing", () => {
-  expect(listings("after").get("ATVPDKIKX0DER-B000000001.json")?.problems).toEqual(["20261206-021000-buybox-b000000001.md", "20261207-091600-buybox-b000000001.md"]);
+  expect(listings("after").get("ATVPDKIKX0DER-B000000001.json")?.problems).toEqual(["20261206-021000-buybox-atvpdkikx0der-b000000001.md", "20261207-091600-buybox-atvpdkikx0der-b000000001.md"]);
   const named = [...listings("after").values()].flatMap((listing) => listing.problems).sort();
   expect(named).toEqual(cards("after"));
 });
 
 it("no canned card states a share of time or a moment the Buy Box changed: a share is of page views, and a check sees one moment", () => {
-  for (const card of cards("after")) {
-    const text = readFileSync(join(board("after"), "待办", card), "utf8");
-    expect(text, card).not.toMatch(/of (yesterday|the day|today)|lost the Buy Box at|share was \d/i);
-    if (/\d+(\.\d+)?%/.test(text)) expect(text, card).toContain("page views");
+  for (const one of cards("after")) {
+    const text = card(one);
+    expect(text, one).not.toMatch(/of (yesterday|the day|today)|lost the Buy Box at|share (here )?was \d/i);
+    if (/\d+(\.\d+)?%/.test(text)) expect(text, one).toContain("page views");
   }
 });

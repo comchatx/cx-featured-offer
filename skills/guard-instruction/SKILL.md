@@ -1,6 +1,6 @@
 ---
 name: guard-instruction
-description: "Guarding a listing's Buy Box (the Featured Offer): where the seller's standing instruction for each listing is kept (featured-offer.md in the listing's folder under /tenant/listings, in the seller's own words, which the seller can read and change), where a check leaves a problem it met (one card in the seller's Inbox, its level judged from those words) and a listing's Buy Box share by day (one file per listing and marketplace in the board's Buy Box folder), and what each source of Buy Box facts gives and costs. Use whenever the seller asks to guard the Buy Box of an ASIN, says what may change or the lowest price, asks what they have set for a listing's Buy Box, or a check of the guard runs."
+description: "Guarding a listing's Buy Box (the Featured Offer): where the seller's standing instruction for each listing is kept (featured-offer.md in the listing's folder under /tenant/listings, in the seller's own words, which the seller can read and change), where a check leaves a problem it met (one card in the seller's Inbox, its level judged from those words) and a listing's Buy Box share by day (one file per listing and marketplace in the board's Buy Box folder), and where each source of Buy Box facts says what it gives and costs. Use whenever the seller asks to guard the Buy Box of an ASIN, says what may change or the lowest price, asks what they have set for a listing's Buy Box, or a check of the guard runs."
 ---
 
 # A listing's standing instruction for its Buy Box
@@ -22,9 +22,8 @@ description: "Guarding a listing's Buy Box (the Featured Offer): where the selle
 
 The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
 
-- **A problem is one card in the seller's Inbox**, in `cx-board-tasks`' format, at `/tenant/board/<person>/待办/<time>-buybox-<asin>.md`.
-  - `<time>` is when it was written, as `YYYYMMDD-HHMMSS` in UTC, and `<asin>` is the listing's ASIN in lowercase.
-  - The card names the listing's marketplace.
+- **A problem is one card in the seller's Inbox**, in `cx-board-tasks`' format, at `/tenant/board/<person>/待办/<time>-buybox-<marketplaceid>-<asin>.md`.
+  - `<time>` is when it was written, as `YYYYMMDD-HHMMSS` in UTC; `<marketplaceid>` and `<asin>` are the listing's marketplace identifier and ASIN in lowercase. So the same ASIN in two marketplaces, met in the same second, is two cards.
   - `level: 3` is drawn 特急 / Very urgent, and `level: 2` 加急 / Urgent.
   - The level a card carries is a judgement of what that listing's `featured-offer.md` says. This package sets no threshold.
   - The Inbox writes into the card `done`, `doneAt` and `written`, and `level` where the seller changed it.
@@ -35,7 +34,7 @@ The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
   - This file is `ATVPDKIKX0DER-B000000000.json`:
 
     ```json
-    {"asin":"B000000000","marketplace":"ATVPDKIKX0DER","shares":{"2026-12-05":96.4,"2026-12-06":71.2},"problems":["20261207-091500-buybox-b000000000.md"]}
+    {"asin":"B000000000","marketplace":"ATVPDKIKX0DER","shares":{"2026-12-05":96.4,"2026-12-06":71.2},"problems":["20261207-091500-buybox-atvpdkikx0der-b000000000.md"]}
     ```
 
   - `shares` maps a date to the listing's `buyBoxPercentage` for that one day in that marketplace, from Amazon's Sales and Traffic report.
@@ -45,43 +44,10 @@ The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
 
 ## What each source gives
 
-Each answers a different question: what it gives, what it costs and what it cannot tell.
+What a source's figures mean, and what a call costs, are said where cx reads that source: Amazon's models, through `cx-amazon-sp-api`, for the **Sales and Traffic report** and for **`getListingOffers`** and **`getItemOffers`**; `cx-keepa`'s skill, and Keepa's page in Plugins, for **Keepa**'s `buyBoxStats`.
 
-- **Sales and Traffic report** (`cx-amazon-sp-api`, report type `GET_SALES_AND_TRAFFIC_REPORT`):
-  - **What it gives:** `buyBoxPercentage`, in Amazon's words "The percentage of page views where the buy box (the add to shopping cart link) appeared on the page for customers to add your product to their cart." It is a share of page views, not of time.
-  - **How its rows are shaped:**
-    - Its rows by date (`salesAndTrafficByDate`) carry a `date` and no ASIN.
-    - Its rows by ASIN (`salesAndTrafficByAsin`) carry `parentAsin`, `childAsin` and `sku`, and no date.
-    - Each ASIN row covers the report's whole range, `dataStartTime` to `dataEndTime`, in its `marketplaceIds`, at its `asinGranularity` (`PARENT`, `CHILD` or `SKU`).
-    - So a listing's figure for one day is in a report whose range is that one day, for that marketplace, at the granularity the listing is read at.
-  - **A missing figure:** a listing a report has no row for has no figure in it; that is not 0.
-  - **What it costs:** nothing. In `cx-amazon-sp-api`'s README, "Neither Amazon nor ComChatX charges for it."
-  - **What it cannot tell:** who holds the Buy Box now. A day has no figure until Amazon writes it, and how long that takes is not in Amazon's model.
-- **`getListingOffers`** (by the seller's SKU) and **`getItemOffers`** (by ASIN), Product Pricing v0, through `cx-amazon-sp-api`:
-  - **What they give:** the lowest-priced offers at the moment of the call, for the one `MarketplaceId` and the one `ItemCondition` the call names. Each entry of the batch operations names its own.
-  - **`IsBuyBoxWinner`:** an offer may carry it. In Amazon's words, "When true, the offer is currently in the Buy Box. There can be up to two Buy Box winners at any time per ASIN, one that is eligible for Prime and one that is not eligible for Prime."
-    - Amazon's model makes `IsBuyBoxWinner` optional.
-    - An offer without it, or a call that failed, says nothing about the Buy Box.
-    - A winner at the call says who held it then, not since when.
-  - **Usage plans:** Amazon's model calls these "the default rate and burst values for this operation":
-    - `getListingOffers`: 1 request a second, burst 2;
-    - `getItemOffers`: 0.5 a second, burst 1;
-    - `getListingOffersBatch`: 0.5 a second, burst 1;
-    - `getItemOffersBatch`: 0.1 a second, burst 1.
-    - In Amazon's words, "Selling partners whose business demands require higher throughput may see higher rate and burst values than those shown here."
-  - **What they cost:** nothing, as above.
-  - **What they cannot tell:** what happened between two calls, nor a share over a day.
-- **Keepa** (`cx-keepa`, `GET /product` with `buybox=1` and `stats`):
-  - **What it gives:** `stats.buyBoxStats`, in Keepa's words "A map containing buy box statistics for the interval specified".
-    - For each seller who held the Buy Box in the interval the request's `stats` names, it gives `percentageWon`, "an approximation of the percentage the seller won the buy box".
-    - It is history over that interval, not who holds the Buy Box now.
-  - **How Keepa meters:** in tokens. Each reply states `tokensConsumed`, and a failed reply may state no usable consumption.
-  - **On the platform's Keepa key:**
-    - In `cx-keepa`'s skill's words, "Every call reserves 50 tokens and settles at the consumption Keepa states; reservations are not charges".
-    - The price of a token is the one Keepa's page in Plugins shows.
-    - The platform's key is every seller's, so its tokens a minute are shared.
-  - **On a key the seller saved for Keepa:**
-    - Keepa bills the seller's own account and ComChatX charges nothing, as Keepa's page in Plugins says.
-    - ComChatX reserves and settles nothing on it.
-    - The seller's own Keepa plan's rate bounds the calls.
-  - **What it cannot tell:** who holds the Buy Box at this moment; its figure is an approximation.
+Three facts of Amazon's Sales and Traffic report bear on a day's share in a listing's file:
+
+- A report has one marketplace: in Amazon's words, "This report type supports only one marketplaceId per report."
+- With a `dateGranularity` of `WEEK` or `MONTH`, Amazon widens `dataStartTime` and `dataEndTime` to the first and last days of the period, so a range asked as one day covers that day alone unless such a granularity widens it.
+- In `salesAndTrafficByAsin`, every row carries `parentAsin`; `childAsin` is "only present when ASIN aggregation is CHILD or SKU", and `sku` "only present when ASIN aggregation is SKU".

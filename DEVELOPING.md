@@ -32,12 +32,16 @@ npm test
 - the manifest's `builds` and `needs`;
 - a tarball holding the template, the skill, the README and the licence alone, read from `npm pack --json` as npm 11 answers it (an array) and as npm 12 does (an object by name).
 
-`test/skill.test.ts` holds each fact the skill states about a source against the source itself:
-- `test/evidence/sources.json` holds what each source says, as read from Amazon's models and Keepa's `Stats.java` at a pinned commit with each file's hash, from pinned npm packages, and from the platform at a pinned commit, each named in its `from`.
+`test/skill.test.ts` holds each fact the skill states about a source against the source itself, offline:
+- `test/evidence/sources.json` holds what each source says: Amazon's Sales and Traffic schema at a pinned commit with its hash (the marketplace, the widened dates, the ASIN row's required and conditional fields and the examples that show them), and the pinned `cx-schedule` and `cx-subagents` passages, each named in its `from`.
+- It is not a live validation: it reads the copy of each source taken at its pin.
+- A test holds that the skill restates no vendor's rate, price or field meaning.
 - Its word check (no must, should, prefer) is a lint, not the facts.
 
-`test/check.test.ts` reads a check with the skill on canned files (`test/fixtures/check/`, before and after). A model's trial wrote them, and the cards' words were since corrected by hand to what each source says. It holds:
+`test/check.test.ts` reads a check with the skill on canned files (`test/fixtures/check/`: the board, the listings and the saved replies, before and after). A model's trial wrote them, and the cards' sentences on the Sales and Traffic share were since corrected by hand to what the report counts. It holds:
 - each listing's new card at the level that listing's own words call for, naming its marketplace;
+- one ASIN met in two marketplaces in the same second as two cards;
+- a card saying another seller holds the Buy Box resting on a saved reply that flags that seller's offer the winner and the seller's own offer not;
 - every file the check had no part in, byte for byte;
 - the listings' files, keyed by marketplace and ASIN, added to;
 - a second problem on one listing named after the first.
