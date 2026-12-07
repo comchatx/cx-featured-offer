@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+
+- The `guard-instruction` skill says where a check of the guard leaves what it found, and where each source of Buy Box facts says what it gives:
+  - a problem is one card in the seller's Inbox, `待办/<time>-buybox-<marketplaceid>-<asin>.md`, with `level` 3 (特急 / Very urgent) or 2 (加急 / Urgent) judged from what the listing's `featured-offer.md` says; the card's `level` and `done` are the authoritative record of the problem;
+  - a listing's Buy Box share by day is one file for each listing in each marketplace, `Buy Box/<marketplaceId>-<ASIN>.json` in the seller's board, with its shares by date and its cards by name, which a check adds to;
+  - when a scheduled check runs, in `cx-schedule`'s words, and what a helper is given, in `cx-subagents`' words;
+  - where cx reads what the Sales and Traffic report, `getListingOffers` and `getItemOffers`, and Keepa's `buyBoxStats` give and cost, and three facts of the Sales and Traffic report that bear on a day's share: one marketplace a report, `WEEK` and `MONTH` widening the dates, and `childAsin` and `sku` present only at their granularities.
+  - three facts that bear on what a check concludes from a reply: a `buyBoxPercentage` is a share of page views, not of time; a report without the listing's row or figure leaves its share unknown, not zero; and with `IsBuyBoxWinner` optional and two offers able to win, only the seller's own offer flagged `false` shows a loss.
+- `test/check.test.ts` reads a check with the skill on canned files; `test/skill.test.ts` holds each Sales and Traffic and offers fact against Amazon's pinned schemas.
+
 ## 0.1.9
 
 - The tile's mark on the Plugins page is the signed drawing.

@@ -1,6 +1,6 @@
 ---
 name: guard-instruction
-description: "Where a seller's standing instruction for guarding a listing's Buy Box (the Featured Offer) is kept: a file named featured-offer.md in the listing's folder under /tenant/listings, one per listing, holding the seller's own words, which the seller can read and change. Use whenever the seller asks to guard the Buy Box of an ASIN, says what may change or the lowest price, or asks what they have set for a listing's Buy Box."
+description: "Guarding a listing's Buy Box (the Featured Offer): where the seller's standing instruction for each listing is kept (featured-offer.md in the listing's folder under /tenant/listings, in the seller's own words, which the seller can read and change), where a check leaves a problem it met (one card in the seller's Inbox, its level judged from those words) and a listing's Buy Box share by day (one file per listing and marketplace in the board's Buy Box folder), and where each source of Buy Box facts says what it gives and costs. Use whenever the seller asks to guard the Buy Box of an ASIN, says what may change or the lowest price, asks what they have set for a listing's Buy Box, or a check of the guard runs."
 ---
 
 # A listing's standing instruction for its Buy Box
@@ -9,3 +9,51 @@ description: "Where a seller's standing instruction for guarding a listing's Buy
 - The file holds the seller's own words for that listing.
 - The file is in the seller's files: the seller can read it and change it.
 - How Amazon picks the Featured Offer, and which causes a change can reach, is in `cx-listing-playbook`'s `featured-offer` skill.
+
+## A check
+
+- A check is a turn of yours. A check `cx-schedule` runs is a scheduled task. In that package's skill's words, "A task runs only while the box is awake", and "It runs as a follow-up turn there, after any turn under way".
+- A helper you hand a check to (`cx-subagents`) is given your task's text as its work: in that package's words, "The work a helper is given is its `task`, whole".
+  - It starts with the project's context and the skills you have.
+  - "A helper started with `context: "fork"` carries your conversation".
+  - A listing's `featured-offer.md` is where a task finds the seller's current words for that listing.
+
+## Where a check leaves what it found
+
+The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
+
+- **A problem is one card in the seller's Inbox**, in `cx-board-tasks`' format, at `/tenant/board/<person>/待办/<time>-buybox-<marketplaceid>-<asin>.md`.
+  - `<time>` is when it was written, as `YYYYMMDD-HHMMSS` in UTC; `<marketplaceid>` and `<asin>` are the listing's marketplace identifier and ASIN in lowercase. So the same ASIN in two marketplaces, met in the same second, is two cards.
+  - `level: 3` is drawn 特急 / Very urgent, and `level: 2` 加急 / Urgent.
+  - The level a card carries is a judgement of what that listing's `featured-offer.md` says. This package sets no threshold.
+  - The Inbox writes into the card `done`, `doneAt` and `written`, and `level` where the seller changed it.
+  - The card's `level` and `done` are the authoritative record of how urgent the problem is and whether it is handled.
+- **A listing's Buy Box share by day is one file for each listing in each marketplace**, `/tenant/board/<person>/Buy Box/<marketplaceId>-<ASIN>.json`.
+  - `<marketplaceId>` is Amazon's marketplace identifier, and `<ASIN>` is the listing's ASIN as Amazon writes it.
+  - So the same ASIN in two marketplaces has two files.
+  - This file is `ATVPDKIKX0DER-B000000000.json`:
+
+    ```json
+    {"asin":"B000000000","marketplace":"ATVPDKIKX0DER","shares":{"2026-12-05":96.4,"2026-12-06":71.2},"problems":["20261207-091500-buybox-atvpdkikx0der-b000000000.md"]}
+    ```
+
+  - `shares` maps a date to the listing's `buyBoxPercentage` for that one day in that marketplace, from Amazon's Sales and Traffic report.
+  - `problems` names each of the listing's Inbox cards by its file name in `待办/`, the oldest first.
+  - A check adds to the file: a date's share, and the name of each card it writes for the listing.
+  - The board draws each Markdown file of a folder as a card (the `cx-board` skill); a `.json` file is not one.
+
+## What each source gives
+
+What a source's figures mean, and what a call costs, are said where cx reads that source: Amazon's models, through `cx-amazon-sp-api`, for the **Sales and Traffic report** and for **`getListingOffers`** and **`getItemOffers`**; `cx-keepa`'s skill, and Keepa's page in Plugins, for **Keepa**'s `buyBoxStats`.
+
+Three facts of Amazon's Sales and Traffic report bear on a day's share in a listing's file:
+
+- A report has one marketplace: in Amazon's words, "This report type supports only one marketplaceId per report."
+- With a `dateGranularity` of `WEEK` or `MONTH`, Amazon widens `dataStartTime` and `dataEndTime` to the first and last days of the period, so a range asked as one day covers that day alone unless such a granularity widens it.
+- In `salesAndTrafficByAsin`, every row carries `parentAsin`; `childAsin` is "only present when ASIN aggregation is CHILD or SKU", and `sku` "only present when ASIN aggregation is SKU".
+
+Three facts bear on a check's reading of a reply:
+
+- `buyBoxPercentage` is a share of page views, not of time.
+- A report without the listing's row or figure leaves its share unknown, not zero.
+- `IsBuyBoxWinner` may be absent and two offers may win at once: another seller winning, or the seller's own offer unflagged, shows no loss; only the seller's own offer (`MyOffer`) flagged `false` does.

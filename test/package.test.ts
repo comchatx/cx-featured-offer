@@ -42,8 +42,12 @@ it("is @comchatx/cx-featured-offer; the Plugins page installs every borrowed plu
 
 it("the tarball holds the template, the skill, the README and the licence alone", () => {
   const out = scratch();
-  const [packed] = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts", "--pack-destination", out], { cwd: ROOT, encoding: "utf8" })) as { files: { path: string }[] }[];
-  expect(packed!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "package.json", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
+  // npm 11 answers an array of packs and npm 12 an object keyed by the package's name.
+  const answer = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts", "--pack-destination", out], { cwd: ROOT, encoding: "utf8" })) as
+    { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>;
+  const packs = Array.isArray(answer) ? answer : Object.values(answer);
+  expect(packs).toHaveLength(1);
+  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "package.json", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
 }, 60_000);
 
 it("the comchatx field carries no description, which the Plugins page never draws: the card's Chinese line is about", () => {

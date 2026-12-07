@@ -1,0 +1,98 @@
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, it } from "vitest";
+
+// Each fact the skill states about a source, held against the source itself: `test/evidence/sources.json` holds what each one says,
+// read from the vendor's model at a pinned commit, a pinned npm package or the platform at a pinned commit, each named in its `from`.
+const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const skill = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8");
+const evidence = JSON.parse(readFileSync(join(ROOT, "test", "evidence", "sources.json"), "utf8")) as Record<string, Record<string, any>>;
+const flat = skill.replace(/\s+/g, " ");
+const says = (words: string): void => expect(flat).toContain(words.replace(/\s+/g, " "));
+
+it("each source's evidence names where it was read, and the vendor's names its file's commit and hash", () => {
+  for (const [name, one] of Object.entries(evidence)) expect(String(one["from"]), name).not.toBe("undefined");
+  expect(evidence["salesAndTraffic"]!["from"]).toMatch(/\/blob\/[0-9a-f]{40}\//);
+  expect(evidence["salesAndTraffic"]!["sha256"]).toMatch(/^[0-9a-f]{64}$/);
+});
+
+it("the vendors' own words are not restated: the skill names where each source says what it gives and costs, and copies no rate, price or field meaning", () => {
+  says("What a source's figures mean, and what a call costs, are said where cx reads that source:");
+  for (const gone of ["percentageWon", "tokensConsumed", "burst", "a second", "charges"]) expect(skill, gone).not.toContain(gone);
+});
+
+it("Sales and Traffic: one marketplace a report, as Amazon's schema says", () => {
+  const report = evidence["salesAndTraffic"]!;
+  expect(report["marketplaceIds"]).toContain("This report type supports only one marketplaceId per report.");
+  says(`in Amazon's words, "This report type supports only one marketplaceId per report."`);
+});
+
+it("Sales and Traffic: WEEK and MONTH widen the dates asked, as Amazon's schema says, and the skill says a one-day range is that day's only where nothing widens it", () => {
+  const report = evidence["salesAndTraffic"]!;
+  for (const [field, edge] of [["dataStartTime", "first day"], ["dataEndTime", "last day"]] as const) {
+    expect(report[field]).toContain("For WEEK and MONTH dateGranularity");
+    expect(report[field]).toContain("will be expanded to include the " + edge);
+  }
+  says("With a `dateGranularity` of `WEEK` or `MONTH`, Amazon widens `dataStartTime` and `dataEndTime` to the first and last days of the period");
+  says("a range asked as one day covers that day alone unless such a granularity widens it.");
+});
+
+it("Sales and Traffic: an ASIN row requires parentAsin alone; childAsin and sku are conditional, as the schema and its examples show", () => {
+  const report = evidence["salesAndTraffic"]!;
+  expect(report["byAsinRequired"]).toContain("parentAsin");
+  for (const conditional of ["childAsin", "sku"]) expect(report["byAsinRequired"]).not.toContain(conditional);
+  const keys = (granularity: string): string[] => (report["examples"] as { reportOptions: { asinGranularity: string }; byAsinKeys: string[] }[]).find((one) => one.reportOptions.asinGranularity === granularity)!.byAsinKeys;
+  expect([keys("PARENT"), keys("CHILD"), keys("SKU")]).toEqual([["parentAsin"], ["childAsin", "parentAsin"], ["childAsin", "parentAsin", "sku"]]);
+  expect(report["childAsin"]).toContain("only present when ASIN aggregation is CHILD or SKU");
+  expect(report["sku"]).toContain("only present when ASIN aggregation is SKU");
+  says('every row carries `parentAsin`; `childAsin` is "only present when ASIN aggregation is CHILD or SKU", and `sku` "only present when ASIN aggregation is SKU".');
+  expect(flat).not.toMatch(/carr(y|ies) `parentAsin`, `childAsin` and `sku`/);
+});
+
+it("Sales and Traffic: a share is of page views, as Amazon's schema says, and a listing with no row or figure has no share, not a zero one", () => {
+  const report = evidence["salesAndTraffic"]!;
+  expect(report["buyBoxPercentage"]).toMatch(/^The percentage of page views where the buy box/);
+  says("`buyBoxPercentage` is a share of page views, not of time.");
+  expect(report["byAsin"]).toEqual({ type: "array", items: { $ref: "#/definitions/SalesAndTrafficByAsin" } });
+  says("A report without the listing's row or figure leaves its share unknown, not zero.");
+});
+
+it("the offers replies: the winner flag is optional and two offers may win, as Pricing v0 says, so only the seller's own offer flagged false shows a loss", () => {
+  const pricing = evidence["pricingV0"]!;
+  expect(pricing["from"]).toMatch(/\/blob\/[0-9a-f]{40}\//);
+  expect(pricing["sha256"]).toMatch(/^[0-9a-f]{64}$/);
+  for (const optional of ["IsBuyBoxWinner", "MyOffer"]) expect(pricing["offerDetailRequired"]).not.toContain(optional);
+  expect(pricing["IsBuyBoxWinner"]).toContain("There can be up to two Buy Box winners at any time per ASIN");
+  expect(pricing["MyOffer"]).toBe("When true, this is the seller's offer.");
+  says("`IsBuyBoxWinner` may be absent and two offers may win at once: another seller winning, or the seller's own offer unflagged, shows no loss; only the seller's own offer (`MyOffer`) flagged `false` does.");
+});
+
+it("the scheduler and the helper: quoted from their packages, scoped to a scheduled task, and naming no only channel", () => {
+  const schedule = evidence["cxSchedule"]!, helpers = evidence["cxSubagents"]!;
+  says(`A check \`cx-schedule\` runs is a scheduled task. In that package's skill's words, "${schedule["awake"]}", and "${schedule["followUp"]}".`);
+  expect(skill).not.toContain("open one");
+  says(`"${helpers["task"]}"`);
+  expect(helpers["inherits"]).toEqual(["inheritProjectContext: true", "inheritSkills: true"]);
+  says("It starts with the project's context and the skills you have.");
+  says(`"${helpers["fork"]}"`);
+  expect(skill).not.toMatch(/nothing else|only where|no other file/);
+});
+
+it("a problem is one Inbox card named by its marketplace and ASIN, its level judged from the seller's words and authoritative there; a listing's file is keyed by marketplace and ASIN", () => {
+  says("`/tenant/board/<person>/待办/<time>-buybox-<marketplaceid>-<asin>.md`");
+  says("So the same ASIN in two marketplaces, met in the same second, is two cards.");
+  says("`level: 3` is drawn 特急 / Very urgent, and `level: 2` 加急 / Urgent.");
+  says("The level a card carries is a judgement of what that listing's `featured-offer.md` says. This package sets no threshold.");
+  says("The card's `level` and `done` are the authoritative record of how urgent the problem is and whether it is handled.");
+  says("`/tenant/board/<person>/Buy Box/<marketplaceId>-<ASIN>.json`");
+  says("So the same ASIN in two marketplaces has two files.");
+  says("This file is `ATVPDKIKX0DER-B000000000.json`:");
+  expect(skill).toContain('{"asin":"B000000000","marketplace":"ATVPDKIKX0DER",');
+  says("A check adds to the file: a date's share, and the name of each card it writes for the listing.");
+});
+
+it("as a lint, not as the facts: the skill picks no source, orders no step and sets no rule", () => {
+  for (const source of ["**Sales and Traffic report**", "**`getListingOffers`**", "**`getItemOffers`**", "**Keepa**"]) expect(skill).toContain(source);
+  expect(skill.replace(/"[^"]*"/g, "")).not.toMatch(/\b(must|should|prefer|recommend|first check|then ask|ask the seller|every \d+ (minutes|hours))\b/i);
+});
