@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
 // A check with the skill on canned files: the board, the listings and the saved replies before it, and as it left them. A model's trial
-// wrote them; the cards' sentences on the Sales and Traffic share were since corrected by hand to what Amazon's report says it counts.
+// with the skill wrote them, and nothing in them was changed by hand.
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const CHECK = join(ROOT, "test", "fixtures", "check");
 const board = (when: "before" | "after"): string => join(CHECK, when, "board", "p1");

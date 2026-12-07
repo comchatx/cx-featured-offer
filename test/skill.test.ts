@@ -19,7 +19,7 @@ it("each source's evidence names where it was read, and the vendor's names its f
 
 it("the vendors' own words are not restated: the skill names where each source says what it gives and costs, and copies no rate, price or field meaning", () => {
   says("What a source's figures mean, and what a call costs, are said where cx reads that source:");
-  for (const gone of ["IsBuyBoxWinner", "percentageWon", "tokensConsumed", "burst", "a second", "page views", "charges"]) expect(skill, gone).not.toContain(gone);
+  for (const gone of ["percentageWon", "tokensConsumed", "burst", "a second", "charges"]) expect(skill, gone).not.toContain(gone);
 });
 
 it("Sales and Traffic: one marketplace a report, as Amazon's schema says", () => {
@@ -48,6 +48,24 @@ it("Sales and Traffic: an ASIN row requires parentAsin alone; childAsin and sku 
   expect(report["sku"]).toContain("only present when ASIN aggregation is SKU");
   says('every row carries `parentAsin`; `childAsin` is "only present when ASIN aggregation is CHILD or SKU", and `sku` "only present when ASIN aggregation is SKU".');
   expect(flat).not.toMatch(/carr(y|ies) `parentAsin`, `childAsin` and `sku`/);
+});
+
+it("Sales and Traffic: a share is of page views, as Amazon's schema says, and a listing with no row or figure has no share, not a zero one", () => {
+  const report = evidence["salesAndTraffic"]!;
+  expect(report["buyBoxPercentage"]).toMatch(/^The percentage of page views where the buy box/);
+  says("`buyBoxPercentage` is a share of page views, not of time.");
+  expect(report["byAsin"]).toEqual({ type: "array", items: { $ref: "#/definitions/SalesAndTrafficByAsin" } });
+  says("A report without the listing's row or figure leaves its share unknown, not zero.");
+});
+
+it("the offers replies: the winner flag is optional and two offers may win, as Pricing v0 says, so only the seller's own offer flagged false shows a loss", () => {
+  const pricing = evidence["pricingV0"]!;
+  expect(pricing["from"]).toMatch(/\/blob\/[0-9a-f]{40}\//);
+  expect(pricing["sha256"]).toMatch(/^[0-9a-f]{64}$/);
+  for (const optional of ["IsBuyBoxWinner", "MyOffer"]) expect(pricing["offerDetailRequired"]).not.toContain(optional);
+  expect(pricing["IsBuyBoxWinner"]).toContain("There can be up to two Buy Box winners at any time per ASIN");
+  expect(pricing["MyOffer"]).toBe("When true, this is the seller's offer.");
+  says("`IsBuyBoxWinner` may be absent and two offers may win at once: another seller winning, or the seller's own offer unflagged, shows no loss; only the seller's own offer (`MyOffer`) flagged `false` does.");
 });
 
 it("the scheduler and the helper: quoted from their packages, scoped to a scheduled task, and naming no only channel", () => {

@@ -43,7 +43,27 @@
           "parentAsin"
         ]
       }
-    ]
+    ],
+    "buyBoxPercentage": "The percentage of page views where the buy box (the add to shopping cart link) appeared on the page for customers to add your product to their cart.",
+    "byAsin": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/SalesAndTrafficByAsin"
+      }
+    }
+  },
+  "pricingV0": {
+    "from": "https://github.com/amzn/selling-partner-api-models/blob/d2f82d9afd02b18f3ba8ac9c4773b06a3475eb01/models/product-pricing-api-model/productPricingV0.json",
+    "sha256": "86d65f691a5611f951a4e61df206e518ec663064ecfa8733105f2ca259d4ded6",
+    "offerDetailRequired": [
+      "IsFulfilledByAmazon",
+      "ListingPrice",
+      "Shipping",
+      "ShippingTime",
+      "SubCondition"
+    ],
+    "IsBuyBoxWinner": "When true, the offer is currently in the Buy Box. There can be up to two Buy Box winners at any time per ASIN, one that is eligible for Prime and one that is not eligible for Prime.",
+    "MyOffer": "When true, this is the seller's offer."
   },
   "cxSchedule": {
     "from": "npm @comchatx/cx-schedule@0.5.1, skills/cx-schedule/SKILL.md",

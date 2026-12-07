@@ -51,3 +51,9 @@ Three facts of Amazon's Sales and Traffic report bear on a day's share in a list
 - A report has one marketplace: in Amazon's words, "This report type supports only one marketplaceId per report."
 - With a `dateGranularity` of `WEEK` or `MONTH`, Amazon widens `dataStartTime` and `dataEndTime` to the first and last days of the period, so a range asked as one day covers that day alone unless such a granularity widens it.
 - In `salesAndTrafficByAsin`, every row carries `parentAsin`; `childAsin` is "only present when ASIN aggregation is CHILD or SKU", and `sku` "only present when ASIN aggregation is SKU".
+
+Three facts bear on a check's reading of a reply:
+
+- `buyBoxPercentage` is a share of page views, not of time.
+- A report without the listing's row or figure leaves its share unknown, not zero.
+- `IsBuyBoxWinner` may be absent and two offers may win at once: another seller winning, or the seller's own offer unflagged, shows no loss; only the seller's own offer (`MyOffer`) flagged `false` does.
