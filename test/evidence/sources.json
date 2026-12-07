@@ -1,0 +1,138 @@
+{
+ "salesAndTraffic": {
+  "from": "https://github.com/amzn/selling-partner-api-models/blob/d2f82d9afd02b18f3ba8ac9c4773b06a3475eb01/schemas/reports/sellerSalesAndTrafficReport.json",
+  "sha256": "912c0d01073c4770f8bbd1e24f5553afa197920ac12b37d2b59726118c21105d",
+  "buyBoxPercentage": "The percentage of page views where the buy box (the add to shopping cart link) appeared on the page for customers to add your product to their cart.",
+  "byDate": [
+   "date",
+   "salesByDate",
+   "trafficByDate"
+  ],
+  "byAsin": [
+   "parentAsin",
+   "childAsin",
+   "sku",
+   "salesByAsin",
+   "trafficByAsin"
+  ],
+  "dateGranularity": [
+   "DAY",
+   "WEEK",
+   "MONTH"
+  ],
+  "asinGranularity": [
+   "PARENT",
+   "CHILD",
+   "SKU"
+  ],
+  "range": [
+   "dataStartTime",
+   "dataEndTime",
+   "marketplaceIds"
+  ]
+ },
+ "pricing": {
+  "from": "https://github.com/amzn/selling-partner-api-models/blob/d2f82d9afd02b18f3ba8ac9c4773b06a3475eb01/models/product-pricing-api-model/productPricingV0.json",
+  "sha256": "86d65f691a5611f951a4e61df206e518ec663064ecfa8733105f2ca259d4ded6",
+  "IsBuyBoxWinner": "When true, the offer is currently in the Buy Box. There can be up to two Buy Box winners at any time per ASIN, one that is eligible for Prime and one that is not eligible for Prime.",
+  "offerRequired": [
+   "IsFulfilledByAmazon",
+   "ListingPrice",
+   "Shipping",
+   "ShippingTime",
+   "SubCondition"
+  ],
+  "operations": {
+   "getListingOffers": {
+    "method": "GET",
+    "path": "/products/pricing/v0/listings/{SellerSKU}/offers",
+    "rate": 1.0,
+    "burst": 2,
+    "query": [
+     "MarketplaceId",
+     "ItemCondition"
+    ],
+    "defaults": "The table above indicates the default rate and burst values for this operation.",
+    "higher": "Selling partners whose business demands require higher throughput may see higher rate and burst values than those shown here."
+   },
+   "getItemOffers": {
+    "method": "GET",
+    "path": "/products/pricing/v0/items/{Asin}/offers",
+    "rate": 0.5,
+    "burst": 1,
+    "query": [
+     "MarketplaceId",
+     "ItemCondition"
+    ],
+    "defaults": "The table above indicates the default rate and burst values for this operation.",
+    "higher": "Selling partners whose business demands require higher throughput may see higher rate and burst values than those shown here."
+   },
+   "getItemOffersBatch": {
+    "method": "POST",
+    "path": "/batches/products/pricing/v0/itemOffers",
+    "rate": 0.1,
+    "burst": 1,
+    "query": [],
+    "defaults": "The table above indicates the default rate and burst values for this operation.",
+    "higher": "Selling partners whose business demands require higher throughput may see higher rate and burst values than those shown here."
+   },
+   "getListingOffersBatch": {
+    "method": "POST",
+    "path": "/batches/products/pricing/v0/listingOffers",
+    "rate": 0.5,
+    "burst": 1,
+    "query": [],
+    "defaults": "The table above indicates the default rate and burst values for this operation.",
+    "higher": "Selling partners whose business demands require higher throughput may see higher rate and burst values than those shown here."
+   }
+  },
+  "batchRequestRequired": [
+   "MarketplaceId",
+   "ItemCondition"
+  ]
+ },
+ "keepaStats": {
+  "from": "https://github.com/keepacom/api_backend/blob/683bfa839b84d172a156085bda0b29ce8c3eee45/src/main/java/com/keepa/api/backend/structs/Stats.java",
+  "sha256": "3ba65dc643bfb0e38f8cb1cb07bb676d7142455a690c7955e8c489f33d5bc297",
+  "buyBoxStats": "A map containing buy box statistics for the interval specified.",
+  "percentageWon": "an approximation of the percentage the seller won the buy box"
+ },
+ "cxKeepa": {
+  "from": "npm cx-keepa@0.2.2, skills/keepa/SKILL.md",
+  "sha256": "3053cd6c189f221ebec7319195d2626b97e9ff0ec7907a71ee7e4547393ba4ce",
+  "meter": "Every call reserves 50 tokens and settles at the consumption Keepa states; reservations are not charges"
+ },
+ "cxAmazonSpApi": {
+  "from": "npm cx-amazon-sp-api@0.1.21, README.md, What it costs",
+  "sha256": "27ad3dc39f0a51e896b9ddbf0ab56493858bfe9a2b1e940461e3b71cd871df8c",
+  "costs": "Neither Amazon nor ComChatX charges for it."
+ },
+ "cxSchedule": {
+  "from": "npm @comchatx/cx-schedule@0.5.1, skills/cx-schedule/SKILL.md",
+  "sha256": "67eceaadf9380b4b87e900db480cb5ed192aeb76c5493cf7fed4a36cffc45ff0",
+  "awake": "A task runs only while the box is awake",
+  "followUp": "It runs as a follow-up turn there, after any turn under way"
+ },
+ "cxSubagents": {
+  "from": "npm @comchatx/cx-subagents@0.12.0, extensions/hand-out.ts and agents/helper.md",
+  "sha256": "bd40d7fef65e4f765c8110653f295213f11341c693dc65a99b3af06915c92738",
+  "task": "The work a helper is given is its `task`, whole",
+  "inherits": [
+   "inheritProjectContext: true",
+   "inheritSkills: true"
+  ],
+  "fork": "A helper started with `context: \"fork\"` carries your conversation"
+ },
+ "plugins": {
+  "from": "comchatx main a22ab5b81b54, src/web/strings.ts (pl.src.platform, pl.src.key), the Pricing a source's page in Plugins draws",
+  "balance": "Paid from your balance at {price}.",
+  "ownKey": "{supplier} bills your own account; ComChatX charges nothing."
+ },
+ "keepaPart": {
+  "from": "comchatx main a22ab5b81b54, docs/parts/keepa.md",
+  "sellerKey": "On the seller's key the gate reserves nothing and settles nothing",
+  "sellerRate": "On the seller's key Keepa's own token bucket, the seller's plan's refill rate, bounds the calls",
+  "shared": "the platform's key is every tenant's",
+  "noMeter": "a body stating no usable consumption is a failure"
+ }
+}

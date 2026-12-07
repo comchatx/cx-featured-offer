@@ -42,8 +42,12 @@ it("is @comchatx/cx-featured-offer; the Plugins page installs every borrowed plu
 
 it("the tarball holds the template, the skill, the README and the licence alone", () => {
   const out = scratch();
-  const [packed] = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts", "--pack-destination", out], { cwd: ROOT, encoding: "utf8" })) as { files: { path: string }[] }[];
-  expect(packed!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "package.json", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
+  // npm 11 answers an array of packs and npm 12 an object keyed by the package's name.
+  const answer = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts", "--pack-destination", out], { cwd: ROOT, encoding: "utf8" })) as
+    { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>;
+  const packs = Array.isArray(answer) ? answer : Object.values(answer);
+  expect(packs).toHaveLength(1);
+  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "package.json", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
 }, 60_000);
 
 it("the comchatx field carries no description, which the Plugins page never draws: the card's Chinese line is about", () => {
@@ -74,33 +78,4 @@ it("the skill says where a listing's standing instruction is kept, that it holds
   expect(text).toContain("/tenant/listings/<ASIN>/featured-offer.md");
   expect(text).toContain("The file holds the seller's own words for that listing.");
   expect(text).toContain("the seller can read it and change it.");
-});
-
-const skill = (): string => readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8");
-
-it("the skill says a problem is one Inbox card, its level judged from the seller's words, and its level and done held nowhere else", () => {
-  const text = skill();
-  expect(text).toContain("`/tenant/board/<person>/待办/<time>-buybox-<asin>.md`");
-  expect(text).toContain("`level: 3` is drawn 特急 / Very urgent, and `level: 2` 加急 / Urgent.");
-  expect(text).toContain("The level a card carries is a judgement of what that listing's `featured-offer.md` says. This package sets no threshold.");
-  expect(text).toContain("The card's `level` and `done` are the one record of how urgent the problem is and whether it is handled; no other file holds them.");
-});
-
-it("the skill says a listing's share by day is one file in the board's Buy Box folder, which a check adds to and nothing else writes", () => {
-  const text = skill();
-  expect(text).toContain("`/tenant/board/<person>/Buy Box/<ASIN>.json`");
-  expect(text).toContain("A check adds to the file: a date's share, and the name of each card it writes for the listing. Nothing else writes it.");
-});
-
-it("the skill quotes cx-schedule for when a check can run, and says a helper has the seller's words only where cx's task names the file", () => {
-  const text = skill();
-  expect(text).toContain("in its skill's words, a task runs \"only while the box is awake\", and \"only while that conversation is the open one\".");
-  expect(text).toContain("The seller's words for a listing reach it only where that text names the listing's `featured-offer.md`.");
-});
-
-it("the skill states each source by what it gives, costs and cannot tell, and picks none, orders no step and sets no rule", () => {
-  const text = skill();
-  for (const source of ["**Sales and Traffic report**", "**`getListingOffers`**", "**`getItemOffers`**", "**Keepa**"]) expect(text).toContain(source);
-  expect(text.match(/It cannot tell|They cannot tell/g)).toHaveLength(3);
-  expect(text).not.toMatch(/\b(must|should|prefer|recommend|first check|then ask|ask the seller|every \d+ (minutes|hours))\b/i);
 });

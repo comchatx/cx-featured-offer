@@ -3,11 +3,11 @@
 ## 0.2.0
 
 - The `guard-instruction` skill says where a check of the guard leaves what it found, and what each source of Buy Box facts gives:
-  - a problem is one card in the seller's Inbox, `待办/<time>-buybox-<asin>.md`, with `level` 3 (特急 / Very urgent) or 2 (加急 / Urgent) judged from what the listing's `featured-offer.md` says; the card's `level` and `done` are the one record of the problem;
-  - a listing's Buy Box share by day is one file, `Buy Box/<ASIN>.json` in the seller's board, with its shares by date and its cards by name, which a check adds to;
-  - when a check can run at all, in `cx-schedule`'s words, and that a helper has the seller's words only where cx's task names the file;
-  - the Sales and Traffic report, `getListingOffers` and `getItemOffers`, and Keepa's `buyBoxStats`: what each gives, what it costs and what it cannot tell.
-- `test/check.test.ts` reads a check a model ran with the skill on canned files.
+  - a problem is one card in the seller's Inbox, `待办/<time>-buybox-<asin>.md`, with `level` 3 (特急 / Very urgent) or 2 (加急 / Urgent) judged from what the listing's `featured-offer.md` says; the card's `level` and `done` are the authoritative record of the problem;
+  - a listing's Buy Box share by day is one file for each listing in each marketplace, `Buy Box/<marketplaceId>-<ASIN>.json` in the seller's board, with its shares by date and its cards by name, which a check adds to; the card names the marketplace;
+  - when a scheduled check runs, in `cx-schedule`'s words, and what a helper is given, in `cx-subagents`' words;
+  - the Sales and Traffic report (a share of page views, a day's figure from a one-day report), `getListingOffers` and `getItemOffers` (by marketplace and condition, the Buy Box flag optional, Amazon's default rates), and Keepa's `buyBoxStats` (history over the asked interval; on the platform's key or the seller's own): what each gives, what it costs and what it cannot tell.
+- `test/check.test.ts` reads a check with the skill on canned files; `test/skill.test.ts` holds each source fact against its pinned evidence.
 
 ## 0.1.9
 
