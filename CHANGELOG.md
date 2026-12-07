@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- The `guard-instruction` skill says where a check of the guard leaves what it found, and what each source of Buy Box facts gives:
+  - a problem is one card in the seller's Inbox, `待办/<time>-buybox-<asin>.md`, with `level` 3 (特急 / Very urgent) or 2 (加急 / Urgent) judged from what the listing's `featured-offer.md` says; the card's `level` and `done` are the one record of the problem;
+  - a listing's Buy Box share by day is one file, `Buy Box/<ASIN>.json` in the seller's board, with its shares by date and its cards by name, which a check adds to;
+  - when a check can run at all, in `cx-schedule`'s words, and that a helper has the seller's words only where cx's task names the file;
+  - the Sales and Traffic report, `getListingOffers` and `getItemOffers`, and Keepa's `buyBoxStats`: what each gives, what it costs and what it cannot tell.
+- `test/check.test.ts` reads a check a model ran with the skill on canned files.
+
 ## 0.1.9
 
 - The tile's mark on the Plugins page is the signed drawing.
