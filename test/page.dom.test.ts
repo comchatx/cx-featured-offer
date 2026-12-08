@@ -3,12 +3,21 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 
+
 const ROOT = process.cwd();
 const PAGE = readFileSync(join(ROOT, "page", "buybox.html"), "utf8");
 const KIT = readFileSync(join(ROOT, "node_modules", "@comchatx", "cx-board", "kit", "kit.js"), "utf8");
 const SCRIPT = /<script>([\s\S]*)<\/script>/.exec(PAGE)![1]!;
 const BODY = /<body[^>]*>([\s\S]*?)<script>/.exec(PAGE)![1]!;
 const US = "ATVPDKIKX0DER", CA = "A2EUQ1WTGCTBG2";
+
+/** The fields the skill has a check copy from each open card into the listing's file, as its one sentence names them. */
+const SKILL = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8");
+const copied = (): string[] => {
+  const line = /At each check, for each open card, (.*?) as the card in `待办\/` holds them are copied into `cards`\./.exec(SKILL.replace(/\s+/g, " "))?.[1];
+  if (line === undefined) throw new Error("the skill names no copy at each check");
+  return [...line.matchAll(/`([a-z]+)`/g)].map((one) => one[1]!);
+};
 
 /** The board's asks over the page's own files and 待办's, as the frame answers them. */
 /** The proxy's bound on asks out at once (`pages-proxy.ts` `MOST_ASKS`): an ask past it is refused `busy`. */
@@ -165,3 +174,21 @@ it("draws every one of 300 listings in three marketplaces with the board's bound
   expect(most()).toBeLessThan(CAP);
 }, 60_000);
 
+
+it("a level the seller changed in 收件箱 reaches the card here at the next check, as the skill has the check copy it with the title and done", async () => {
+  const at = day(1, 9);
+  const name = cardName(at, US, "B000000001");
+  const [file, before] = listing("B000000001", US, { problems: [{ at, level: 3, title: "Lost at nine" }], checks: [[day(0, 11), true, "Me"]] });
+  open({ [file]: before });
+  await settle();
+  expect([feet(cards()[0]!).at(-2), rows(cards()[0]!)]).toEqual(["now", ["now Lost at nine"]]);
+  // The seller set the card to 加急 in 收件箱; the next check copies, from each open card, the fields the skill names.
+  const inbox = { level: 2, title: "Lost at nine", done: undefined } as Record<string, unknown>;
+  const next = JSON.parse(before) as { cards: Record<string, Record<string, unknown>>; checks: Record<string, unknown> };
+  for (const field of copied()) if (inbox[field] !== undefined) next.cards[name]![field] = inbox[field];
+  next.checks[hourKey(day(0, 12))] = { won: true, by: "Me" };
+  expect(copied().sort()).toEqual(["done", "level", "title"]);
+  open({ [file]: JSON.stringify(next) });
+  await settle();
+  expect([feet(cards()[0]!).at(-2), rows(cards()[0]!)]).toEqual(["warn", ["warn Lost at nine"]]);
+});

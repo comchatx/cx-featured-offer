@@ -40,7 +40,7 @@ The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
   - `shares` maps a date to the listing's `buyBoxPercentage` for that one day in that marketplace, from Amazon's Sales and Traffic report.
   - `problems` names each of the listing's Inbox cards by its file name in `待办/`, the oldest first.
   - `cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, written in the same step as the card, and its `done` once the card has one.
-  - At each check, each card's `done` in `cards` is brought over from the card in `待办/`, where the Inbox writes it.
+  - At each check, for each open card, its `level`, `title` and `done` as the card in `待办/` holds them are copied into `cards`.
   - `checks` maps the UTC hour of each check, as `YYYY-MM-DDTHH`, to what it found: `won`, whether the seller's own offer held the Buy Box, and `by`, the name of the seller whose offer held it.
   - `checks` keeps the same days as `shares` and no older ones.
   - `sku` is the seller's SKU for the listing, where it is known; `gone: true` is written once the listing is no longer in the seller's store.

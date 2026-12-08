@@ -12,7 +12,7 @@
   - The head says when the last check ran, with 编辑. With no guarded listing, the page shows 开始.
   - 编辑 and 开始 each put a sentence in the message box and send nothing.
 - The listing's file gains:
-  - `cards`: each problem's `level`, `title` and `done` beside its name;
+  - `cards`: each problem's `level`, `title` and `done` beside its name, copied from each open card at each check;
   - `checks`: each check's holder by UTC hour, kept for the days of `shares`;
   - `sku`, and `gone`.
   The skill says so.

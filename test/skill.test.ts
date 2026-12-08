@@ -99,7 +99,7 @@ it("as a lint, not as the facts: the skill picks no source, orders no step and s
 
 it("the listing's file holds what the board's Buy Box tab draws: each problem's level, title and done beside its name, and the checks by hour for the days of the shares", () => {
   says("`cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, written in the same step as the card, and its `done` once the card has one.");
-  says("At each check, each card's `done` in `cards` is brought over from the card in `待办/`, where the Inbox writes it.");
+  says("At each check, for each open card, its `level`, `title` and `done` as the card in `待办/` holds them are copied into `cards`.");
   says("`checks` maps the UTC hour of each check, as `YYYY-MM-DDTHH`, to what it found:");
   says("`checks` keeps the same days as `shares` and no older ones.");
   says("The board's Buy Box tab draws each listing from its file alone:");
