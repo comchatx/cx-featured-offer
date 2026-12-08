@@ -16,6 +16,9 @@
   - `checks`: each check's holder by UTC hour, kept for the days of `shares`;
   - `sku`, and `gone`.
   The skill says so.
+- The page keeps at most 8 asks out at once and loads its files one load at a time. It reads a card of 待办 as the Inbox reads it. What a press read stands through later loads. A redraw waits until the press under way has done what it does.
+- `comchatx.builds` names `@comchatx/cx-board` and `@comchatx/cx-board-tasks`, which the page runs on.
+- The skill no longer says the Inbox writes `written`.
 ## 0.2.0
 
 - The `guard-instruction` skill says where a check of the guard leaves what it found, and where each source of Buy Box facts says what it gives:

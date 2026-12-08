@@ -11,30 +11,39 @@ const BODY = /<body[^>]*>([\s\S]*?)<script>/.exec(PAGE)![1]!;
 const US = "ATVPDKIKX0DER", CA = "A2EUQ1WTGCTBG2";
 
 /** The board's asks over the page's own files and 待办's, as the frame answers them. */
+/** The proxy's bound on asks out at once (`pages-proxy.ts` `MOST_ASKS`): an ask past it is refused `busy`. */
+const CAP = 32;
 function open(own: Record<string, string>, inbox: Record<string, string> = {}, locale = "en", width = 400) {
   document.documentElement.dataset["locale"] = locale;
   document.body.className = "kit";
   document.body.innerHTML = BODY;
   Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get(this: HTMLElement) { return this.classList.contains("bb-track") ? width : 0; } });
   const hearing: Record<string, ((value?: unknown) => void)[]> = {};
+  let out = 0, most = 0;
+  /** Each answer comes a moment later, as the frame's do, and an ask past the bound is refused. */
+  const answer = async <T,>(value: () => T): Promise<T> => {
+    if (out >= CAP) throw new Error("busy");
+    out += 1; most = Math.max(most, out);
+    try { await new Promise((done) => setTimeout(done, 1)); return value(); } finally { out -= 1; }
+  };
   const board = {
     on: (name: string, listener: (value?: unknown) => void) => { (hearing[name] ??= []).push(listener); },
-    list: vi.fn(async () => Object.keys(own).map((file) => ({ file, modified: 1, size: 1 }))),
-    read: vi.fn(async (file: string | { tab: string; file: string }) => {
+    list: vi.fn(() => answer(() => Object.keys(own).map((file) => ({ file, modified: 1, size: 1 })))),
+    read: vi.fn((file: string | { tab: string; file: string }) => answer(() => {
       const text = typeof file === "string" ? own[file] : file.tab === "待办" ? inbox[file.file] : undefined;
       if (text === undefined) throw new Error("no_file");
       return text;
-    }),
+    })),
     draft: vi.fn(async () => undefined),
     show: vi.fn(async () => undefined),
   };
   Object.defineProperty(window, "cxBoard", { configurable: true, value: board });
   new Function(KIT)();
   new Function(SCRIPT)();
-  return { board, tell: (name: string) => { for (const one of hearing[name] ?? []) one(); } };
+  return { board, most: () => most, tell: (name: string) => { for (const one of hearing[name] ?? []) one(); } };
 }
 afterEach(() => { document.body.replaceChildren(); vi.useRealTimers(); });
-const settle = async (): Promise<void> => { for (let n = 0; n < 20; n += 1) await new Promise((done) => setTimeout(done, 0)); };
+const settle = async (): Promise<void> => { for (let n = 0; n < 40; n += 1) await new Promise((done) => setTimeout(done, 2)); };
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 /** The local day `n` days before today at `hour`. */
@@ -154,4 +163,58 @@ it("a listing no longer in the store says so and lists no problem; past one mark
   const page = document.getElementById("page")!;
   expect([...page.querySelectorAll(".bb-group, .bb-name, .bb-where, .bb-line")].map((one) => one.textContent)).toEqual(["CA-ONE", "加拿大站", "美国站", "US-ONE", "US-GONE", "已不在店铺中"]);
   expect(rows(cards().find((one) => one.textContent!.includes("US-GONE"))!)).toEqual([]);
+});
+
+it("draws every one of 300 listings in three marketplaces with the board's bound on asks out at once enforced, and keeps fewer out than it", async () => {
+  const many = Object.fromEntries([US, CA, "A1AM78C64UM0Y8"].flatMap((market) => Array.from({ length: 100 }, (_, n) => listing(`B${String(n).padStart(9, "0")}`, market, { sku: `${market.slice(0, 2)}-${n}` }))));
+  const { most } = open(many, {}, "en", 200);
+  await vi.waitFor(() => expect(cards()).toHaveLength(300), { timeout: 20_000 });
+  expect([...document.querySelectorAll(".bb-group")].map((one) => one.textContent)).toEqual(["United States", "Canada", "Mexico"]);
+  expect(most()).toBeLessThan(CAP);
+}, 60_000);
+
+it("a press whose read of 待办 finds a card changed finishes on the control it was made on, then the page draws what the read found", async () => {
+  const at = day(1, 9);
+  const name = cardName(at, US, "B000000001");
+  const { board } = open(Object.fromEntries([listing("B000000001", US, { problems: [{ at, level: 3, title: "Urgent yesterday" }] })]), { [name]: "---\ntitle: Urgent yesterday\nlevel: 3\ndone: answered\n---\n" });
+  await settle();
+  const edit = document.querySelector<HTMLButtonElement>(".bb-watch button")!;
+  edit.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, isPrimary: true }));
+  await settle();
+  expect(edit.isConnected).toBe(true);
+  edit.click();
+  expect(board.draft).toHaveBeenCalledWith("Change the Buy Box guard: ");
+  await settle();
+  expect([feet(cards()[0]!).at(-2), rows(cards()[0]!)]).toEqual(["done", []]);
+  // A row pressed while the read changes it still opens its card.
+  const L2 = listing("B000000002", US, { problems: [{ at, level: 2, title: "Warning yesterday" }] });
+  const name2 = cardName(at, US, "B000000002");
+  const second = open(Object.fromEntries([L2]), { [name2]: "---\ntitle: Warning yesterday\nlevel: 2\ndone: read\n---\n" });
+  await settle();
+  const row = document.querySelector<HTMLButtonElement>(".bb-ask")!;
+  row.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, isPrimary: true }));
+  await settle();
+  row.click();
+  expect(second.board.show).toHaveBeenCalledWith("待办", { file: name2 });
+});
+
+it("reads a card of 待办 as the Inbox reads it, quoted values and all, and what a press read stands through a later notice of the page's own files", async () => {
+  const at = day(1, 9);
+  const name = cardName(at, US, "B000000001");
+  const { tell, board } = open(Object.fromEntries([listing("B000000001", US, { problems: [{ at, level: 2, title: "Old title" }, { at: day(2, 9), level: 2, title: "Plain" }] })]), {
+    [name]: "---\ntitle: \"Say \\\"no\\\" to the cut\"\nlevel: '3'\ndone: 'read'\n---\nWords.",
+    [cardName(day(2, 9), US, "B000000001")]: "---\nlevel: '3'\n---\n# A heading as title\n",
+  });
+  await settle();
+  document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  await settle();
+  const card = cards()[0]!;
+  expect([feet(card).at(-3), feet(card).at(-2), rows(card)]).toEqual(["now", "done", ["now A heading as title"]]);
+  blocks(card).at(-2)!.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+  expect(card.querySelector(".bb-tip-link")!.textContent).toBe('Say "no" to the cutDone');
+  const reads = board.read.mock.calls.length;
+  tell("files");
+  await settle();
+  expect(board.read.mock.calls.length).toBeGreaterThan(reads);
+  expect([feet(cards()[0]!).at(-3), feet(cards()[0]!).at(-2), rows(cards()[0]!)]).toEqual(["now", "done", ["now A heading as title"]]);
 });

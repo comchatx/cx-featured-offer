@@ -26,7 +26,7 @@ The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
   - `<time>` is when it was written, as `YYYYMMDD-HHMMSS` in UTC; `<marketplaceid>` and `<asin>` are the listing's marketplace identifier and ASIN in lowercase. So the same ASIN in two marketplaces, met in the same second, is two cards.
   - `level: 3` is drawn 特急 / Very urgent, and `level: 2` 加急 / Urgent.
   - The level a card carries is a judgement of what that listing's `featured-offer.md` says. This package sets no threshold.
-  - The Inbox writes into the card `done`, `doneAt` and `written`, and `level` where the seller changed it.
+  - The Inbox writes into the card `done` and `doneAt`, and `level` where the seller changed it.
   - The card's `level` and `done` are the authoritative record of how urgent the problem is and whether it is handled.
 - **A listing's Buy Box share by day is one file for each listing in each marketplace**, `/tenant/board/<person>/Buy Box/<marketplaceId>-<ASIN>.json`.
   - `<marketplaceId>` is Amazon's marketplace identifier, and `<ASIN>` is the listing's ASIN as Amazon writes it.

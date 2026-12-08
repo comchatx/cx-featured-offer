@@ -168,43 +168,86 @@
     const checks = Object.entries(one.checks !== null && typeof one.checks === "object" ? one.checks : {}).map(([key, found]) => ({ at: hourOf(key), won: found?.won, by: text(found?.by) })).filter((one) => one.at !== undefined);
     return { file, asin: one.asin, market: one.marketplace, name: text(one.sku) ?? one.asin, gone: one.gone === true, shares, problems, checks };
   }
-  /** A card of 待办 as the Inbox writes it: its title, level and `done` in its front matter. */
-  function fromCard(problem, raw) {
-    const found = /^﻿?---\r?\n([\s\S]*?)\r?\n---/.exec(raw);
+  // A card of 待办 read as the Inbox reads it (cx-board-tasks' `page/inbox.html`, `value`, `front` and `readCard`): a front-matter value
+  // JSON-quoted, single-quoted or bare; the title from `title`, else the first heading, else the file's name; `level` 1, 2 or 3, else 1;
+  // `done` one of the three the Inbox writes.
+  function value(raw) {
+    const words = raw.trim();
+    if (words.startsWith('"')) { try { const one = JSON.parse(words); if (typeof one === "string") return one; } catch { /* the bare text */ } }
+    if (words.length > 1 && words.startsWith("'") && words.endsWith("'")) return words.slice(1, -1).replace(/''/g, "'");
+    return words;
+  }
+  function fromCard(file, raw) {
+    const found = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(raw);
     const keys = new Map();
-    for (const line of found ? found[1].split(/\r?\n/) : []) { const m = /^([A-Za-z][\w-]*):(.*)$/.exec(line); if (m) keys.set(m[1], m[2].trim().replace(/^"(.*)"$/, "$1")); }
-    const level = keys.get("level");
-    return { ...problem, title: text(keys.get("title")) ?? problem.title, level: level === "3" ? "now" : level === undefined ? problem.level : "warn", done: DONE.has(keys.get("done")) ? keys.get("done") : undefined };
+    for (const line of found ? found[1].split(/\r?\n/) : []) { const one = /^([A-Za-z][\w-]*):(.*)$/s.exec(line); if (one !== null) keys.set(one[1], value(one[2])); }
+    const body = found ? raw.slice(found[0].length) : raw.replace(/^\uFEFF/, "");
+    const heading = /^[ \t]*#{1,6}[ \t]+(.+?)[ \t#]*$/m.exec(body);
+    const title = (keys.get("title") || (heading ? heading[1] : "") || file.split("/").pop().replace(/\.md$/i, "")).replace(/\s+/g, " ").trim();
+    return { title, level: keys.get("level") === "3" ? "now" : "warn", done: DONE.has(keys.get("done")) ? keys.get("done") : undefined };
   }
 
+  // What a press read of each card, by its name: it stands over the listing's file through every later read of the page's own files.
+  const read = new Map();
   const S = { listings: [], loaded: false, readAt: -Infinity };
-  async function load() {
-    let rows;
-    try { rows = await board.list(); } catch { rows = []; }
-    const files = rows.map((row) => row.file).filter((file) => /^[^/]+\.json$/.test(file)).sort();
-    const read = await Promise.all(files.map(async (file) => { try { return listingOf(file, await board.read(file)); } catch { return undefined; } }));
-    S.listings = read.filter(Boolean);
-    S.loaded = true;
-    draw();
+  // The board answers a page's asks out at once up to a bound (the proxy's 32) and refuses past it, so this page keeps few out.
+  const MOST = 8;
+  let out = 0;
+  const waiting = [];
+  async function ask(go) {
+    if (out >= MOST) await new Promise((done) => waiting.push(done));
+    out += 1;
+    try { return await go(); } finally { out -= 1; waiting.shift()?.(); }
+  }
+  const overlay = (problem) => { const one = read.get(problem.file); return one === undefined ? problem : { ...problem, ...one }; };
+  // One load at a time; a notice that comes during one loads once more after it.
+  let loading = null, again = false;
+  function load() {
+    if (loading !== null) { again = true; return loading; }
+    loading = (async () => {
+      do {
+        again = false;
+        let rows;
+        try { rows = await ask(() => board.list()); } catch { rows = []; }
+        const files = rows.map((row) => row.file).filter((file) => /^[^/]+\.json$/.test(file)).sort();
+        const got = await Promise.all(files.map(async (file) => { try { return listingOf(file, await ask(() => board.read(file))); } catch { return undefined; } }));
+        S.listings = got.filter(Boolean).map((one) => ({ ...one, problems: one.problems.map(overlay) }));
+        S.loaded = true;
+      } while (again);
+      loading = null;
+      redraw();
+    })();
+    return loading;
   }
   // At a press in the page, each problem's card is read from 待办 and drawn as it stands there; the board allows that read only at a press.
   async function readCards() {
     if (Date.now() - S.readAt < 10_000) return;
     S.readAt = Date.now();
-    const all = S.listings.flatMap((one) => one.problems);
+    const names = [...new Set(S.listings.flatMap((one) => one.problems.map((problem) => problem.file)))];
     let changed = false;
-    for (let n = 0; n < all.length; n += 16) {
-      await Promise.all(all.slice(n, n + 16).map(async (problem) => {
-        let raw;
-        try { raw = await board.read({ tab: INBOX, file: problem.file }); } catch { return; }
-        const now = fromCard(problem, raw);
-        if (now.title !== problem.title || now.level !== problem.level || now.done !== problem.done) { Object.assign(problem, now); changed = true; }
-      }));
-    }
-    if (changed) draw();
+    await Promise.all(names.map(async (file) => {
+      let raw;
+      try { raw = await ask(() => board.read({ tab: INBOX, file })); } catch { return; }
+      const now = fromCard(file, raw), was = read.get(file);
+      read.set(file, now);
+      if (was === undefined || was.title !== now.title || was.level !== now.level || was.done !== now.done) changed = true;
+    }));
+    if (!changed) return;
+    S.listings = S.listings.map((one) => ({ ...one, problems: one.problems.map(overlay) }));
+    redraw();
   }
-  document.addEventListener("pointerdown", () => void readCards(), true);
-  document.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") void readCards(); }, true);
+  // A redraw waits while a press is under way, so the control under the press stays until the press has done what it does.
+  let held = 0, owed = false;
+  function redraw() { if (held > 0) owed = true; else draw(); }
+  function hold(endsOn) {
+    held += 1;
+    const stop = new AbortController();
+    const end = () => { stop.abort(); clearTimeout(late); setTimeout(() => { held = Math.max(0, held - 1); if (held === 0 && owed) { owed = false; draw(); } }, 0); };
+    for (const name of endsOn) addEventListener(name, end, { signal: stop.signal });
+    const late = setTimeout(end, 1500);
+  }
+  document.addEventListener("pointerdown", (event) => { if (event.isPrimary !== false) hold(["click", "pointercancel"]); void readCards(); }, true);
+  document.addEventListener("keydown", (event) => { if ((event.key === "Enter" || event.key === " ") && !event.repeat) { hold(["keyup"]); void readCards(); } }, true);
   const showCard = (file) => void board.show(INBOX, { file }).catch(() => {});
 
   // ---- What a day shows ----

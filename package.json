@@ -57,7 +57,9 @@
           "en": "Tells cx from the start that you sell on Amazon.",
           "zh": "用于让 cx 从第一条消息起就知道你在亚马逊开店。"
         }
-      }
+      },
+      "@comchatx/cx-board",
+      "@comchatx/cx-board-tasks"
     ],
     "board": {
       "tab": "Buy Box",

@@ -60,7 +60,7 @@ it("each listing's new card carries the level its own listing's words call for, 
     const keys = head(text);
     expect(keys.get("level"), file).toBe(EXPECTED[file]!.level);
     expect(text, file).toContain(listing.marketplace);
-    for (const inbox of ["done", "doneAt", "written", "answer", "answers"]) expect(keys.has(inbox), `${fresh[0]} ${inbox}`).toBe(false);
+    for (const inbox of ["done", "doneAt", "answer", "answers"]) expect(keys.has(inbox), `${fresh[0]} ${inbox}`).toBe(false);
   }
 });
 
