@@ -89,10 +89,18 @@ it("a problem is one Inbox card named by its marketplace and ASIN, its level jud
   says("So the same ASIN in two marketplaces has two files.");
   says("This file is `ATVPDKIKX0DER-B000000000.json`:");
   expect(skill).toContain('{"asin":"B000000000","marketplace":"ATVPDKIKX0DER",');
-  says("A check adds to the file: a date's share, and the name of each card it writes for the listing.");
+  says("A check adds to the file: a date's share, its own hour in `checks`, and the name of each card it writes for the listing, with that card's entry in `cards`.");
 });
 
 it("as a lint, not as the facts: the skill picks no source, orders no step and sets no rule", () => {
   for (const source of ["**Sales and Traffic report**", "**`getListingOffers`**", "**`getItemOffers`**", "**Keepa**"]) expect(skill).toContain(source);
   expect(skill.replace(/"[^"]*"/g, "")).not.toMatch(/\b(must|should|prefer|recommend|first check|then ask|ask the seller|every \d+ (minutes|hours))\b/i);
+});
+
+it("the listing's file holds what the board's Buy Box tab draws: each problem's level, title and done beside its name, and the checks by hour for the days of the shares", () => {
+  says("`cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, written in the same step as the card, and its `done` once the card has one.");
+  says("At each check, for each open card, its `level`, `title` and `done` as the card in `待办/` holds them are copied into `cards`.");
+  says("`checks` maps the UTC hour of each check, as `YYYY-MM-DDTHH`, to what it found:");
+  says("`checks` keeps the same days as `shares` and no older ones.");
+  says("The board's Buy Box tab draws each listing from its file alone:");
 });

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0
+
+- A board page, `page/buybox.html`, in the tab `Buy Box` (`comchatx.board`).
+  - Each guarded listing is a card drawn from its file alone:
+    - its days as a strip, 15, 30, 60 or 90 by its width, each day shaded by its share;
+    - a problem as a band at its day's foot: red for an urgent problem still open, gold for a warning still open, the theme's `--settled` where every problem of the day is handled;
+    - the problems still open as lines under the strip, each opening its card in 待办;
+    - the label over a day, and a day by the hour in the seller's own time.
+  - It reads only its own tab's files. A problem handled in 收件箱 turns purple here at the next check.
+  - The head says when the last check ran, with 编辑. With no guarded listing, the page shows 开始.
+  - 编辑 and 开始 each put a sentence in the message box and send nothing.
+- The listing's file gains:
+  - `cards`: each problem's `level`, `title` and `done` beside its name, copied from each open card at each check;
+  - `checks`: each check's holder by UTC hour, kept for the days of `shares`;
+  - `sku`, and `gone`.
+  The skill says so.
+- The page keeps at most 8 asks out at once and loads its files one load at a time.
+- `comchatx.builds` names `@comchatx/cx-board` and `@comchatx/cx-board-tasks`, which the page runs on.
+- The skill no longer says the Inbox writes `written`.
 ## 0.2.0
 
 - The `guard-instruction` skill says where a check of the guard leaves what it found, and where each source of Buy Box facts says what it gives:

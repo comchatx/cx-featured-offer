@@ -1,6 +1,6 @@
 {
   "name": "@comchatx/cx-featured-offer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Has cx guard your Buy Box and fix what you allow when it's lost.",
   "license": "MIT",
   "author": "ComChatX",
@@ -57,8 +57,18 @@
           "en": "Tells cx from the start that you sell on Amazon.",
           "zh": "用于让 cx 从第一条消息起就知道你在亚马逊开店。"
         }
-      }
+      },
+      "@comchatx/cx-board",
+      "@comchatx/cx-board-tasks"
     ],
+    "board": {
+      "tab": "Buy Box",
+      "page": "page/buybox.html",
+      "name": {
+        "zh": "Buy Box",
+        "en": "Buy Box"
+      }
+    },
     "skills": {
       "guard-instruction": {
         "zh": "说明每个 listing 守住 Buy Box 的要求存在哪里，你可以查看和修改。",
@@ -92,6 +102,7 @@
   "files": [
     "skills",
     "prompts",
+    "page",
     "README.zh-CN.md"
   ],
   "scripts": {
@@ -102,9 +113,11 @@
     "@earendil-works/pi-coding-agent": "*"
   },
   "devDependencies": {
+    "@comchatx/cx-board": "0.7.1",
     "@earendil-works/pi-ai": "1.1.0",
     "@earendil-works/pi-coding-agent": "1.1.0",
     "@types/node": "26.2.0",
+    "happy-dom": "20.14.5",
     "typescript": "7.0.2",
     "vitest": "4.1.11"
   },
