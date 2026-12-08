@@ -59,8 +59,12 @@
   :is(.bb-block, .bb-foot)[data-p="now"] { --bb-foot: var(--bad); }
   :is(.bb-block, .bb-foot)[data-p="warn"] { --bb-foot: var(--warn); }
   :is(.bb-block, .bb-foot)[data-p="done"] { --bb-foot: var(--settled); }
-  .bb-block:is(:focus-visible, [data-open], [data-lit]) { background: var(--ink); box-shadow: none; }
-  .bb-block:is(:focus-visible, [data-open], [data-lit])::after { display: none; }
+  /* Over the kit's own press under the pointer (`button:hover`), which would take the block's colour away. */
+  .bb-card .bb-block:hover:not(:disabled) { background: var(--bb-full); }
+  .bb-card .bb-block:where([data-v="part"]):hover:not(:disabled) { background: color-mix(in oklab, var(--bb-full) calc(var(--t) * 100%), var(--bb-low)); }
+  .bb-card .bb-block:where([data-v="none"]):hover:not(:disabled) { background: repeating-linear-gradient(-45deg, var(--line) 0 1px, transparent 1px 4px), var(--raised); }
+  .bb-card .bb-block:is(:focus-visible, [data-open], [data-lit]):not(:disabled) { background: var(--ink); box-shadow: none; }
+  .bb-card .bb-block:is(:focus-visible, [data-open], [data-lit])::after { display: none; }
   .bb-foot { --bb-foot-h: var(--space-4); flex: none; display: inline-block; width: var(--space-4); height: var(--bb-foot-h); background: var(--bb-foot); }
   .bb-foot[data-p="now"] { --bb-foot-h: var(--space-6); }
   .bb-span { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--quiet); font-size: var(--size-caption); line-height: var(--leading-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -284,7 +288,7 @@
     const self = { card, tip, hide, place: () => { if (!tip.hidden && openFor) place(openFor); } };
 
     function asksList() {
-      if (L.gone) return h("p", { class: "bb-line" }, W.gone());
+      if (L.gone) return undefined;
       const open = L.problems.filter((one) => one.done === undefined)
         .sort((a, b) => RANK[a.level] - RANK[b.level] || b.at - a.at);
       if (open.length === 0) return undefined;
@@ -457,7 +461,7 @@
 
     const name = h("h3", { class: "bb-name", id }, L.name);
     const title = h("div", { class: "bb-title" }, name, where ? h("span", { class: "bb-where" }, where) : undefined);
-    card.append(...[h("div", { class: "bb-top" }, title, h("div", { class: "bb-end" }, dayTag, pct)), h("div", { class: "bb-days" }, track), tip, asksList()].filter(Boolean));
+    card.append(...[h("div", { class: "bb-top" }, title, h("div", { class: "bb-end" }, dayTag, pct)), L.gone ? h("p", { class: "bb-line" }, W.gone()) : undefined, h("div", { class: "bb-days" }, track), tip, asksList()].filter(Boolean));
     self.start = () => {
       span = spanOf(track.clientWidth);
       draw();
