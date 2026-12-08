@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- A day or an hour with a problem and no percentage yet is headed by its date or hour alone over the problem, not 暂无数据 / No data; one with neither still says it.
+
 ## 0.3.0
 
 - A board page, `page/buybox.html`, in the tab `Buy Box` (`comchatx.board`).

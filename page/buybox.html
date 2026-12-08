@@ -402,7 +402,8 @@
       return list;
     }
     const spanLine = (left, right) => h("div", { class: "bb-span", "aria-hidden": "true" }, h("span", {}, left), h("span", {}, right));
-    const dayLine = (d, v) => `${md(d)}${dot}${v === null ? W.noData() : `${v}%`}`;
+    /** A day's head: its date and percentage; with no percentage, 暂无数据, or the date alone over the day's problems. */
+    const dayLine = (d, v, problems) => (v === null && problems.length > 0 ? md(d) : `${md(d)}${dot}${v === null ? W.noData() : `${v}%`}`);
 
     function draw(focus) {
       hide(false);
@@ -412,8 +413,8 @@
         const first = days.length - span;
         const blocks = days.slice(first).map((d, k) => {
           const v = shareOf(d), problems = problemsOf(d);
-          const one = block(v, problems.length ? dayKind(problems) : undefined, `${dayLine(d, v)}${problems.map(told).join("")}`);
-          wire(one, () => ({ head: dayLine(d, v), problems }), (keys) => { at = first + k; draw(keys ? first + k : undefined); });
+          const one = block(v, problems.length ? dayKind(problems) : undefined, `${dayLine(d, v, problems)}${problems.map(told).join("")}`);
+          wire(one, () => ({ head: dayLine(d, v, problems), problems }), (keys) => { at = first + k; draw(keys ? first + k : undefined); });
           return one;
         });
         const mean = meanOf(days.slice(first).map(shareOf));
@@ -432,8 +433,8 @@
       const blocks = Array.from({ length: 24 }, (_, hour) => {
         const found = checks.find((one) => one.at.getHours() === hour);
         const v = found === undefined || typeof found.won !== "boolean" ? null : found.won ? 100 : 0;
-        const head = `${clock(hour)}${dot}${v === null ? W.noData() : found.by ?? W.noData()}`;
         const here = problems.filter((problem) => problem.hour === hour);
+        const head = v === null && here.length > 0 ? clock(hour) : `${clock(hour)}${dot}${v === null ? W.noData() : found.by ?? W.noData()}`;
         const one = block(v, here.length ? dayKind(here) : undefined, `${head}${here.map(told).join("")}`);
         wire(one, () => ({ head, problems: here }), null);
         return one;

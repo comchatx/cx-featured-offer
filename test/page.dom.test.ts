@@ -192,3 +192,26 @@ it("a level the seller changed in 收件箱 reaches the card here at the next ch
   await settle();
   expect([feet(cards()[0]!).at(-2), rows(cards()[0]!)]).toEqual(["warn", ["warn Lost at nine"]]);
 });
+
+it("a day or an hour with a problem and no percentage is headed by its date or hour alone; one with neither says no data", async () => {
+  for (const [locale, none, stop] of [["en", "No data", ". "], ["zh", "暂无数据", "。"]] as const) {
+    open(Object.fromEntries([listing("B000000001", US, { shares: { 1: 50 }, problems: [{ at: day(0, 9), level: 3, title: "Lost at nine" }] })]), {}, locale);
+    await settle();
+    const card = cards()[0]!;
+    const [before, yesterday, today] = blocks(card).slice(-3);
+    expect(before!.getAttribute("aria-label")).toMatch(new RegExp(` · ${none}$`));
+    expect(yesterday!.getAttribute("aria-label")).toMatch(/ · 50%$/);
+    today!.focus();
+    const head = document.querySelector(".bb-tip-head")!.textContent!;
+    expect(head).not.toContain(" · ");
+    expect(today!.getAttribute("aria-label")).toBe(`${head}${stop}Lost at nine${locale === "en" ? " (to do)" : "（待处理）"}`);
+    today!.blur();
+    today!.click();
+    const hours = blocks(card);
+    expect(hours[9]!.getAttribute("aria-label")).toMatch(new RegExp(`^09:00${stop}Lost at nine`));
+    expect(hours[8]!.getAttribute("aria-label")).toBe(`08:00 · ${none}`);
+    hours[9]!.focus();
+    expect(document.querySelector(".bb-tip-head")!.textContent).toBe("09:00");
+    document.body.replaceChildren();
+  }
+});
