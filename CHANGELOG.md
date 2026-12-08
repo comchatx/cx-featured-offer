@@ -8,7 +8,7 @@
     - a problem as a band at its day's foot: red for an urgent problem still open, gold for a warning still open, the theme's `--settled` where every problem of the day is handled;
     - the problems still open as lines under the strip, each opening its card in 待办;
     - the label over a day, and a day by the hour in the seller's own time.
-  - At a press in the page it reads the problems' cards from 待办 and draws them as they stand there.
+  - It reads only its own tab's files. A problem handled in 收件箱 turns purple here at the next check.
   - The head says when the last check ran, with 编辑. With no guarded listing, the page shows 开始.
   - 编辑 and 开始 each put a sentence in the message box and send nothing.
 - The listing's file gains:
@@ -16,7 +16,7 @@
   - `checks`: each check's holder by UTC hour, kept for the days of `shares`;
   - `sku`, and `gone`.
   The skill says so.
-- The page keeps at most 8 asks out at once and loads its files one load at a time. It reads a card of 待办 as the Inbox reads it. What a press read stands through later loads. A redraw waits until the press under way has done what it does.
+- The page keeps at most 8 asks out at once and loads its files one load at a time.
 - `comchatx.builds` names `@comchatx/cx-board` and `@comchatx/cx-board-tasks`, which the page runs on.
 - The skill no longer says the Inbox writes `written`.
 ## 0.2.0

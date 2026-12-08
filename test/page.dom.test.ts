@@ -90,7 +90,7 @@ it("the head says when the last check ran, yesterday's where none ran since, and
   expect(document.querySelector(".bb-watch .bp-line")!.textContent).toBe(`Last checked: ${pad(now.getHours())}:00`);
 });
 
-it("draws each day's foot at load from the listing's file alone: the worst kind still open decides, purple only where every problem is handled, and 待办 is not read", async () => {
+it("draws each day's foot from the listing's file alone: the worst kind still open decides, purple only where every problem is handled, and 待办 is not read, at load or at a press", async () => {
   const L = listing("B000000001", US, { sku: "SKU-ONE", shares: { 1: 81.5, 2: 100, 3: 40 }, problems: [
     { at: day(1, 9), level: 2, title: "Warning yesterday" }, { at: day(1, 10), level: 3, title: "Urgent yesterday" },
     { at: day(2, 9), level: 2, title: "Warning two days ago" },
@@ -106,19 +106,11 @@ it("draws each day's foot at load from the listing's file alone: the worst kind 
   // The share of a day is its block's shade; a day with none is no data; the figure is the days' mean, never 100% with a day under it.
   expect(blocks(card!).slice(-4).map((one) => one.getAttribute("data-v"))).toEqual(["part", "full", "part", "none"]);
   expect(card!.querySelector(".bb-pct")!.textContent).toBe("74%");
-});
-
-it("at a press in the page, reads the problems' cards from 待办 and draws them as they stand there: a card handled in 收件箱 turns its day purple and leaves the lines", async () => {
-  const at = day(1, 9);
-  const L = listing("B000000001", US, { problems: [{ at, level: 3, title: "Urgent yesterday" }] });
-  const name = cardName(at, US, "B000000001");
-  const { board } = open(Object.fromEntries([L]), { [name]: "---\ntitle: Urgent yesterday\nlevel: 3\ndone: answered\ndoneAt: 2026-12-07T10:00:00Z\n---\nWords." });
-  await settle();
-  expect(feet(cards()[0]!).at(-2)).toBe("now");
+  // A press in the page reads nothing of 待办 either: a problem handled there turns purple here at the next check.
   document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  blocks(card!).at(-2)!.click();
   await settle();
-  expect(board.read).toHaveBeenCalledWith({ tab: "待办", file: name });
-  expect([feet(cards()[0]!).at(-2), rows(cards()[0]!)]).toEqual(["done", []]);
+  expect(board.read.mock.calls.filter(([file]) => typeof file !== "string")).toEqual([]);
 });
 
 it("a problem's line opens its card in 收件箱; past three, a fourth line opens 收件箱 at the next", async () => {
@@ -173,48 +165,3 @@ it("draws every one of 300 listings in three marketplaces with the board's bound
   expect(most()).toBeLessThan(CAP);
 }, 60_000);
 
-it("a press whose read of 待办 finds a card changed finishes on the control it was made on, then the page draws what the read found", async () => {
-  const at = day(1, 9);
-  const name = cardName(at, US, "B000000001");
-  const { board } = open(Object.fromEntries([listing("B000000001", US, { problems: [{ at, level: 3, title: "Urgent yesterday" }] })]), { [name]: "---\ntitle: Urgent yesterday\nlevel: 3\ndone: answered\n---\n" });
-  await settle();
-  const edit = document.querySelector<HTMLButtonElement>(".bb-watch button")!;
-  edit.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, isPrimary: true }));
-  await settle();
-  expect(edit.isConnected).toBe(true);
-  edit.click();
-  expect(board.draft).toHaveBeenCalledWith("Change the Buy Box guard: ");
-  await settle();
-  expect([feet(cards()[0]!).at(-2), rows(cards()[0]!)]).toEqual(["done", []]);
-  // A row pressed while the read changes it still opens its card.
-  const L2 = listing("B000000002", US, { problems: [{ at, level: 2, title: "Warning yesterday" }] });
-  const name2 = cardName(at, US, "B000000002");
-  const second = open(Object.fromEntries([L2]), { [name2]: "---\ntitle: Warning yesterday\nlevel: 2\ndone: read\n---\n" });
-  await settle();
-  const row = document.querySelector<HTMLButtonElement>(".bb-ask")!;
-  row.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, isPrimary: true }));
-  await settle();
-  row.click();
-  expect(second.board.show).toHaveBeenCalledWith("待办", { file: name2 });
-});
-
-it("reads a card of 待办 as the Inbox reads it, quoted values and all, and what a press read stands through a later notice of the page's own files", async () => {
-  const at = day(1, 9);
-  const name = cardName(at, US, "B000000001");
-  const { tell, board } = open(Object.fromEntries([listing("B000000001", US, { problems: [{ at, level: 2, title: "Old title" }, { at: day(2, 9), level: 2, title: "Plain" }] })]), {
-    [name]: "---\ntitle: \"Say \\\"no\\\" to the cut\"\nlevel: '3'\ndone: 'read'\n---\nWords.",
-    [cardName(day(2, 9), US, "B000000001")]: "---\nlevel: '3'\n---\n# A heading as title\n",
-  });
-  await settle();
-  document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-  await settle();
-  const card = cards()[0]!;
-  expect([feet(card).at(-3), feet(card).at(-2), rows(card)]).toEqual(["now", "done", ["now A heading as title"]]);
-  blocks(card).at(-2)!.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
-  expect(card.querySelector(".bb-tip-link")!.textContent).toBe('Say "no" to the cutDone');
-  const reads = board.read.mock.calls.length;
-  tell("files");
-  await settle();
-  expect(board.read.mock.calls.length).toBeGreaterThan(reads);
-  expect([feet(cards()[0]!).at(-3), feet(cards()[0]!).at(-2), rows(cards()[0]!)]).toEqual(["now", "done", ["now A heading as title"]]);
-});
