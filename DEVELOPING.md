@@ -6,8 +6,8 @@ A [pi](https://pi.dev) package for a [ComChatX](https://comchatx.com) box that c
 
 ## What it needs
 
-- **Every plugin it uses is in the `comchatx` field's `builds`**, which the Plugins page installs with it: `@comchatx/cx-schedule`, `cx-listing-playbook`, `cx-amazon-sp-api`, and `cx-feishu` and `cx-keepa` as optional.
-- **`comchatx.needs` names `@comchatx/cx-schedule`**, the one it cannot work without that ships a skill of its own name (`docs/parts/plugin-interface.md` §2 item 5). `cx-feishu` is optional (Jack, 2026-11-02): where the seller asked for Feishu and no cx-feishu skill is listed, the template has cx tell the seller in the chat.
+- **Every plugin it uses is in the `comchatx` field's `builds`**, which the Plugins page installs with it: `@comchatx/cx-schedule`, `cx-listing-playbook`, `cx-amazon-sp-api`, and `cx-keepa` as optional.
+- **`comchatx.needs` names `@comchatx/cx-schedule`**, the one it cannot work without that ships a skill of its own name (`docs/parts/plugin-interface.md` §2 item 5).
 - **It ships one template and one skill, `guard-instruction`, and carries no `needs` sentence of its own.** No package names this one. The sentence cx reads about another plugin lives in that plugin's skills: each says how it is installed, and what it means when none of its tools is there.
 
 ## Install
