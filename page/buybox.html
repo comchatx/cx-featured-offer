@@ -1,0 +1,516 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Buy Box</title>
+<!--
+  The Buy Box guard's page: the board draws it in the tab `Buy Box` while this package is installed. It draws each guarded listing from
+  its own file in the tab, `<marketplaceId>-<ASIN>.json`, as the guard-instruction skill lays it down, and writes nothing. A listing is one
+  card: its days as a strip of equal blocks, the share of each day its shade, a problem met that day a band at the day's foot (red for an
+  urgent problem still open, gold for a warning still open, the theme's settled purple where every problem of the day is handled), the
+  problems still open as lines under the strip, the label over a day, and a day by the hour. The level, title and `done` of a problem are
+  the ones the helper copied beside its name in the listing's file; at the seller's press in the page, the problems' cards are read from
+  待办, where the Inbox keeps them, and drawn as they stand there. Its parts are status pages' (status.claude.com's strip and label,
+  Better Stack's row, cells and feet) and GitHub's contribution graph's keyboard.
+-->
+<style>
+  body.kit { container-type: inline-size; }
+  .bb-watch { align-items: center; flex-wrap: wrap; }
+  .bb-watch > .bb-mark { flex: none; display: inline-flex; color: var(--quiet); }
+  .bb-watch > .bb-mark > svg { width: var(--space-6); height: var(--space-6); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .bb-watch .bp-line { display: flex; flex-wrap: wrap; column-gap: var(--space-4); color: var(--quiet); font-size: var(--size-small); font-variant-numeric: tabular-nums; }
+
+  .bb-rows { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+  .bb-rows + .bb-rows, .bb-watch + .bb-rows { margin-top: var(--space-4); }
+  .bb-group { margin: var(--space-6) 0 var(--space-3); color: var(--quiet); font-size: var(--size-small); font-weight: var(--weight-strong); line-height: var(--leading-small); }
+  .bb-name { margin: 0; color: var(--ink); font-size: var(--size-body); font-weight: var(--weight-strong); line-height: var(--leading-tight); overflow-wrap: anywhere; }
+  .bb-where { color: var(--quiet); font-size: var(--size-small); font-weight: var(--weight-regular); line-height: var(--leading-small); }
+  .bb-line { margin: 0; color: var(--quiet); font-size: var(--size-small); line-height: var(--leading-small); overflow-wrap: anywhere; }
+  .bb-gone .bb-blocks { opacity: 0.4; }
+
+  .bb-empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: var(--space-8) var(--space-6); text-align: center; }
+  .bb-empty > svg { width: var(--space-7); height: var(--space-7); fill: currentColor; color: var(--quiet); }
+  .bb-empty > h2 { margin: 0; font-size: var(--size-body); font-weight: var(--weight-strong); }
+  .bb-eg { max-width: 24rem; margin: 0; color: var(--quiet); font-size: var(--size-small); line-height: var(--leading-small); }
+
+  /* The board sizes a page's frame to the page, so the label under the last card's strip needs room inside it. */
+  .kit-page.bb-room { padding-bottom: calc(var(--space-7) + 3 * var(--space-8)); }
+  .bb-card { --bb-full: var(--act); --bb-low: var(--line); display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) var(--space-5) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
+  .bb-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 0; min-height: var(--space-7); }
+  .bb-title { min-width: 0; display: flex; align-items: baseline; gap: var(--space-3); }
+  .bb-end { flex: none; display: inline-flex; align-items: center; gap: var(--space-4); }
+  .bb-at { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ink); font-size: var(--size-small); line-height: var(--leading-small); font-variant-numeric: tabular-nums; }
+  .bb-at:empty { display: none; }
+  .bb-pct { flex: none; color: var(--ink); font-size: var(--size-small); line-height: var(--leading-small); text-align: end; font-variant-numeric: tabular-nums; }
+  .bb-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--space-7); height: var(--space-7); padding: 0; border: none; border-radius: var(--radius-small); background: none; color: var(--quiet); }
+  .bb-icon > svg { width: var(--space-6); height: var(--space-6); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .bb-track { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+  .bb-blocks { --n: 30; display: flex; column-gap: 1px; height: var(--space-8); margin: 0; padding: 0; list-style: none; }
+  .bb-blocks > li { flex: 1 1 0; min-width: 0; display: flex; }
+  .bb-blocks > li:first-child > .bb-block { border-radius: var(--radius-small) 0 0 var(--radius-small); }
+  .bb-blocks > li:last-child > .bb-block { border-radius: 0 var(--radius-small) var(--radius-small) 0; }
+  .bb-block { position: relative; flex: 1; min-width: 0; height: 100%; padding: 0; border: none; border-radius: 0; background: var(--bb-full); cursor: pointer; overflow: hidden; }
+  .bb-block[data-v="part"] { background: color-mix(in oklab, var(--bb-full) calc(var(--t) * 100%), var(--bb-low)); }
+  .bb-block[data-v="none"] { background: repeating-linear-gradient(-45deg, var(--line) 0 1px, transparent 1px 4px), var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+  /* A problem is a band at its day's foot, a hairline of the card's ground over it: red at half the block for an urgent problem still
+     open, gold at a quarter for a warning still open, purple at a quarter where every problem of the day is handled. */
+  .bb-block[data-p]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 25%; box-sizing: border-box; border-top: 1px solid var(--raised); background: var(--bb-foot); }
+  .bb-block[data-p="now"]::after { height: 50%; }
+  :is(.bb-block, .bb-foot)[data-p="now"] { --bb-foot: var(--bad); }
+  :is(.bb-block, .bb-foot)[data-p="warn"] { --bb-foot: var(--warn); }
+  :is(.bb-block, .bb-foot)[data-p="done"] { --bb-foot: var(--settled); }
+  .bb-block:is(:focus-visible, [data-open], [data-lit]) { background: var(--ink); box-shadow: none; }
+  .bb-block:is(:focus-visible, [data-open], [data-lit])::after { display: none; }
+  .bb-foot { --bb-foot-h: var(--space-4); flex: none; display: inline-block; width: var(--space-4); height: var(--bb-foot-h); background: var(--bb-foot); }
+  .bb-foot[data-p="now"] { --bb-foot-h: var(--space-6); }
+  .bb-span { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--quiet); font-size: var(--size-caption); line-height: var(--leading-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bb-asks { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+  .bb-asks > li { display: flex; }
+  .bb-asks .bb-more { padding-left: calc(2 * var(--space-2) + var(--space-3)); }
+  .bb-ask { align-self: flex-start; max-width: 100%; display: inline-flex; align-items: baseline; gap: var(--space-2); margin: 0 calc(-1 * var(--space-2)); padding: 0 var(--space-2); border: none; border-radius: var(--radius-small); background: none; color: var(--act); font-size: var(--size-small); line-height: var(--leading-small); text-align: start; cursor: pointer; }
+  .bb-ask > span { overflow-wrap: anywhere; text-wrap: pretty; }
+  .bb-ask > svg { flex: none; align-self: center; width: var(--space-5); height: var(--space-5); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .bb-ask > .bb-foot, .bb-tip-link > .bb-foot { align-self: flex-start; margin-top: calc((1lh - var(--bb-foot-h)) / 2); }
+  .bb-card :is(.bb-ask, .bb-icon, .bb-tip-link, .bb-tip-x):hover:not(:disabled) { background: var(--float-hover); color: inherit; }
+  /* The label over a block, as the kit draws its own (`.cx-tip`), but one a pointer can go into: its links are pressed in it. */
+  .bb-tip2 { position: fixed; z-index: 5; left: 0; top: 0; max-width: min(20rem, calc(100vw - 8px)); padding: var(--space-3) var(--space-4); border: 1px solid var(--float-edge); border-radius: var(--radius); background: var(--raised); color: var(--ink); font-size: var(--size-small); line-height: var(--leading-small); box-shadow: var(--float-shadow); }
+  .bb-tip2[hidden] { display: none; }
+  .bb-tip2[data-side]::before, .bb-tip2[data-side]::after { content: ""; position: absolute; width: 0; height: 0; border-style: solid; border-color: transparent; }
+  .bb-tip2[data-side]::before { left: calc(var(--arrow) - 7px); }
+  .bb-tip2[data-side]::after { left: calc(var(--arrow) - 6px); }
+  .bb-tip2[data-side="under"]::before { top: -8px; border-width: 0 7px 7px; border-bottom-color: var(--float-edge); }
+  .bb-tip2[data-side="under"]::after { top: -6px; border-width: 0 6px 6px; border-bottom-color: var(--raised); }
+  .bb-tip2[data-side="over"]::before { bottom: -8px; border-width: 7px 7px 0; border-top-color: var(--float-edge); }
+  .bb-tip2[data-side="over"]::after { bottom: -6px; border-width: 6px 6px 0; border-top-color: var(--raised); }
+  .bb-tip-head { margin: 0; font-variant-numeric: tabular-nums; }
+  .bb-tip-list { display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+  .bb-tip-link { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 calc(-1 * var(--space-2)); padding: var(--space-1) var(--space-2); border: none; border-radius: var(--radius-small); background: none; color: var(--act); font-size: var(--size-small); line-height: var(--leading-small); text-align: start; cursor: pointer; }
+  .bb-tip-words { min-width: 0; display: flex; flex-direction: column; }
+  .bb-tip-words > span[dir] { overflow-wrap: anywhere; text-wrap: pretty; }
+  .bb-tip-done { margin-top: var(--space-2); color: var(--quiet); font-size: var(--size-caption); line-height: var(--leading-small); }
+  .bb-tip-x { float: right; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0 var(--space-3); }
+</style>
+</head>
+<body class="kit">
+<div class="kit-page" id="page"></div>
+<script>
+(() => {
+  "use strict";
+  const { h, icon } = Kit;
+  const board = window.cxBoard;
+  const page = document.getElementById("page");
+  const zh = () => Kit.lang === "zh";
+  const w = (en, cn) => (zh() ? cn : en);
+  const INBOX = "待办";
+
+  // The words: the copy seat's cut of the designer's page words, each Claude's line or the product's for the same place, by its key.
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const md = (date) => w(`${MONTHS[date.getMonth()]} ${date.getDate()}`, `${date.getMonth() + 1} 月 ${date.getDate()} 日`);
+  const two = (n) => String(n).padStart(2, "0");
+  const W = {
+    last: (t) => w(`Last checked: ${t}`, `上次检查：${t}`),                         // Claude M8ycFUzl0R
+    yesterday: (t) => w(`yesterday ${t}`, `昨天 ${t}`),                              // main stream.yesterday
+    edit: () => w("Edit", "编辑"),                                                    // Claude Kxnv0Pzzz+
+    gone: () => w("No longer in your store", "已不在店铺中"),                         // Claude QN5gjDP6q3
+    firstTitle: () => w("No guarded listings yet", "还没有守护中的 listing"),       // signed, 12-02
+    start: () => w("Start", "开始"),                                                  // Claude mOFG3Ky7NA
+    example: (words) => w(`For example: ${words}`, `例如：${words}`),                 // Claude 0A8AOh+hu8
+    ago: (n) => w(`${n} days ago`, `${n} 天前`),                                      // Claude QE2U/vCRbC
+    today: () => w("Today", "今天"),                                                  // main sw.today
+    back: () => w("Back", "返回"),                                                    // main menu.back
+    close: () => w("Close", "关闭"),                                                  // main sw.closeSheet
+    noData: () => w("No data", "暂无数据"),                                           // Claude UG5qoSmoqf
+    open: () => w("to do", "待处理"),                                                 // cx-board-tasks, heard only
+    how: (how) => (how === "answered" ? w("Answered", "已回答") : how === "read" ? w("Done", "已完成") : undefined),   // cx-board-tasks W.how
+    more: (n) => w(`View ${n} more`, `查看其余 ${n} 项`),                             // Claude Bl9rY5tDcQ
+    days: (name, n, mean) => (mean === undefined ? w(`${name}: Buy Box percentage, last ${n} days, no data`, `${name}：最近 ${n} 天的 Buy Box 百分比，暂无数据`)
+      : w(`${name}: Buy Box percentage, last ${n} days, ${mean}% on average`, `${name}：最近 ${n} 天的 Buy Box 百分比，平均 ${mean}%`)),
+  };
+  // The sentences the seller's presses put in the message box (signed 12-08), and the example under 开始 (the seller's own, 12-02).
+  const SAY = {
+    start: () => w("Guard my Buy Box. ", "守住我的 Buy Box。"),
+    edit: () => w("Change the Buy Box guard: ", "修改 Buy Box 守护："),
+    rule: () => w("Watch my top 3 sellers in the US so they don't lose the Buy Box, and don't move prices more than 10%", "监控美国站销量前三的产品不要掉 buybox，价格变化不能超过 10%"),
+  };
+  // The marketplaces' names, as main names a store's (guide.q1); any other is drawn by its identifier.
+  const MARKETS = [["ATVPDKIKX0DER", "United States", "美国站"], ["A2EUQ1WTGCTBG2", "Canada", "加拿大站"], ["A1AM78C64UM0Y8", "Mexico", "墨西哥站"]];
+  const marketName = (id) => { const one = MARKETS.find(([key]) => key === id); return one ? w(one[1], one[2]) : id; };
+  const CART = ["M2.6 4.2h2.1l2.6 11.2h11.6", "M5.3 6.6h16.2l-1.9 6.9H6.9z", "M7.3 19.3a1.9 1.9 0 1 1 3.8 0a1.9 1.9 0 1 1 -3.8 0zM15.7 19.3a1.9 1.9 0 1 1 3.8 0a1.9 1.9 0 1 1 -3.8 0z"];
+  const CLOCK = ["M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16z", "M12 8v4.5l3 1.5"];
+  const ON = "M9.5 6l6 6l-6 6", BACK = "M14.5 6l-6 6l6 6", X = "M7 7l10 10M17 7L7 17";
+
+  // ---- The files ----
+  const keyOf = (date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+  /** A card's time from its name, `YYYYMMDD-HHMMSS` in UTC. */
+  const timeOf = (name) => { const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(name); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6])) : undefined; };
+  /** A check's hour, `YYYY-MM-DDTHH` in UTC. */
+  const hourOf = (key) => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})$/.exec(key); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4])) : undefined; };
+  const DONE = new Set(["read", "answered", "dismissed"]);
+  const text = (value) => (typeof value === "string" && value.trim() !== "" ? value.replace(/\s+/g, " ").trim() : undefined);
+  /** A problem as the listing's file holds it, by its card's name in 待办. */
+  function problemOf(name, entry) {
+    const at = timeOf(name);
+    if (at === undefined) return undefined;
+    const level = Number(entry?.level);
+    return { file: name, at, hour: at.getHours(), level: level === 3 ? "now" : "warn", title: text(entry?.title) ?? name.replace(/\.md$/i, ""), done: DONE.has(entry?.done) ? entry.done : undefined };
+  }
+  function listingOf(file, raw) {
+    let one;
+    try { one = JSON.parse(raw); } catch { return undefined; }
+    if (one === null || typeof one !== "object" || typeof one.asin !== "string" || typeof one.marketplace !== "string") return undefined;
+    const shares = new Map(Object.entries(one.shares ?? {}).filter(([, v]) => typeof v === "number" && v >= 0 && v <= 100));
+    const cards = one.cards !== null && typeof one.cards === "object" ? one.cards : {};
+    const problems = (Array.isArray(one.problems) ? one.problems : []).filter((name) => typeof name === "string").map((name) => problemOf(name, cards[name])).filter(Boolean);
+    const checks = Object.entries(one.checks !== null && typeof one.checks === "object" ? one.checks : {}).map(([key, found]) => ({ at: hourOf(key), won: found?.won, by: text(found?.by) })).filter((one) => one.at !== undefined);
+    return { file, asin: one.asin, market: one.marketplace, name: text(one.sku) ?? one.asin, gone: one.gone === true, shares, problems, checks };
+  }
+  /** A card of 待办 as the Inbox writes it: its title, level and `done` in its front matter. */
+  function fromCard(problem, raw) {
+    const found = /^﻿?---\r?\n([\s\S]*?)\r?\n---/.exec(raw);
+    const keys = new Map();
+    for (const line of found ? found[1].split(/\r?\n/) : []) { const m = /^([A-Za-z][\w-]*):(.*)$/.exec(line); if (m) keys.set(m[1], m[2].trim().replace(/^"(.*)"$/, "$1")); }
+    const level = keys.get("level");
+    return { ...problem, title: text(keys.get("title")) ?? problem.title, level: level === "3" ? "now" : level === undefined ? problem.level : "warn", done: DONE.has(keys.get("done")) ? keys.get("done") : undefined };
+  }
+
+  const S = { listings: [], loaded: false, readAt: -Infinity };
+  async function load() {
+    let rows;
+    try { rows = await board.list(); } catch { rows = []; }
+    const files = rows.map((row) => row.file).filter((file) => /^[^/]+\.json$/.test(file)).sort();
+    const read = await Promise.all(files.map(async (file) => { try { return listingOf(file, await board.read(file)); } catch { return undefined; } }));
+    S.listings = read.filter(Boolean);
+    S.loaded = true;
+    draw();
+  }
+  // At a press in the page, each problem's card is read from 待办 and drawn as it stands there; the board allows that read only at a press.
+  async function readCards() {
+    if (Date.now() - S.readAt < 10_000) return;
+    S.readAt = Date.now();
+    const all = S.listings.flatMap((one) => one.problems);
+    let changed = false;
+    for (let n = 0; n < all.length; n += 16) {
+      await Promise.all(all.slice(n, n + 16).map(async (problem) => {
+        let raw;
+        try { raw = await board.read({ tab: INBOX, file: problem.file }); } catch { return; }
+        const now = fromCard(problem, raw);
+        if (now.title !== problem.title || now.level !== problem.level || now.done !== problem.done) { Object.assign(problem, now); changed = true; }
+      }));
+    }
+    if (changed) draw();
+  }
+  document.addEventListener("pointerdown", () => void readCards(), true);
+  document.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") void readCards(); }, true);
+  const showCard = (file) => void board.show(INBOX, { file }).catch(() => {});
+
+  // ---- What a day shows ----
+  const kindOf = (problem) => (problem.done === undefined ? problem.level : "done");
+  const RANK = { now: 0, warn: 1, done: 2 };
+  /** A day's foot: the worst kind still open, an urgent problem over a warning, and purple only where every problem of the day is handled. */
+  const dayKind = (problems) => problems.map(kindOf).sort((a, b) => RANK[a] - RANK[b])[0];
+  /** A day's problems as its label lists them: the open ones first, urgent before warnings, then the handled ones. */
+  const order = (problems) => [...problems].sort((a, b) => RANK[kindOf(a)] - RANK[kindOf(b)]);
+  /** The days' mean, rounded, but never 100% while a day of them is under it. */
+  const meanOf = (values) => {
+    const known = values.filter((v) => v !== null);
+    if (known.length === 0) return undefined;
+    const near = Math.round(known.reduce((a, b) => a + b, 0) / known.length);
+    return near === 100 && known.some((v) => v < 100) ? 99 : near;
+  };
+  /** status.claude.com's days for a strip's width (30 up to 507 px, 60 up to 808, then 90), and 15 under 252 px. */
+  const spanOf = (width) => (width < 252 ? 15 : width < 507 ? 30 : width < 808 ? 60 : 90);
+  const tone = (v) => (v / 100) * 0.75;
+  const dot = " · ";
+  const clock = (hour) => `${two(hour)}:00`;
+  const standing = (problem) => (problem.done === undefined ? W.open() : W.how(problem.done));
+  const stood = (problem) => { const s = standing(problem); return s === undefined ? "" : w(` (${s})`, `（${s}）`); };
+  const told = (problem) => `${w(". ", "。")}${problem.title}${stood(problem)}`;
+  const foot = (kind) => h("i", { class: "bb-foot", "data-p": kind, "aria-hidden": "true" });
+
+  // The pointer's state, one for the page: the last press's pointer, whether a press is down on a block, and the card whose label is open.
+  let pointer = "mouse", pressing = false, quiet = false, took = false, letGo, current;
+  const release = () => { clearTimeout(letGo); pressing = false; took = false; };
+  document.addEventListener("pointerup", (event) => { if (event.pointerType !== "touch") release(); else { clearTimeout(letGo); letGo = setTimeout(release, 700); } }, true);
+  document.addEventListener("pointercancel", release, true);
+  document.addEventListener("click", release);
+  document.addEventListener("keydown", release, true);
+  // A tap anywhere else closes the label; a touch anywhere on a strip is the strip's.
+  document.addEventListener("pointerdown", (event) => {
+    const mine = event.target.closest?.(event.pointerType === "touch" ? ".bb-blocks" : ".bb-block");
+    if (current && !current.tip.hidden && !current.tip.contains(event.target) && !mine) current.hide(false);
+  }, true);
+  // Escape takes the label away wherever the keyboard is in the page, and does nothing else.
+  addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.isComposing || !current || current.tip.hidden) return;
+    event.preventDefault(); event.stopPropagation(); current.hide(true);
+  }, true);
+  addEventListener("scroll", () => current?.place(), { passive: true });
+  addEventListener("resize", () => current?.place());
+
+  // An icon's name over it under the pointer or the keyboard, as the kit labels its own icons.
+  const label = h("div", { class: "cx-tip", hidden: true, "aria-hidden": "true" });
+  document.body.append(label);
+  function labelled(target, words) {
+    const on = () => {
+      label.textContent = words; label.hidden = false;
+      const r = target.getBoundingClientRect(), top = r.top - 6 - label.offsetHeight;
+      label.style.left = `${Math.max(8, Math.min(r.left, innerWidth - label.offsetWidth - 8))}px`;
+      label.style.top = `${top < 6 ? r.bottom + 6 : top}px`;
+    };
+    const off = () => { label.hidden = true; };
+    target.addEventListener("mouseenter", on);
+    target.addEventListener("mouseleave", off);
+    target.addEventListener("focus", () => { if (target.matches(":focus-visible")) on(); });
+    target.addEventListener("blur", off);
+    target.addEventListener("click", off);
+    return target;
+  }
+
+  // ---- One listing's card ----
+  function cardOf(L, where) {
+    const days = [];
+    const today = new Date(); today.setHours(12, 0, 0, 0);
+    for (let n = 89; n >= 0; n -= 1) { const d = new Date(today); d.setDate(d.getDate() - n); days.push(d); }
+    const shareOf = (d) => L.shares.get(keyOf(d)) ?? null;
+    const problemsOf = (d) => order(L.problems.filter((one) => keyOf(one.at) === keyOf(d)));
+    let span = 30, at = null, openFor = null, touchMode = false, hideTimer;
+    const wired = new WeakMap();
+    const id = `bb-${L.file.replace(/[^A-Za-z0-9]/g, "-")}`;
+    const card = h("article", { class: `bb-card${L.gone ? " bb-gone" : ""}`, "aria-labelledby": id });
+    const dayTag = h("div", { class: "bb-at" });
+    const track = h("div", { class: "bb-track" });
+    const pct = h("span", { class: "bb-pct", "aria-hidden": "true" });
+    const tip = h("div", { class: "bb-tip2", hidden: true });
+    const self = { card, tip, hide, place: () => { if (!tip.hidden && openFor) place(openFor); } };
+
+    function asksList() {
+      if (L.gone) return h("p", { class: "bb-line" }, W.gone());
+      const open = L.problems.filter((one) => one.done === undefined)
+        .sort((a, b) => RANK[a.level] - RANK[b.level] || b.at - a.at);
+      if (open.length === 0) return undefined;
+      const SHOWN = 3;
+      const lines = open.slice(0, SHOWN).map((one) => h("li", {}, h("button", { type: "button", class: "bb-ask", onclick: () => showCard(one.file),
+        onpointerenter: (event) => { if (event.pointerType !== "touch") lit(one); }, onpointerleave: () => lit(null),
+        onfocus: (event) => { if (event.currentTarget.matches(":focus-visible")) lit(one); }, onblur: () => lit(null) },
+        foot(kindOf(one)), h("span", { dir: "auto" }, one.title), icon(ON))));
+      if (open.length > SHOWN) lines.push(h("li", {}, h("button", { type: "button", class: "bb-ask bb-more", onclick: () => showCard(open[SHOWN].file) }, h("span", {}, W.more(open.length - SHOWN)), icon(ON))));
+      return h("ul", { class: "bb-asks" }, lines);
+    }
+    function block(v, kind, said) {
+      return h("button", { type: "button", class: "bb-block", tabindex: "-1", "data-v": v === null ? "none" : v >= 100 ? "full" : "part", "data-p": kind,
+        style: v === null || v >= 100 ? undefined : `--t:${tone(v)}`, "aria-label": said });
+    }
+    function wire(one, content, press) {
+      wired.set(one, { content, press });
+      one.addEventListener("pointerdown", (event) => { clearTimeout(letGo); pointer = event.pointerType; pressing = true; });
+      one.addEventListener("keydown", () => { pointer = "key"; });
+      one.addEventListener("pointerenter", (event) => { if (event.pointerType === "touch" || (openFor === one && !tip.hidden)) return; show(one, content(), false); });
+      one.addEventListener("focus", () => { if (!pressing && !quiet) show(one, content(), false); });
+      one.addEventListener("blur", (event) => leaveFocus(event.relatedTarget));
+      one.addEventListener("click", (event) => {
+        const keys = event.detail === 0;
+        if (took || event.pointerType === "touch") { if (took && openFor && openFor !== one && document.activeElement === one) refocus(openFor); return; }
+        if (!keys && pointer === "touch" && openFor !== one) { show(one, content(), true); return; }
+        if (press) press(keys); else if (openFor !== one) show(one, content(), !keys && pointer === "touch");
+      });
+    }
+    const refocus = (one) => { quiet = true; one.focus(); quiet = false; };
+    function show(one, { head, problems }, touch) {
+      if (current && current !== self) current.hide(false);
+      current = self;
+      keep(); lit(null);
+      openFor?.removeAttribute("data-open");
+      openFor = one; touchMode = touch;
+      one.setAttribute("data-open", "");
+      const x = touch ? labelled(h("button", { type: "button", class: "bb-icon bb-tip-x", "aria-label": W.close(), onclick: () => hide(true) }, icon(X)), W.close()) : undefined;
+      const links = problems.map((problem) => h("li", {}, h("button", { type: "button", class: "bb-tip-link", onclick: () => { hide(false); showCard(problem.file); } },
+        foot(kindOf(problem)),
+        h("span", { class: "bb-tip-words" }, h("span", { dir: "auto" }, problem.title),
+          problem.done === undefined ? h("span", { class: "kit-unseen" }, stood(problem)) : standing(problem) === undefined ? undefined : h("span", { class: "bb-tip-done" }, standing(problem))))));
+      tip.replaceChildren(...[x, h("p", { class: "bb-tip-head" }, head), links.length ? h("ul", { class: "bb-tip-list" }, links) : undefined].filter(Boolean));
+      tip.hidden = false;
+      place(one);
+    }
+    const GAP = 8, ARROW = 7;
+    function place(one) {
+      tip.style.left = "0px"; tip.style.top = "0px";
+      const r = one.getBoundingClientRect(), t = tip.getBoundingClientRect();
+      const under = r.bottom + GAP, over = r.top - GAP - t.height;
+      const below = under + t.height <= innerHeight - 4 || over < 4;
+      tip.dataset.side = below ? "under" : "over";
+      tip.style.top = `${below ? under : over}px`;
+      const left = Math.max(4, Math.min(innerWidth - t.width - 4, r.left + r.width / 2 - t.width / 2));
+      tip.style.left = `${left}px`;
+      const corner = parseFloat(getComputedStyle(tip).borderTopLeftRadius) || 0;
+      tip.style.setProperty("--arrow", `${Math.max(corner + ARROW, Math.min(t.width - 2 - corner - ARROW, r.left + r.width / 2 - left - 1))}px`);
+    }
+    function lit(problem) {
+      for (const one of track.querySelectorAll(".bb-block[data-lit]")) one.removeAttribute("data-lit");
+      if (problem === null || at !== null) return;
+      const k = days.findIndex((d) => keyOf(d) === keyOf(problem.at)) - (days.length - span);
+      track.querySelectorAll(".bb-block")[k]?.setAttribute("data-lit", "");
+    }
+    function hideSoon() { clearTimeout(hideTimer); hideTimer = setTimeout(() => { hideTimer = undefined; hide(false); }, 250); }
+    function keep() { clearTimeout(hideTimer); hideTimer = undefined; }
+    function hide(back) {
+      keep();
+      const was = openFor;
+      if (back && was && tip.contains(document.activeElement)) refocus(was);
+      was?.removeAttribute("data-open");
+      tip.hidden = true; openFor = null; touchMode = false;
+      if (current === self) current = undefined;
+    }
+    track.addEventListener("pointerleave", (event) => { if (event.pointerType === "touch" || touchMode) return; hideSoon(); });
+    track.addEventListener("pointerenter", (event) => { if (event.pointerType !== "touch") keep(); });
+    tip.addEventListener("pointerenter", () => keep());
+    tip.addEventListener("pointerleave", () => { if (!touchMode && !tip.contains(document.activeElement)) hideSoon(); });
+    function leaveFocus(to) {
+      if (tip.hidden || tip.contains(to) || (to && to === openFor)) return;
+      if (pressing && pointer === "touch") return;
+      if (to) hide(false); else if (!tip.matches(":hover")) hideSoon();
+    }
+    tip.addEventListener("focusout", (event) => leaveFocus(event.relatedTarget));
+    function tapped(one, was) {
+      const { content, press } = wired.get(one);
+      if (was !== one) { show(one, content(), true); return; }
+      if (press) press(false);
+    }
+
+    function strip(blocks, said, n, start) {
+      blocks[start].tabIndex = 0;
+      const list = h("ol", { class: "bb-blocks", role: "group", "aria-label": said, style: `--n:${n}` }, blocks.map((one) => h("li", {}, one)));
+      // By touch the strip takes the tap, and the day is the block whose centre is nearest the finger's x where it came down.
+      const nearest = (x) => blocks.reduce((best, one, k) => { const r = one.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - x); return d < best[1] ? [k, d] : best; }, [0, Infinity])[0];
+      let down = null;
+      list.addEventListener("pointerdown", (event) => {
+        if (event.pointerType !== "touch") return;
+        clearTimeout(letGo); pointer = "touch"; pressing = true;
+        down = { id: event.pointerId, x: event.clientX, was: tip.hidden ? null : openFor };
+      });
+      list.addEventListener("pointercancel", () => { down = null; });
+      list.addEventListener("pointerup", (event) => {
+        if (!down || event.pointerId !== down.id) return;
+        const { x, was } = down;
+        down = null; took = true;
+        tapped(blocks[nearest(x)], was);
+      });
+      list.addEventListener("touchend", (event) => { if ((took || down) && event.cancelable) event.preventDefault(); }, { passive: false });
+      list.addEventListener("keydown", (event) => {
+        const from = blocks.indexOf(document.activeElement);
+        const to = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: blocks.length - 1 }[event.key];
+        if (from === -1 || to === undefined || to < 0 || to >= blocks.length) return;
+        event.preventDefault();
+        for (const one of blocks) one.tabIndex = -1;
+        blocks[to].tabIndex = 0; blocks[to].focus();
+      });
+      return list;
+    }
+    const spanLine = (left, right) => h("div", { class: "bb-span", "aria-hidden": "true" }, h("span", {}, left), h("span", {}, right));
+    const dayLine = (d, v) => `${md(d)}${dot}${v === null ? W.noData() : `${v}%`}`;
+
+    function draw(focus) {
+      hide(false);
+      track.replaceChildren();
+      if (at === null) {
+        dayTag.replaceChildren();
+        const first = days.length - span;
+        const blocks = days.slice(first).map((d, k) => {
+          const v = shareOf(d), problems = problemsOf(d);
+          const one = block(v, problems.length ? dayKind(problems) : undefined, `${dayLine(d, v)}${problems.map(told).join("")}`);
+          wire(one, () => ({ head: dayLine(d, v), problems }), (keys) => { at = first + k; draw(keys ? first + k : undefined); });
+          return one;
+        });
+        const mean = meanOf(days.slice(first).map(shareOf));
+        const start = focus === undefined ? blocks.length - 1 : Math.max(0, focus - first);
+        track.append(strip(blocks, W.days(L.name, span, mean), span, start), spanLine(W.ago(span), W.today()));
+        pct.textContent = mean === undefined ? "—" : `${mean}%`;
+        if (focus !== undefined) blocks[start].focus();
+        return;
+      }
+      // A day by the hour, in the seller's own time: an hour's block is its check, full where the seller held the Buy Box and the
+      // ramp's 0% where another did; an hour with no check is no data.
+      const d = days[at], problems = problemsOf(d);
+      const backButton = labelled(h("button", { type: "button", class: "bb-icon", "aria-label": W.back(), onclick: (event) => close(event.detail === 0) }, icon(BACK)), W.back());
+      dayTag.replaceChildren(backButton, h("span", {}, md(d)));
+      const checks = L.checks.filter((one) => keyOf(one.at) === keyOf(d));
+      const blocks = Array.from({ length: 24 }, (_, hour) => {
+        const found = checks.find((one) => one.at.getHours() === hour);
+        const v = found === undefined || typeof found.won !== "boolean" ? null : found.won ? 100 : 0;
+        const head = `${clock(hour)}${dot}${v === null ? W.noData() : found.by ?? W.noData()}`;
+        const here = problems.filter((problem) => problem.hour === hour);
+        const one = block(v, here.length ? dayKind(here) : undefined, `${head}${here.map(told).join("")}`);
+        wire(one, () => ({ head, problems: here }), null);
+        return one;
+      });
+      const last = blocks.findLastIndex((one) => one.dataset.v !== "none");
+      const start = problems[0] !== undefined ? problems[0].hour : Math.max(0, last);
+      track.append(strip(blocks, `${L.name}${w(": ", "：")}${md(d)}`, 24, start), spanLine(clock(0), clock(23)));
+      const v = shareOf(d);
+      pct.textContent = v === null ? "—" : `${v}%`;
+      if (focus !== undefined) blocks[start].focus();
+    }
+    function close(keys) { const n = at; at = null; draw(keys ? n : undefined); }
+    card.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !tip.hidden || at === null) return;
+      event.preventDefault(); close(true);
+    });
+
+    const name = h("h3", { class: "bb-name", id }, L.name);
+    const title = h("div", { class: "bb-title" }, name, where ? h("span", { class: "bb-where" }, where) : undefined);
+    card.append(...[h("div", { class: "bb-top" }, title, h("div", { class: "bb-end" }, dayTag, pct)), h("div", { class: "bb-days" }, track), tip, asksList()].filter(Boolean));
+    self.start = () => {
+      span = spanOf(track.clientWidth);
+      draw();
+      new ResizeObserver(() => { const next = spanOf(track.clientWidth); if (next !== span) { span = next; if (at === null) draw(); } }).observe(track);
+    };
+    return self;
+  }
+
+  // ---- The page ----
+  /** The head: the last check's time, yesterday's or an older day's where the computer was off since, and 编辑. */
+  function head() {
+    const last = S.listings.flatMap((one) => one.checks.map((check) => check.at)).sort((a, b) => b - a)[0];
+    let line;
+    if (last !== undefined) {
+      const time = `${two(last.getHours())}:${two(last.getMinutes())}`;
+      const today = new Date(), yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+      line = W.last(keyOf(last) === keyOf(today) ? time : keyOf(last) === keyOf(yesterday) ? W.yesterday(time) : `${md(last)} ${time}`);
+    }
+    return h("div", { class: "bp-row bb-watch" }, h("span", { class: "bb-mark" }, icon(...CLOCK)),
+      h("div", { class: "bp-words" }, line === undefined ? undefined : h("p", { class: "bp-line" }, line)),
+      h("button", { type: "button", onclick: () => void board.draft(SAY.edit()).catch(() => {}) }, W.edit()));
+  }
+  function empty() {
+    const cart = icon(...CART); cart.setAttribute("fill", "currentColor");
+    return h("div", { class: "bb-empty" }, cart, h("h2", {}, W.firstTitle()),
+      h("button", { type: "button", class: "primary", onclick: () => void board.draft(SAY.start()).catch(() => {}) }, W.start()),
+      h("p", { class: "bb-eg" }, W.example(SAY.rule())));
+  }
+  /** The listings with a problem still open first, then the rest; past one marketplace, the rest under each marketplace's name. */
+  function listings(made) {
+    const waiting = (one) => one.problems.some((problem) => problem.done === undefined) && !one.gone;
+    const first = S.listings.filter(waiting), rest = S.listings.filter((one) => !waiting(one));
+    const markets = [...new Set(S.listings.map((one) => one.market))];
+    const list = (rows, apart) => h("ul", { class: "bb-rows" }, rows.map((one) => { const c = cardOf(one, apart ? marketName(one.market) : undefined); made.push(c); return h("li", {}, c.card); }));
+    if (markets.length < 2) return [list([...first, ...rest], false)];
+    const order = [...MARKETS.map(([key]) => key).filter((key) => markets.includes(key)), ...markets.filter((key) => !MARKETS.some(([one]) => one === key)).sort()];
+    return [first.length ? list(first, true) : undefined,
+      ...order.flatMap((key) => { const rows = rest.filter((one) => one.market === key); return rows.length ? [h("h2", { class: "bb-group" }, marketName(key)), list(rows, false)] : []; })].filter(Boolean);
+  }
+  function draw() {
+    current?.hide(false);
+    current = undefined;
+    if (!S.loaded) { page.replaceChildren(); return; }
+    if (S.listings.length === 0) { page.classList.remove("bb-room"); page.replaceChildren(empty()); return; }
+    const made = [];
+    page.classList.add("bb-room");
+    page.replaceChildren(head(), ...listings(made));
+    for (const one of made) one.start();
+  }
+  board.on("files", () => void load());
+  board.on("context", () => draw());
+  void load();
+})();
+</script>
+</body>
+</html>
