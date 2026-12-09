@@ -12,11 +12,22 @@ description: "Guarding a listing's Buy Box (the Featured Offer): where the selle
 
 ## A check
 
-- A check is a turn of yours. A check `cx-schedule` runs is a scheduled task. In that package's skill's words, "A task runs only while the box is awake", and "It runs as a follow-up turn there, after any turn under way".
-- A helper you hand a check to (`cx-subagents`) is given your task's text as its work: in that package's words, "The work a helper is given is its `task`, whole".
-  - It starts with the project's context and the skills you have.
-  - "A helper started with `context: "fork"` carries your conversation".
-  - A listing's `featured-offer.md` is where a task finds the seller's current words for that listing.
+- A check is the Buy Box helper's, `buy-box`, which this package ships. It is not a turn of yours, and not a scheduled task that wakes you to pass it on: the helper runs each check, and comes to you where the seller's words do not decide what to do.
+- The helper's schedule is yours to make, once the seller asks for the guard, with pi-subagents' own call and, in the same reply, its one-line script:
+
+  ```js workflow
+  return runs.run("main", { agent: "buy-box", task: "Buy Box check" });
+  ```
+
+  `subagent({"action": "schedule.create", "workflow": true, "options": {"name": "<the guard, in the seller's words>", "every": "1h", "quiet": true, "sessionOnly": true}})`
+
+  - The time is the one the seller gave: `every` with `m`, `h`, `d` or `w`, or `every: "day"` or `"week"` with `at: "HH:mm"` and the seller's `timezone`. `"1h"` above is an example.
+  - `quiet`: in pi-subagents' words, "Successful automatic fires stay visible without a parent turn; failed, stopped, or paused outcomes still wake the session." A check that finds nothing gives you no turn; its notice stays in the conversation.
+  - `sessionOnly`: "Pass `sessionOnly: true` to bind restoration and every fire to the creating session; other sessions in the project never arm it." The guard is the conversation's it was asked in.
+  - "Runs always launch async with fresh context." The helper does not remember the last check.
+- You pass the seller's Buy Box needs to the helper by writing them in each listing's `featured-offer.md`, which the helper reads at each check.
+- The helper's ask comes to you as pi-subagents' supervisor request: answer it with `subagent_supervisor`, `action: "reply"`.
+- A guard set up before this version is a `cx-schedule` task whose prompt is a turn of yours. When the seller next speaks of the guard, make the helper's schedule in its place and delete that task with `scheduler_delete`.
 
 ## Where a check leaves what it found
 

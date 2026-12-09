@@ -68,14 +68,17 @@ it("the offers replies: the winner flag is optional and two offers may win, as P
   says("`IsBuyBoxWinner` may be absent and two offers may win at once: another seller winning, or the seller's own offer unflagged, shows no loss; only the seller's own offer (`MyOffer`) flagged `false` does.");
 });
 
-it("the scheduler and the helper: quoted from their packages, scoped to a scheduled task, and naming no only channel", () => {
-  const schedule = evidence["cxSchedule"]!, helpers = evidence["cxSubagents"]!;
-  says(`A check \`cx-schedule\` runs is a scheduled task. In that package's skill's words, "${schedule["awake"]}", and "${schedule["followUp"]}".`);
-  expect(skill).not.toContain("open one");
-  says(`"${helpers["task"]}"`);
-  expect(helpers["inherits"]).toEqual(["inheritProjectContext: true", "inheritSkills: true"]);
-  says("It starts with the project's context and the skills you have.");
-  says(`"${helpers["fork"]}"`);
+it("a check is the buy-box helper's, on a schedule cx makes with pi-subagents' own call, quiet and the conversation's, its words quoted from pi-subagents, naming no only channel", () => {
+  const schedules = evidence["piSubagents"]!;
+  says("A check is the Buy Box helper's, `buy-box`, which this package ships. It is not a turn of yours, and not a scheduled task that wakes you to pass it on");
+  says('return runs.run("main", { agent: "buy-box", task: "Buy Box check" });');
+  says('`subagent({"action": "schedule.create", "workflow": true, "options": {"name": "<the guard, in the seller\'s words>", "every": "1h", "quiet": true, "sessionOnly": true}})`');
+  says('`"1h"` above is an example.');
+  for (const quoted of ["quiet", "sessionOnly", "fresh"] as const) says(`"${schedules[quoted]}"`);
+  says("You pass the seller's Buy Box needs to the helper by writing them in each listing's `featured-offer.md`");
+  says("answer it with `subagent_supervisor`, `action: \"reply\"`.");
+  says("make the helper's schedule in its place and delete that task with `scheduler_delete`.");
+  expect(skill).not.toContain("A check is a turn of yours");
   expect(skill).not.toMatch(/nothing else|only where|no other file/);
 });
 

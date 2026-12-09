@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import { loadPackage, scratch, typed } from "./pi.js";
+import { body, loadPackage, scratch, typed } from "./pi.js";
 
 const SENTENCE = "Guard the Buy Box of [ASINs]. What you may change, and the lowest price: [instructions]";
 
@@ -32,22 +32,33 @@ it("the template's body is its description word for word, then the seller's own 
   expect(text.replace(/^---\n[\s\S]*?\n---\n/, "")).toBe(`${JSON.parse(/^description: (".*")$/m.exec(text)![1]!) as string} $@\n`);
 });
 
-it("is @comchatx/cx-featured-offer; the Plugins page installs every borrowed plugin from builds, the board and its Inbox among them, which its page runs on, and needs names cx-schedule alone", () => {
+it("is @comchatx/cx-featured-offer; the Plugins page installs every borrowed plugin from builds, the board and its Inbox among them, which its page runs on, cx-subagents, whose pi-subagents runs the Buy Box helper, among them, and needs names cx-schedule alone", () => {
   expect([manifest()["name"], manifest()["repository"]["url"]]).toEqual(["@comchatx/cx-featured-offer", "git+https://github.com/comchatx/cx-featured-offer.git"]);
   expect(manifest()["comchatx"]["needs"]).toEqual(["@comchatx/cx-schedule"]);
-  expect(manifest()["comchatx"]["builds"]).toEqual(["@comchatx/cx-schedule", "cx-listing-playbook", "cx-amazon-sp-api", { on: "cx-keepa", need: "optional", why: { en: "Lets cx read the Buy\u00a0Box's history as it looks for why.", zh: "用于让 cx 查原因时也看 Buy\u00a0Box 的历史。" } }, "@comchatx/cx-board", "@comchatx/cx-board-tasks"]);
+  expect(manifest()["comchatx"]["builds"]).toEqual(["@comchatx/cx-schedule", "cx-listing-playbook", "cx-amazon-sp-api", { on: "cx-keepa", need: "optional", why: { en: "Lets cx read the Buy\u00a0Box's history as it looks for why.", zh: "用于让 cx 查原因时也看 Buy\u00a0Box 的历史。" } }, "@comchatx/cx-board", "@comchatx/cx-board-tasks", "@comchatx/cx-subagents"]);
   expect(manifest()["pi"]).toEqual({ skills: ["./skills"], prompts: ["./prompts"] });
   for (const field of ["dependencies", "bundleDependencies", "bundledDependencies"]) expect(manifest()[field], field).toBeUndefined();
 });
 
-it("the tarball holds the template, the skill, the board page, the README and the licence alone", () => {
+it("ships one helper for pi-subagents, buy-box, named to cx, in the background, with no clock, beside pi's own prompt, the project's context and the skills", () => {
+  expect(manifest()["pi-subagents"]).toEqual({ agents: ["./agents"] });
+  const file = readFileSync(join(ROOT, "agents", "buy-box.md"), "utf8");
+  const head = /^---\n([\s\S]*?)\n---\n/.exec(file)![1]!;
+  const facts = Object.fromEntries(head.split("\n").map((line) => /^([A-Za-z]+): (.*)$/.exec(line)!).map((match) => [match[1], match[2]]));
+  expect(Object.keys(facts)).toEqual(["name", "description", "advertise", "async", "timeoutMs", "systemPromptMode", "inheritProjectContext", "inheritSkills"]);
+  expect(facts).toMatchObject({ name: "buy-box", advertise: "true", async: "true", timeoutMs: "2147483647", systemPromptMode: "append", inheritProjectContext: "true", inheritSkills: "true" });
+  const words = body(file).replace(/\s+/g, " ");
+  for (const said of ["`/tenant/listings/<ASIN>/featured-offer.md`", "`guard-instruction`", "one card in the seller's Inbox, and the listing's Buy Box file updated", "`contact_supervisor`, `reason: \"need_decision\"`", "Otherwise the check ends"]) expect(words).toContain(said);
+});
+
+it("the tarball holds the helper, the template, the skill, the board page, the README and the licence alone", () => {
   const out = scratch();
   // npm 11 answers an array of packs and npm 12 an object keyed by the package's name.
   const answer = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts", "--pack-destination", out], { cwd: ROOT, encoding: "utf8" })) as
     { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>;
   const packs = Array.isArray(answer) ? answer : Object.values(answer);
   expect(packs).toHaveLength(1);
-  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "package.json", "page/buybox.html", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
+  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "package.json", "page/buybox.html", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
 }, 60_000);
 
 it("the comchatx field carries no description, which the Plugins page never draws: the card's Chinese line is about", () => {
