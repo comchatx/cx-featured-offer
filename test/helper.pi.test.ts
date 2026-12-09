@@ -94,13 +94,15 @@ afterAll(async () => {
 });
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+let explain = (): string => "";
 async function until<T>(read: () => T | undefined, ms: number, what: string): Promise<T> {
   for (const end = Date.now() + ms; Date.now() < end; await pause(250)) {
     const value = read();
     if (value !== undefined) return value;
   }
-  throw new Error(`${what}: not seen in ${ms} ms`);
+  throw new Error(`${what}: not seen in ${ms} ms\n${explain()}`);
 }
+const tail = (file: string, lines = 20): string => (existsSync(file) ? readFileSync(file, "utf8").trimEnd().split("\n").slice(-lines).join("\n") : "(none)");
 
 it("cx lists and starts buy-box; two guards at their own times each check their own listing; a quiet fire that finds nothing gives cx no turn and the Inbox no card, an ask one turn; each fire is one helper card, named by its schedule", async () => {
   const home = scratch();
@@ -115,6 +117,8 @@ it("cx lists and starts buy-box; two guards at their own times each check their 
   const facts = `The person in this session has saved no name to be called by: address them without one, never by an id. Their board directory is ${board}/.`;
   const env = { PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_TELEMETRY: "0", PI_CODING_AGENT_DIR: agent, HOME: agent, PATH: process.env["PATH"] ?? "", TMPDIR: join(home, "tmp"), CX_PERSON_FACTS: facts, PI_SUBAGENTS_TEMP_ROOT: runs };
   pi = spawn(process.execPath, [PI, "--mode", "rpc", "--session-dir", sessions], { cwd: tenant, env, stdio: ["pipe", "pipe", "pipe"], detached: true });
+  let piErr = "";
+  pi.stderr!.on("data", (chunk: Buffer) => { piErr += chunk.toString(); });
   const frames: { at: number; type: string; text: string }[] = [];
   createInterface({ input: pi.stdout! }).on("line", (line) => {
     try { frames.push({ at: Date.now(), type: (JSON.parse(line) as { type: string }).type, text: line }); } catch { /* a line pi writes that is not a frame */ }
@@ -128,17 +132,35 @@ it("cx lists and starts buy-box; two guards at their own times each check their 
     await until(() => (turns(at) > 0 ? true : undefined), 60_000, message);
   };
   const cards = (tab: string) => (existsSync(join(board, tab)) ? readdirSync(join(board, tab)).filter((name) => name.endsWith(".md")).map((name) => readFileSync(join(board, tab, name), "utf8")) : []);
-  const fires = (state: string) => (existsSync(join(runs, "async-subagent-runs")) ? readdirSync(join(runs, "async-subagent-runs")) : [])
-    .map((run) => join(runs, "async-subagent-runs", run, "status.json")).filter(existsSync)
-    .map((file) => JSON.parse(readFileSync(file, "utf8")) as { state: string; scheduleOrigin?: unknown })
-    .filter((status) => status.scheduleOrigin !== undefined && status.state === state).length;
+  type Status = { runId: string; mode: string; state: string; error?: unknown; exitCode?: unknown; scheduleOrigin?: unknown; parentWorkflowRunId?: string; steps?: { agent?: string; status?: string; error?: unknown; exitCode?: unknown }[] };
+  const folders = () => (existsSync(join(runs, "async-subagent-runs")) ? readdirSync(join(runs, "async-subagent-runs")).filter((run) => !run.startsWith(".")).map((run) => join(runs, "async-subagent-runs", run)) : []);
+  const statuses = () => folders().map((dir) => join(dir, "status.json")).filter(existsSync).map((file) => JSON.parse(readFileSync(file, "utf8")) as Status);
   const title = (card: string) => JSON.parse(/^title: (.*)$/m.exec(card)![1]!) as string;
-  const done = () => cards("帮手").filter((card) => /^state: "done"$/m.test(card)).length;
+  const state = (card: string) => JSON.parse(/^state: (.*)$/m.exec(card)?.[1] ?? '""') as string;
+  const schedules = join(tenant, ".pi", "subagents", "schedules");
+  // What a failure says: each run's own record, each schedule's history, the cards, and pi's stderr; nothing of the machine beyond these paths.
+  explain = () => [
+    ...folders().map((dir) => {
+      const status = existsSync(join(dir, "status.json")) ? JSON.parse(readFileSync(join(dir, "status.json"), "utf8")) as Status : undefined;
+      const steps = (status?.steps ?? []).map((step) => ({ agent: step.agent, status: step.status, error: step.error, exitCode: step.exitCode }));
+      return `run ${status?.runId ?? dir} ${status?.mode} ${status?.state} error=${JSON.stringify(status?.error ?? null)} exitCode=${JSON.stringify(status?.exitCode ?? null)} origin=${JSON.stringify(status?.scheduleOrigin ?? null)} parent=${status?.parentWorkflowRunId ?? "-"} steps=${JSON.stringify(steps)}\n  runner.stderr: ${tail(join(dir, "runner.stderr.log"))}\n  output: ${tail(join(dir, "output-0.log"), 10)}`;
+    }),
+    ...(existsSync(schedules) ? readdirSync(schedules).map((id) => `schedule ${id} history: ${tail(join(schedules, id, "history.json"), 40)}`) : []),
+    `cards on 帮手: ${JSON.stringify(cards("帮手").map((card) => [title(card), state(card)]))}`,
+    `pi stderr: ${piErr.trimEnd().split("\n").slice(-20).join("\n")}`,
+  ].join("\n");
+  // A fire has ended when its workflow and every helper it started are no longer running; one that failed is said at once.
+  const ended = (count: number) => {
+    const failed = statuses().find((status) => /fail|error/i.test(status.state));
+    if (failed !== undefined) throw new Error(`run ${failed.runId} ended ${failed.state}\n${explain()}`);
+    const fired = statuses().filter((status) => status.scheduleOrigin !== undefined);
+    const children = statuses().filter((status) => fired.some((one) => one.runId === status.parentWorkflowRunId));
+    return fired.length === count && [...fired, ...children].every((status) => status.state === "complete") && children.length >= count && !cards("帮手").some((card) => ["working", "waiting"].includes(state(card))) ? true : undefined;
+  };
 
   send({ type: "get_state" });
   await until(() => frames.find((frame) => frame.type === "response"), 60_000, "pi's start");
 
-  const schedules = join(tenant, ".pi", "subagents", "schedules");
   const stored = () => readdirSync(schedules).map((id) => JSON.parse(readFileSync(join(schedules, id, "schedule.json"), "utf8")) as { id: string; name: string; target: { workflowScript: string }; trigger: unknown });
   const fromA = () => reads.filter((one) => one.task.includes(`of ${A}`));
   const cxSince = (at: number) => asked.filter((one) => one.role === "cx" && one.at > at);
@@ -147,7 +169,7 @@ it("cx lists and starts buy-box; two guards at their own times each check their 
   expect(asked.filter((one) => one.role === "cx").at(-1)!.last).toContain("buy-box");
   const start = Date.now();
   await turn("START a Buy Box check now.");
-  await until(() => (done() === 1 && turns(start) === 2 ? true : undefined), 60_000, "the started helper's end, and cx's turn on it");
+  await until(() => (statuses().some((status) => status.state === "complete") && turns(start) === 2 && !cards("帮手").some((card) => state(card) === "working") ? true : undefined), 60_000, "the started helper's end, and cx's turn on it");
 
   await turn(`GUARD A: ${A}'s Buy Box every minute.`);
   await turn(`GUARD B: ${B}'s Buy Box every Monday at nine.`);
@@ -160,7 +182,7 @@ it("cx lists and starts buy-box; two guards at their own times each check their 
   const inbox = cards("待办").length;
 
   const quiet = Date.now();
-  await until(() => (fires("complete") === 1 && done() === 2 ? true : undefined), 90_000, "A's first fire");
+  await until(() => ended(1), 90_000, "A's first fire");
   await pause(3_000);
   expect(fromA().map((one) => one.asin)).toEqual([A, A]);
   expect(cxSince(quiet)).toEqual([]);
@@ -169,7 +191,7 @@ it("cx lists and starts buy-box; two guards at their own times each check their 
 
   await turn("FIRE B now.");
   const ask = Date.now();
-  await until(() => (fires("complete") === 2 && done() === 3 ? true : undefined), 90_000, "B's fire, which asks");
+  await until(() => ended(2), 90_000, "B's fire, which asks");
   await pause(3_000);
   expect(turns(ask)).toBe(1);
   expect(cxSince(ask).some((one) => /need_decision|supervisor/i.test(one.last))).toBe(true);
@@ -179,12 +201,12 @@ it("cx lists and starts buy-box; two guards at their own times each check their 
   expect(stored().map((one) => one.name)).toEqual([GUARD_A]);
   const after = Date.now();
   const before = cards("待办").length;
-  await until(() => (fires("complete") === 3 && done() === 4 ? true : undefined), 90_000, "A's fire after B is gone");
+  await until(() => ended(3), 90_000, "A's fire after B is gone");
   await pause(3_000);
   expect(fromA().map((one) => one.asin)).toEqual([A, A, A]);
   expect(reads.filter((one) => one.task.includes(`of ${A}`)).every((one) => one.asin === A)).toBe(true);
   expect(cxSince(after)).toEqual([]);
   expect(cards("待办")).toHaveLength(before);
 
-  expect(cards("帮手").map(title).sort()).toEqual([`Buy Box check of ${A}`, GUARD_A, GUARD_A, GUARD_B].sort());
+  expect(cards("帮手").map(title).sort(), explain()).toEqual([`Buy Box check of ${A}`, GUARD_A, GUARD_A, GUARD_B].sort());
 }, 300_000);
