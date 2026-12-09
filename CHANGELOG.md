@@ -2,7 +2,7 @@
 
 ## 0.4.0
 
-- The guard's checks are a helper's, `buy-box` (`agents/buy-box.md`), which pi-subagents loads from the package's `pi-subagents` field. Each guarded listing's `featured-offer.md` holds the seller's words; a problem is one Inbox card and the listing's Buy Box file updated; the helper asks cx with `contact_supervisor`, `need_decision`, where the seller's words do not decide, and otherwise ends.
+- The guard's checks are a helper's, `buy-box` (`agents/buy-box.md`), which pi-subagents loads from the package's `pi-subagents` field. Each guarded listing's `featured-offer.md` holds the seller's words; the helper's board directory is said in `CX_PERSON_FACTS`; a problem is one Inbox card and the listing's Buy Box file updated; the helper asks cx with `contact_supervisor`, `need_decision`, where the seller's words do not decide, and otherwise ends.
 - The `guard-instruction` skill's "A check" says the check is the helper's, not a turn of cx's: cx makes its schedule with pi-subagents' `schedule.create`, the one-line workflow script, `quiet`, `sessionOnly`, named in the seller's words and timed as the seller said; cx passes the seller's needs by writing each `featured-offer.md` and answers the helper's ask. A guard made before, a `cx-schedule` task, is moved when the seller next speaks of it.
 - `comchatx.builds` names `@comchatx/cx-subagents`.
 - The README says a check runs only while cx's computer is on and the conversation the guard was set up in is open, that the latest check missed runs once when both are back, and that each check leaves a notice in that conversation.
