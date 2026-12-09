@@ -49,7 +49,7 @@ The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
   - The level a card carries is a judgement of what that listing's `featured-offer.md` says. This package sets no threshold.
   - The Inbox writes into the card `done` and `doneAt`, and `level` where the seller changed it.
   - The card's `level` and `done` are the authoritative record of how urgent the problem is and whether it is handled.
-- **A listing's Buy Box share by day is one file for each listing in each marketplace**, `/tenant/board/<person>/Buy Box/<marketplaceId>-<ASIN>.json`.
+- **A listing's Buy Box share by day is one file for each listing in each marketplace**, `/tenant/board/<person>/buy-box/<marketplaceId>-<ASIN>.json`.
   - `<marketplaceId>` is Amazon's marketplace identifier, and `<ASIN>` is the listing's ASIN as Amazon writes it.
   - So the same ASIN in two marketplaces has two files.
   - This file is `ATVPDKIKX0DER-B000000000.json`:

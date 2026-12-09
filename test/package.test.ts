@@ -10,7 +10,7 @@ const SENTENCE = "Guard the Buy Box of [ASINs]. What you may change, and the low
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const manifest = (): Record<string, any> => JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 
-it("the pinned pi loads one template, /featured-offer-guard, one skill, guard-instruction, and no extension", async () => {
+it("the pinned pi loads one template, /featured-offer-guard, one skill, guard-instruction, and one extension, the take-in of the tab's old folder", async () => {
   const { loader } = await loadPackage(ROOT);
   const prompts = loader.getPrompts();
   expect(prompts.diagnostics).toEqual([]);
@@ -19,7 +19,7 @@ it("the pinned pi loads one template, /featured-offer-guard, one skill, guard-in
   expect(skills.diagnostics).toEqual([]);
   expect(skills.skills.map((skill) => [skill.name, skill.filePath])).toEqual([["guard-instruction", join(ROOT, "skills", "guard-instruction", "SKILL.md")]]);
   expect(manifest()["comchatx"]["skills"]).toEqual({ "guard-instruction": { zh: "说明每个 listing 守住 Buy Box 的要求存在哪里，你可以查看和修改。", en: "Where each listing's Buy Box instructions are kept, for you to read and change." } });
-  expect(loader.getExtensions().extensions).toEqual([]);
+  expect(loader.getExtensions().extensions.map((one) => one.path)).toEqual([join(ROOT, "extensions", "buy-box-folder.ts")]);
 });
 
 it("/featured-offer-guard reaches the model as its sentence, and with words after it as the sentence then the words", async () => {
@@ -36,7 +36,7 @@ it("is @comchatx/cx-featured-offer; the Plugins page installs every borrowed plu
   expect([manifest()["name"], manifest()["repository"]["url"]]).toEqual(["@comchatx/cx-featured-offer", "git+https://github.com/comchatx/cx-featured-offer.git"]);
   expect(manifest()["comchatx"]["needs"]).toEqual(["@comchatx/cx-schedule"]);
   expect(manifest()["comchatx"]["builds"]).toEqual(["@comchatx/cx-schedule", "cx-listing-playbook", "cx-amazon-sp-api", { on: "cx-keepa", need: "optional", why: { en: "Lets cx read the Buy\u00a0Box's history as it looks for why.", zh: "用于让 cx 查原因时也看 Buy\u00a0Box 的历史。" } }, "@comchatx/cx-board", "@comchatx/cx-board-tasks", "@comchatx/cx-subagents"]);
-  expect(manifest()["pi"]).toEqual({ skills: ["./skills"], prompts: ["./prompts"] });
+  expect(manifest()["pi"]).toEqual({ extensions: ["./extensions/buy-box-folder.ts"], skills: ["./skills"], prompts: ["./prompts"] });
   for (const field of ["dependencies", "bundleDependencies", "bundledDependencies"]) expect(manifest()[field], field).toBeUndefined();
 });
 
@@ -58,7 +58,7 @@ it("the tarball holds the helper, the template, the skill, the board page, the R
     { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>;
   const packs = Array.isArray(answer) ? answer : Object.values(answer);
   expect(packs).toHaveLength(1);
-  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "package.json", "page/buybox.html", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
+  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/buy-box-folder.ts", "extensions/take-in.ts", "package.json", "page/buybox.html", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
 }, 60_000);
 
 it("the comchatx field carries no description, which the Plugins page never draws: the card's Chinese line is about", () => {
@@ -91,6 +91,6 @@ it("the skill says where a listing's standing instruction is kept, that it holds
   expect(text).toContain("the seller can read it and change it.");
 });
 
-it("declares its board page: the tab Buy Box, drawn by page/buybox.html, named Buy Box in both languages", () => {
-  expect(manifest()["comchatx"]["board"]).toEqual({ tab: "Buy Box", page: "page/buybox.html", name: { zh: "Buy Box", en: "Buy Box" } });
+it("declares its board page: the tab's folder buy-box, drawn by page/buybox.html, named Buy Box in both languages", () => {
+  expect(manifest()["comchatx"]["board"]).toEqual({ tab: "buy-box", page: "page/buybox.html", name: { zh: "Buy Box", en: "Buy Box" } });
 });
