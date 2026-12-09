@@ -13,21 +13,30 @@ description: "Guarding a listing's Buy Box (the Featured Offer): where the selle
 ## A check
 
 - A check is the Buy Box helper's, `buy-box`, which this package ships. It is not a turn of yours, and not a scheduled task that wakes you to pass it on: the helper runs each check, and comes to you where the seller's words do not decide what to do.
-- The helper's schedule is yours to make, once the seller asks for the guard, with pi-subagents' own call and, in the same reply, its one-line script:
+- The helper's schedule is yours to make, once the seller asks for the guard, with pi-subagents' own call and, in the same reply, its one-line script. Each guard is its own schedule, and its script's `task` names that guard's scope: the listings the seller set it for, by ASIN, or the whole store. For a guard of two listings:
 
   ```js workflow
-  return runs.run("main", { agent: "buy-box", task: "Buy Box check" });
+  return runs.run("main", { agent: "buy-box", task: "Buy Box check of B0EXAMPLE2 B0EXAMPLE3" });
   ```
 
   `subagent({"action": "schedule.create", "workflow": true, "options": {"name": "<the guard, in the seller's words>", "every": "1h", "quiet": true, "sessionOnly": true}})`
 
-  - The time is the one the seller gave: `every` with `m`, `h`, `d` or `w`, or `every: "day"` or `"week"` with `at: "HH:mm"` and the seller's `timezone`. `"1h"` above is an example.
+  - A guard of the whole store hands `task: "Buy Box check of every guarded listing"`. The helper checks the scope its task names and no other listing, so each listing is checked at its own guard's time.
+  - The time is the one the seller gave: `every` with `m`, `h`, `d` or `w`; `every: "day"` with `at: "HH:mm"` and the seller's `timezone`; or `every: "week"` with `at`, `timezone` and `on`, in pi-subagents' words "a non-empty array of `mon`–`sun`". `"1h"` above is an example.
   - `quiet`: in pi-subagents' words, "Successful automatic fires stay visible without a parent turn; failed, stopped, or paused outcomes still wake the session." A check that finds nothing gives you no turn; its notice stays in the conversation.
   - `sessionOnly`: "Pass `sessionOnly: true` to bind restoration and every fire to the creating session; other sessions in the project never arm it." The guard is the conversation's it was asked in.
   - "Runs always launch async with fresh context." The helper does not remember the last check.
+  - A change to a guard's listings or time is a new schedule for it, made and read back as below before the old one is deleted with `subagent` `action: "schedule.delete"`.
 - You pass the seller's Buy Box needs to the helper by writing them in each listing's `featured-offer.md`, which the helper reads at each check.
 - The helper's ask comes to you as pi-subagents' supervisor request: answer it with `subagent_supervisor`, `action: "reply"`.
-- A guard set up before this version is a `cx-schedule` task whose prompt is a turn of yours. When the seller next speaks of the guard, make the helper's schedule in its place and delete that task with `scheduler_delete`.
+
+### A guard set up before this version
+
+- It is a `cx-schedule` task whose prompt is a turn of yours. Until it is moved it still fires as that turn: do the check its prompt asks, as before.
+- The helper needs the 帮手 plugin, `@comchatx/cx-subagents`, which brings the `subagent` tool. Installing this plugin installs it; updating this plugin from a version that did not need it changes no other plugin, so it may not be there.
+- When the seller next speaks of the guard:
+  - Where the `subagent` tool is not there, offer `@comchatx/cx-subagents` with `suggest_plugins` where you have it, else name the plugin in words, and leave the old task as it is.
+  - Where it is there, make the helper's schedule for that guard as above and read it back: `subagent` `action: "schedule.list"` lists it, and its file `/tenant/.pi/subagents/schedules/<id>/schedule.json` holds its task in `target.workflowScript` and its time in `trigger`. Only when it is listed with the guard's scope and time, delete the old task with `scheduler_delete`. The old task is never deleted before the new schedule is seen listed.
 
 ## Where a check leaves what it found
 

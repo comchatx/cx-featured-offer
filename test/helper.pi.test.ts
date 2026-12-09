@@ -17,7 +17,9 @@ const PI = join(MODULES, "@earendil-works/pi-coding-agent/dist/cli.js");
 const PACKAGES = [join(MODULES, "pi-subagents"), process.env["CX_SUBAGENTS"] ?? join(MODULES, "@comchatx/cx-subagents"), join(MODULES, "@comchatx/cx-board-tasks"), ROOT];
 const BOX_CONFIG = { asyncByDefault: true, toolActivation: "eager", maxActiveAsyncRunsPerSession: 2, enableSlashCommands: false };
 const HELPER = "You are the seller's Buy Box helper";
-const GUARD = "Buy Box guard for B000000001";
+const [A, B] = ["B000000001", "B000000002"] as const;
+const GUARD_A = `Buy Box guard for ${A}`, GUARD_B = `Weekly Buy Box guard for ${B}`;
+const script = (asin: string) => `\`\`\`js workflow\nreturn runs.run("main", { agent: "buy-box", task: "Buy Box check of ${asin}" });\n\`\`\``;
 
 type Part = { text?: string; functionCall?: { name: string; args: unknown }; functionResponse?: { name: string; response: unknown } };
 type Body = { contents?: { role: string; parts?: Part[] }[]; systemInstruction?: unknown };
@@ -29,17 +31,16 @@ const say = (text: string) => ({ parts: [{ text }] });
 const made = (body: Body): string[] => (body.contents ?? []).filter((one) => one.role === "model").flatMap((one) => one.parts ?? []).flatMap((part) => (part.functionCall ? [part.functionCall.name] : []));
 
 const asked: Asked[] = [];
-let helperAsks = false;
-let scheduleId = "";
+let fireB = "";
+const reads: { task: string; asin: string }[] = [];
 
 function cx(body: Body, last: string) {
   if (last.startsWith("LIST")) return call("subagent", { action: "list" });
-  if (last.startsWith("START")) return call("subagent", { agent: "buy-box", task: "Buy Box check" });
-  if (last.startsWith("GUARD")) return { parts: [
-    { text: '```js workflow\nreturn runs.run("main", { agent: "buy-box", task: "Buy Box check" });\n```' },
-    { functionCall: { name: "subagent", args: { action: "schedule.create", workflow: true, options: { name: GUARD, every: "1m", quiet: true, sessionOnly: true } } } },
-  ] };
-  if (last.startsWith("FIRE")) return call("subagent", { action: "schedule.run", id: scheduleId, quiet: true });
+  if (last.startsWith("START")) return call("subagent", { agent: "buy-box", task: `Buy Box check of ${A}` });
+  if (last.startsWith("GUARD A")) return { parts: [{ text: script(A) }, { functionCall: { name: "subagent", args: { action: "schedule.create", workflow: true, options: { name: GUARD_A, every: "1m", quiet: true, sessionOnly: true } } } }] };
+  if (last.startsWith("GUARD B")) return { parts: [{ text: script(B) }, { functionCall: { name: "subagent", args: { action: "schedule.create", workflow: true, options: { name: GUARD_B, every: "week", at: "09:00", on: ["mon"], timezone: "UTC", quiet: true, sessionOnly: true } } } }] };
+  if (last.startsWith("FIRE B")) return call("subagent", { action: "schedule.run", id: fireB, quiet: true });
+  if (last.startsWith("DROP B")) return call("subagent", { action: "schedule.delete", id: fireB });
   const ask = /"requestId"\s*:\s*"([^"]+)"|replyTo[^A-Za-z0-9_-]+([A-Za-z0-9_-]{6,})|request[ _]id[^A-Za-z0-9_-]+([A-Za-z0-9_-]{6,})/i.exec(last);
   if (ask !== null && /supervisor|need_decision/i.test(last) && !made(body).includes("subagent_supervisor")) {
     return call("subagent_supervisor", { action: "reply", replyTo: ask[1] ?? ask[2] ?? ask[3], message: "Leave the price; the seller answers on the card." });
@@ -47,11 +48,18 @@ function cx(body: Body, last: string) {
   return say("Noted.");
 }
 
+// The scripted helper reads each listing its task names, and asks cx on a check of B.
 function helper(body: Body) {
+  const task = words((body.contents ?? []).find((one) => one.role === "user")?.parts);
+  const scope: string[] = task.match(/B0[0-9A-Z]{8}/g) ?? [];
   const steps = made(body);
-  if (steps.length === 0) return call("read", { path: "listings/B000000001/featured-offer.md" });
-  if (helperAsks && !steps.includes("contact_supervisor")) return call("contact_supervisor", { reason: "need_decision", message: "Another seller holds B000000001's Buy Box; the seller's words do not say whether to match their price." });
-  return say(helperAsks ? "Left the price, as cx answered." : "Nothing to report.");
+  const read = steps.filter((step) => step === "read").length;
+  if (read < scope.length) {
+    reads.push({ task, asin: scope[read]! });
+    return call("read", { path: `listings/${scope[read]}/featured-offer.md` });
+  }
+  if (scope.includes(B) && !steps.includes("contact_supervisor")) return call("contact_supervisor", { reason: "need_decision", message: `Another seller holds ${B}'s Buy Box; the seller's words do not say whether to match their price.` });
+  return say(scope.includes(B) ? "Left the price, as cx answered." : "Nothing to report.");
 }
 
 function model(): Promise<{ server: Server; url: string }> {
@@ -94,11 +102,11 @@ async function until<T>(read: () => T | undefined, ms: number, what: string): Pr
   throw new Error(`${what}: not seen in ${ms} ms`);
 }
 
-it("cx lists and starts buy-box; a quiet fire that finds nothing gives cx no turn and the Inbox no card, an ask one turn; each fire is one helper card, named by its schedule", async () => {
+it("cx lists and starts buy-box; two guards at their own times each check their own listing; a quiet fire that finds nothing gives cx no turn and the Inbox no card, an ask one turn; each fire is one helper card, named by its schedule", async () => {
   const home = scratch();
   const agent = join(home, "agent"), tenant = join(home, "tenant"), sessions = join(tenant, ".pi", "sessions"), board = join(tenant, "board", "p1"), runs = join(home, "data", "pi-subagents");
-  for (const directory of [join(agent, "extensions", "subagent"), sessions, join(tenant, "listings", "B000000001"), board, join(home, "tmp")]) mkdirSync(directory, { recursive: true });
-  writeFileSync(join(tenant, "listings", "B000000001", "featured-offer.md"), "Keep the Buy Box. The price may go down to 19.99 and no lower.\n");
+  for (const directory of [join(agent, "extensions", "subagent"), sessions, join(tenant, "listings", A), join(tenant, "listings", B), board, join(home, "tmp")]) mkdirSync(directory, { recursive: true });
+  for (const asin of [A, B]) writeFileSync(join(tenant, "listings", asin, "featured-offer.md"), "Keep the Buy Box. The price may go down to 19.99 and no lower.\n");
   const started = await model();
   server = started.server;
   writeFileSync(join(agent, "settings.json"), JSON.stringify({ defaultProvider: "google", defaultModel: "gemini-3.6-flash", transport: "sse", quietStartup: true, defaultProjectTrust: "always", retry: { enabled: false }, packages: PACKAGES }));
@@ -130,34 +138,53 @@ it("cx lists and starts buy-box; a quiet fire that finds nothing gives cx no tur
   send({ type: "get_state" });
   await until(() => frames.find((frame) => frame.type === "response"), 60_000, "pi's start");
 
+  const schedules = join(tenant, ".pi", "subagents", "schedules");
+  const stored = () => readdirSync(schedules).map((id) => JSON.parse(readFileSync(join(schedules, id, "schedule.json"), "utf8")) as { id: string; name: string; target: { workflowScript: string }; trigger: unknown });
+  const fromA = () => reads.filter((one) => one.task.includes(`of ${A}`));
+  const cxSince = (at: number) => asked.filter((one) => one.role === "cx" && one.at > at);
+
   await turn("LIST the helpers.");
   expect(asked.filter((one) => one.role === "cx").at(-1)!.last).toContain("buy-box");
   const start = Date.now();
   await turn("START a Buy Box check now.");
   await until(() => (done() === 1 && turns(start) === 2 ? true : undefined), 60_000, "the started helper's end, and cx's turn on it");
-  await pause(1_000);
 
-  await turn("GUARD B000000001's Buy Box every minute.");
-  const schedules = join(tenant, ".pi", "subagents", "schedules");
-  scheduleId = readdirSync(schedules)[0]!;
-  expect(JSON.parse(readFileSync(join(schedules, scheduleId, "schedule.json"), "utf8"))).toMatchObject({ name: GUARD, quiet: true, sessionOnly: true, catchUp: "latest" });
+  await turn(`GUARD A: ${A}'s Buy Box every minute.`);
+  await turn(`GUARD B: ${B}'s Buy Box every Monday at nine.`);
+  const [a, b] = [GUARD_A, GUARD_B].map((name) => stored().find((one) => one.name === name)!);
+  expect(a).toMatchObject({ quiet: true, sessionOnly: true, catchUp: "latest", trigger: { kind: "interval", every: "1m" } });
+  expect(b).toMatchObject({ quiet: true, sessionOnly: true, trigger: { kind: "calendar", on: ["mon"] } });
+  expect([a!.target.workflowScript, b!.target.workflowScript]).toEqual([script(A), script(B)].map((one) => one.split("\n")[1]));
+  fireB = b!.id;
   await pause(1_000);
   const inbox = cards("待办").length;
+
   const quiet = Date.now();
-  const fired = await until(() => (fires("complete") === 1 && done() === 2 ? true : undefined), 90_000, "the first quiet fire");
-  expect(fired).toBe(true);
+  await until(() => (fires("complete") === 1 && done() === 2 ? true : undefined), 90_000, "A's first fire");
   await pause(3_000);
-  expect(asked.filter((one) => one.role === "cx" && one.at > quiet)).toEqual([]);
+  expect(fromA().map((one) => one.asin)).toEqual([A, A]);
+  expect(cxSince(quiet)).toEqual([]);
   expect(turns(quiet)).toBe(0);
   expect(cards("待办")).toHaveLength(inbox);
 
-  helperAsks = true;
-  await turn("FIRE the guard now.");
+  await turn("FIRE B now.");
   const ask = Date.now();
-  await until(() => (fires("complete") === 2 && done() === 3 ? true : undefined), 90_000, "the fire that asks");
+  await until(() => (fires("complete") === 2 && done() === 3 ? true : undefined), 90_000, "B's fire, which asks");
   await pause(3_000);
   expect(turns(ask)).toBe(1);
-  expect(asked.filter((one) => one.role === "cx" && one.at > ask).some((one) => /need_decision|supervisor/i.test(one.last))).toBe(true);
+  expect(cxSince(ask).some((one) => /need_decision|supervisor/i.test(one.last))).toBe(true);
+  expect(reads.filter((one) => one.task.includes(`of ${B}`)).map((one) => one.asin)).toEqual([B]);
 
-  expect(cards("帮手").map(title).sort()).toEqual([GUARD, GUARD, "Buy Box check"].sort());
+  await turn("DROP B.");
+  expect(stored().map((one) => one.name)).toEqual([GUARD_A]);
+  const after = Date.now();
+  const before = cards("待办").length;
+  await until(() => (fires("complete") === 3 && done() === 4 ? true : undefined), 90_000, "A's fire after B is gone");
+  await pause(3_000);
+  expect(fromA().map((one) => one.asin)).toEqual([A, A, A]);
+  expect(reads.filter((one) => one.task.includes(`of ${A}`)).every((one) => one.asin === A)).toBe(true);
+  expect(cxSince(after)).toEqual([]);
+  expect(cards("待办")).toHaveLength(before);
+
+  expect(cards("帮手").map(title).sort()).toEqual([`Buy Box check of ${A}`, GUARD_A, GUARD_A, GUARD_B].sort());
 }, 300_000);

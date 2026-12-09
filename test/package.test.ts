@@ -48,7 +48,7 @@ it("ships one helper for pi-subagents, buy-box, named to cx, in the background, 
   expect(Object.keys(facts)).toEqual(["name", "description", "advertise", "async", "timeoutMs", "systemPromptMode", "inheritProjectContext", "inheritSkills"]);
   expect(facts).toMatchObject({ name: "buy-box", advertise: "true", async: "true", timeoutMs: "2147483647", systemPromptMode: "append", inheritProjectContext: "true", inheritSkills: "true" });
   const words = body(file).replace(/\s+/g, " ");
-  for (const said of ["`/tenant/listings/<ASIN>/featured-offer.md`", "`guard-instruction`", "Your board directory, where the seller's Inbox is, is said in the environment variable `CX_PERSON_FACTS`.", "one card in the seller's Inbox, and the listing's Buy Box file updated", "`contact_supervisor`, `reason: \"need_decision\"`", "Otherwise the check ends"]) expect(words).toContain(said);
+  for (const said of ["`/tenant/listings/<ASIN>/featured-offer.md`", "`guard-instruction`", "Your board directory, where the seller's Inbox is, is said in the environment variable `CX_PERSON_FACTS`.", "one card in the seller's Inbox, and the listing's Buy Box file updated", "`contact_supervisor`, `reason: \"need_decision\"`", "Check those listings and no other, though other listings hold a `featured-offer.md`", "Otherwise the check ends"]) expect(words).toContain(said);
 });
 
 it("the tarball holds the helper, the template, the skill, the board page, the README and the licence alone", () => {

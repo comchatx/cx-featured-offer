@@ -49,11 +49,18 @@ npm test
 
 `test/helper.pi.test.ts` runs the helper on the box's pi: pi 1.8.0 in RPC mode with pi-subagents 0.90.0, cx-subagents, cx-board-tasks and this package, the box's pi-subagents config, and a scripted model on loopback. It holds:
 - cx's `list` naming `buy-box`, and cx's call starting it;
-- a schedule made as the skill says, and its first fire, quiet, finding nothing: no request of cx's, no turn, no Inbox card;
-- a fire whose helper asks cx with `contact_supervisor`: one turn of cx's;
-- each fire one card on 帮手, named by the schedule.
+- two guards made as the skill says, each its own schedule with its own listing in its task: A every minute, B weekly with its `on`;
+- A's first fire, quiet, finding nothing: it reads A's listing alone, and makes no request of cx's, no turn and no Inbox card;
+- B's fire, whose helper reads B's listing alone and asks cx with `contact_supervisor`: one turn of cx's;
+- B's schedule deleted, A's next fire as its first;
+- each fire one card on 帮手, named by its schedule.
 
-It waits for a real fire, a minute after the schedule is made, and takes about two minutes. `CX_SUBAGENTS` names a cx-subagents checkout to load in place of the pinned one; the cards named by the schedule need cx-subagents 0.13.1.
+The scripted helper reads what its task names, so the test holds that each schedule hands its own scope; that a real model keeps to it is the prompt's. It waits for two real fires, a minute apart, and takes about two and a half minutes. `CX_SUBAGENTS` names a cx-subagents checkout to load in place of the pinned one.
+
+## Facts
+
+- The helper has no board to write to where `CX_PERSON_FACTS` is absent; the product always sets it.
+- The suite needs cx-subagents 0.13.1, whose cards are named by their schedule: the dev pin moves to it once it is released, not before.
 
 ## Release
 

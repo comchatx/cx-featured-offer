@@ -71,13 +71,20 @@ it("the offers replies: the winner flag is optional and two offers may win, as P
 it("a check is the buy-box helper's, on a schedule cx makes with pi-subagents' own call, quiet and the conversation's, its words quoted from pi-subagents, naming no only channel", () => {
   const schedules = evidence["piSubagents"]!;
   says("A check is the Buy Box helper's, `buy-box`, which this package ships. It is not a turn of yours, and not a scheduled task that wakes you to pass it on");
-  says('return runs.run("main", { agent: "buy-box", task: "Buy Box check" });');
+  says('return runs.run("main", { agent: "buy-box", task: "Buy Box check of B0EXAMPLE2 B0EXAMPLE3" });');
+  says("Each guard is its own schedule, and its script's `task` names that guard's scope");
+  says('A guard of the whole store hands `task: "Buy Box check of every guarded listing"`.');
+  expect(evidence["piSubagentsTools"]!["weekOn"]).toBe("Weekly `on` is a non-empty array of `mon`–`sun`");
+  says('or `every: "week"` with `at`, `timezone` and `on`, in pi-subagents\' words "a non-empty array of `mon`–`sun`".');
   says('`subagent({"action": "schedule.create", "workflow": true, "options": {"name": "<the guard, in the seller\'s words>", "every": "1h", "quiet": true, "sessionOnly": true}})`');
   says('`"1h"` above is an example.');
   for (const quoted of ["quiet", "sessionOnly", "fresh"] as const) says(`"${schedules[quoted]}"`);
   says("You pass the seller's Buy Box needs to the helper by writing them in each listing's `featured-offer.md`");
   says("answer it with `subagent_supervisor`, `action: \"reply\"`.");
-  says("make the helper's schedule in its place and delete that task with `scheduler_delete`.");
+  says("Until it is moved it still fires as that turn: do the check its prompt asks, as before.");
+  says("updating this plugin from a version that did not need it changes no other plugin, so it may not be there.");
+  says("Where the `subagent` tool is not there, offer `@comchatx/cx-subagents` with `suggest_plugins` where you have it, else name the plugin in words, and leave the old task as it is.");
+  says("Only when it is listed with the guard's scope and time, delete the old task with `scheduler_delete`. The old task is never deleted before the new schedule is seen listed.");
   expect(skill).not.toContain("A check is a turn of yours");
   expect(skill).not.toMatch(/nothing else|only where|no other file/);
 });

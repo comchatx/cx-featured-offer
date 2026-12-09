@@ -71,5 +71,10 @@
     "quiet": "Successful automatic fires stay visible without a parent turn; failed, stopped, or paused outcomes still wake the session.",
     "sessionOnly": "Pass `sessionOnly: true` to bind restoration and every fire to the creating session; other sessions in the project never arm it.",
     "fresh": "Runs always launch async with fresh context."
+  },
+  "piSubagentsTools": {
+    "from": "npm pi-subagents@0.90.0, docs/tool-reference.md",
+    "sha256": "c8bf15766f026451d49e69d907e417a75ee067dc6b3b719eeba28cba70e31cdf",
+    "weekOn": "Weekly `on` is a non-empty array of `mon`–`sun`"
   }
 }
