@@ -40,7 +40,7 @@ it("takes a folder in with each file's name, time and bytes, writes over nothing
   const read = (name: string): string => readFileSync(join(root, "new", name), "utf8");
   expect([names(join(root, "new")), existsSync(join(root, "old"))]).toEqual([["ATVPDKIKX0DER-B000000001-2.json", "ATVPDKIKX0DER-B000000001.json", "b.json", "same.json"], false]);
   expect([read("ATVPDKIKX0DER-B000000001.json"), read("ATVPDKIKX0DER-B000000001-2.json"), statSync(join(root, "new", "ATVPDKIKX0DER-B000000001-2.json")).mtimeMs]).toEqual(["theirs", "mine", at]);
-  expect(takeIn(join(root, "old"), join(root, "new"))).toBe(0);
+  expect(takeIn(join(root, "old"), join(root, "new")).size).toBe(0);
 });
 
 it("takes in the old folder on every board under cx's folder, a person's and the organisation's, and makes nothing where there is none", () => {
