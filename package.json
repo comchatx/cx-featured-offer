@@ -46,7 +46,7 @@
       "@comchatx/cx-board-tasks"
     ],
     "board": {
-      "tab": "Buy Box",
+      "tab": "buy-box",
       "page": "page/buybox.html",
       "name": {
         "zh": "Buy Box",
@@ -76,6 +76,9 @@
   ],
   "type": "module",
   "pi": {
+    "extensions": [
+      "./extensions/buy-box-folder.ts"
+    ],
     "skills": [
       "./skills"
     ],
@@ -84,6 +87,7 @@
     ]
   },
   "files": [
+    "extensions",
     "skills",
     "prompts",
     "page",

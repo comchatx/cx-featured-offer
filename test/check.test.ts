@@ -5,11 +5,12 @@ import { expect, it } from "vitest";
 
 // A check with the skill on canned files: the board, the listings and the saved replies before it, and as it left them. A model's trial
 // with the skill wrote them, and nothing in them was changed by hand but the Inbox's folder's name, which was the Chinese one
-// when the trial ran. The Inbox's folder is the board's one folder of cards beside `Buy Box`.
+// when the trial ran. The tab's folder, `Buy Box` then, was renamed the same way. The Inbox's folder is the board's one folder beside the tab's.
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const CHECK = join(ROOT, "test", "fixtures", "check");
 const board = (when: "before" | "after"): string => join(CHECK, when, "board", "p1");
-const INBOX = readdirSync(board("before")).find((one) => one !== "Buy Box")!;
+const TAB = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { comchatx: { board: { tab: string } } }).comchatx.board.tab;
+const INBOX = readdirSync(board("before")).find((one) => one !== TAB)!;
 const skill = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8");
 
 // What each listing's words call for, by the listing: "一次都不能丢" is Very urgent, "偶尔丢一会儿没关系" Urgent.
@@ -26,7 +27,7 @@ const cardName = (): RegExp => {
   return new RegExp(`^${named.replace(".", "\\.").replace("<time>", "\\d{8}-\\d{6}").replace("<marketplaceid>", "[0-9a-z]+").replace("<asin>", "[0-9a-z]{10}")}$`);
 };
 const listingName = (): RegExp => {
-  if (!skill.includes("`/tenant/board/<person>/Buy Box/<marketplaceId>-<ASIN>.json`")) throw new Error("the skill names no listing file");
+  if (!skill.includes(`\`/tenant/board/<person>/${TAB}/<marketplaceId>-<ASIN>.json\``)) throw new Error("the skill names no listing file");
   return /^([A-Z0-9]+)-([A-Z0-9]{10})\.json$/;
 };
 
@@ -35,7 +36,7 @@ const head = (text: string): ReadonlyMap<string, string> =>
 
 type Listing = { readonly asin: string; readonly marketplace: string; readonly shares: Readonly<Record<string, number>>; readonly problems: readonly string[] };
 const listings = (when: "before" | "after"): ReadonlyMap<string, Listing> =>
-  new Map(readdirSync(join(board(when), "Buy Box")).map((file) => [file, JSON.parse(readFileSync(join(board(when), "Buy Box", file), "utf8")) as Listing]));
+  new Map(readdirSync(join(board(when), TAB)).map((file) => [file, JSON.parse(readFileSync(join(board(when), TAB, file), "utf8")) as Listing]));
 const cards = (when: "before" | "after"): readonly string[] => readdirSync(join(board(when), INBOX)).sort();
 const card = (name: string): string => readFileSync(join(board("after"), INBOX, name), "utf8");
 const files = (root: string): readonly string[] =>
@@ -92,7 +93,7 @@ it("the older card, which has no saved reply, says only who was observed winning
 });
 
 it("every file the check had no part in is left byte for byte: the seller's words, the saved replies and the older card", () => {
-  const touched = (path: string): boolean => path.startsWith("board/p1/Buy Box/");
+  const touched = (path: string): boolean => path.startsWith(`board/p1/${TAB}/`);
   const before = files(join(CHECK, "before")).map((path) => relative(join(CHECK, "before"), path)).filter((path) => !touched(path));
   expect(before.length).toBeGreaterThan(0);
   for (const path of before) expect(readFileSync(join(CHECK, "after", path)).equals(readFileSync(join(CHECK, "before", path))), path).toBe(true);
