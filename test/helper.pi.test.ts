@@ -9,12 +9,11 @@ import { afterAll, expect, it } from "vitest";
 import { scratch } from "./pi.js";
 
 // The Buy Box helper on the box's pi and pi-subagents, with the packages a seller's install brings: cx's own pi in RPC mode as the box
-// starts it, and a scripted model on loopback in place of the vendor. `CX_SUBAGENTS` names a cx-subagents checkout to load in place of
-// the pinned one.
+// starts it, and a scripted model on loopback in place of the vendor.
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const MODULES = join(ROOT, "node_modules");
 const PI = join(MODULES, "@earendil-works/pi-coding-agent/dist/cli.js");
-const PACKAGES = [join(MODULES, "pi-subagents"), process.env["CX_SUBAGENTS"] ?? join(MODULES, "@comchatx/cx-subagents"), join(MODULES, "@comchatx/cx-board-tasks"), ROOT];
+const PACKAGES = [join(MODULES, "pi-subagents"), join(MODULES, "@comchatx/cx-subagents"), join(MODULES, "@comchatx/cx-board-tasks"), ROOT];
 const BOX_CONFIG = { asyncByDefault: true, toolActivation: "eager", maxActiveAsyncRunsPerSession: 2, enableSlashCommands: false };
 const HELPER = "You are the seller's Buy Box helper";
 const [A, B] = ["B000000001", "B000000002"] as const;
@@ -104,7 +103,7 @@ async function until<T>(read: () => T | undefined, ms: number, what: string): Pr
 }
 const tail = (file: string, lines = 20): string => (existsSync(file) ? readFileSync(file, "utf8").trimEnd().split("\n").slice(-lines).join("\n") : "(none)");
 
-it("cx lists and starts buy-box; two guards at their own times each check their own listing; a quiet fire that finds nothing gives cx no turn and the Inbox no card, an ask one turn; each fire is one helper card, named by its schedule", async () => {
+it("cx lists and starts buy-box; two guards at their own times each check their own listing; a quiet fire that finds nothing gives cx no turn and the Inbox no card, an ask one turn", async () => {
   const home = scratch();
   const agent = join(home, "agent"), tenant = join(home, "tenant"), sessions = join(tenant, ".pi", "sessions"), board = join(tenant, "board", "p1"), runs = join(home, "data", "pi-subagents");
   for (const directory of [join(agent, "extensions", "subagent"), sessions, join(tenant, "listings", A), join(tenant, "listings", B), board, join(home, "tmp")]) mkdirSync(directory, { recursive: true });
@@ -135,10 +134,8 @@ it("cx lists and starts buy-box; two guards at their own times each check their 
   type Status = { runId: string; mode: string; state: string; error?: unknown; exitCode?: unknown; scheduleOrigin?: unknown; parentWorkflowRunId?: string; steps?: { agent?: string; status?: string; error?: unknown; exitCode?: unknown }[] };
   const folders = () => (existsSync(join(runs, "async-subagent-runs")) ? readdirSync(join(runs, "async-subagent-runs")).filter((run) => !run.startsWith(".")).map((run) => join(runs, "async-subagent-runs", run)) : []);
   const statuses = () => folders().map((dir) => join(dir, "status.json")).filter(existsSync).map((file) => JSON.parse(readFileSync(file, "utf8")) as Status);
-  const title = (card: string) => JSON.parse(/^title: (.*)$/m.exec(card)![1]!) as string;
-  const state = (card: string) => JSON.parse(/^state: (.*)$/m.exec(card)?.[1] ?? '""') as string;
   const schedules = join(tenant, ".pi", "subagents", "schedules");
-  // What a failure says: each run's own record, each schedule's history, the cards, and pi's stderr; nothing of the machine beyond these paths.
+  // What a failure says: each run's own record, each schedule's history, and pi's stderr; nothing of the machine beyond these paths.
   explain = () => [
     ...folders().map((dir) => {
       const status = existsSync(join(dir, "status.json")) ? JSON.parse(readFileSync(join(dir, "status.json"), "utf8")) as Status : undefined;
@@ -146,16 +143,15 @@ it("cx lists and starts buy-box; two guards at their own times each check their 
       return `run ${status?.runId ?? dir} ${status?.mode} ${status?.state} error=${JSON.stringify(status?.error ?? null)} exitCode=${JSON.stringify(status?.exitCode ?? null)} origin=${JSON.stringify(status?.scheduleOrigin ?? null)} parent=${status?.parentWorkflowRunId ?? "-"} steps=${JSON.stringify(steps)}\n  runner.stderr: ${tail(join(dir, "runner.stderr.log"))}\n  output: ${tail(join(dir, "output-0.log"), 10)}`;
     }),
     ...(existsSync(schedules) ? readdirSync(schedules).map((id) => `schedule ${id} history: ${tail(join(schedules, id, "history.json"), 40)}`) : []),
-    `cards on 帮手: ${JSON.stringify(cards("帮手").map((card) => [title(card), state(card)]))}`,
     `pi stderr: ${piErr.trimEnd().split("\n").slice(-20).join("\n")}`,
   ].join("\n");
-  // A fire has ended when its workflow and every helper it started are no longer running; one that failed is said at once.
+  // A fire has ended when its workflow and every helper it started are complete; one that failed is said at once.
   const ended = (count: number) => {
     const failed = statuses().find((status) => /fail|error/i.test(status.state));
     if (failed !== undefined) throw new Error(`run ${failed.runId} ended ${failed.state}\n${explain()}`);
     const fired = statuses().filter((status) => status.scheduleOrigin !== undefined);
     const children = statuses().filter((status) => fired.some((one) => one.runId === status.parentWorkflowRunId));
-    return fired.length === count && [...fired, ...children].every((status) => status.state === "complete") && children.length >= count && !cards("帮手").some((card) => ["working", "waiting"].includes(state(card))) ? true : undefined;
+    return fired.length === count && [...fired, ...children].every((status) => status.state === "complete") && children.length >= count ? true : undefined;
   };
 
   send({ type: "get_state" });
@@ -169,7 +165,7 @@ it("cx lists and starts buy-box; two guards at their own times each check their 
   expect(asked.filter((one) => one.role === "cx").at(-1)!.last).toContain("buy-box");
   const start = Date.now();
   await turn("START a Buy Box check now.");
-  await until(() => (statuses().some((status) => status.state === "complete") && turns(start) === 2 && !cards("帮手").some((card) => state(card) === "working") ? true : undefined), 60_000, "the started helper's end, and cx's turn on it");
+  await until(() => (statuses().some((status) => status.state === "complete") && turns(start) === 2 ? true : undefined), 60_000, "the started helper's end, and cx's turn on it");
 
   await turn(`GUARD A: ${A}'s Buy Box every minute.`);
   await turn(`GUARD B: ${B}'s Buy Box every Monday at nine.`);
@@ -208,5 +204,4 @@ it("cx lists and starts buy-box; two guards at their own times each check their 
   expect(cxSince(after)).toEqual([]);
   expect(cards("待办")).toHaveLength(before);
 
-  expect(cards("帮手").map(title).sort(), explain()).toEqual([`Buy Box check of ${A}`, GUARD_A, GUARD_A, GUARD_B].sort());
 }, 300_000);

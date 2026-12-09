@@ -52,15 +52,13 @@ npm test
 - two guards made as the skill says, each its own schedule with its own listing in its task: A every minute, B weekly with its `on`;
 - A's first fire, quiet, finding nothing: it reads A's listing alone, and makes no request of cx's, no turn and no Inbox card;
 - B's fire, whose helper reads B's listing alone and asks cx with `contact_supervisor`: one turn of cx's;
-- B's schedule deleted, A's next fire as its first;
-- each fire one card on 帮手, named by its schedule.
+- B's schedule deleted, A's next fire as its first.
 
-The scripted helper reads what its task names, so the test holds that each schedule hands its own scope; that a real model keeps to it is the prompt's. It waits for two real fires, a minute apart, and takes about two and a half minutes. `CX_SUBAGENTS` names a cx-subagents checkout to load in place of the pinned one.
+The scripted helper reads what its task names, so the test holds that each schedule hands its own scope; that a real model keeps to it is the prompt's. It waits for two real fires, a minute apart, and takes about two and a half minutes.
 
 ## Facts
 
 - The helper has no board to write to where `CX_PERSON_FACTS` is absent; the product always sets it.
-- The suite needs cx-subagents 0.13.1, whose cards are named by their schedule: the dev pin moves to it once it is released, not before.
 
 ## Release
 
