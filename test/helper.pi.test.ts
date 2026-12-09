@@ -130,6 +130,8 @@ it("cx lists and starts buy-box; two guards at their own times each check their 
     send({ type: "prompt", message });
     await until(() => (turns(at) > 0 ? true : undefined), 60_000, message);
   };
+  // The Inbox's folder, as the cx-board-tasks this suite pins declares it.
+  const INBOX = (JSON.parse(readFileSync(join(MODULES, "@comchatx/cx-board-tasks", "package.json"), "utf8")) as { comchatx: { board: { tab: string } } }).comchatx.board.tab;
   const cards = (tab: string) => (existsSync(join(board, tab)) ? readdirSync(join(board, tab)).filter((name) => name.endsWith(".md")).map((name) => readFileSync(join(board, tab, name), "utf8")) : []);
   type Status = { runId: string; mode: string; state: string; error?: unknown; exitCode?: unknown; scheduleOrigin?: unknown; parentWorkflowRunId?: string; steps?: { agent?: string; status?: string; error?: unknown; exitCode?: unknown }[] };
   const folders = () => (existsSync(join(runs, "async-subagent-runs")) ? readdirSync(join(runs, "async-subagent-runs")).filter((run) => !run.startsWith(".")).map((run) => join(runs, "async-subagent-runs", run)) : []);
@@ -175,7 +177,7 @@ it("cx lists and starts buy-box; two guards at their own times each check their 
   expect([a!.target.workflowScript, b!.target.workflowScript]).toEqual([script(A), script(B)].map((one) => one.split("\n")[1]));
   fireB = b!.id;
   await pause(1_000);
-  const inbox = cards("待办").length;
+  const inbox = cards(INBOX).length;
 
   const quiet = Date.now();
   await until(() => ended(1), 90_000, "A's first fire");
@@ -183,7 +185,7 @@ it("cx lists and starts buy-box; two guards at their own times each check their 
   expect(fromA().map((one) => one.asin)).toEqual([A, A]);
   expect(cxSince(quiet)).toEqual([]);
   expect(turns(quiet)).toBe(0);
-  expect(cards("待办")).toHaveLength(inbox);
+  expect(cards(INBOX)).toHaveLength(inbox);
 
   await turn("FIRE B now.");
   const ask = Date.now();
@@ -196,12 +198,12 @@ it("cx lists and starts buy-box; two guards at their own times each check their 
   await turn("DROP B.");
   expect(stored().map((one) => one.name)).toEqual([GUARD_A]);
   const after = Date.now();
-  const before = cards("待办").length;
+  const before = cards(INBOX).length;
   await until(() => ended(3), 90_000, "A's fire after B is gone");
   await pause(3_000);
   expect(fromA().map((one) => one.asin)).toEqual([A, A, A]);
   expect(reads.filter((one) => one.task.includes(`of ${A}`)).every((one) => one.asin === A)).toBe(true);
   expect(cxSince(after)).toEqual([]);
-  expect(cards("待办")).toHaveLength(before);
+  expect(cards(INBOX)).toHaveLength(before);
 
 }, 300_000);

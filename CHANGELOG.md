@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- The package holds no name of the Inbox's folder. The skill puts a problem's card in the Inbox's directory as the `cx-board-tasks` skill names it, and a check writes that directory into the listing's file as `inbox`; the Buy Box tab opens a problem's card in the folder the file names. A listing's file written before has no `inbox`, and a problem's line in it opens nothing until the next check writes one.
+
 ## 0.4.0
 
 - The guard's checks are a helper's, `buy-box` (`agents/buy-box.md`), which pi-subagents loads from the package's `pi-subagents` field. A check reads the listings its task names, a guard's ASINs or the whole store, and no other. Each guarded listing's `featured-offer.md` holds the seller's words; the helper's board directory is said in `CX_PERSON_FACTS`; a problem is one Inbox card and the listing's Buy Box file updated; the helper asks cx with `contact_supervisor`, `need_decision`, where the seller's words do not decide, and otherwise ends.
