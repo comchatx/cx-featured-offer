@@ -4,10 +4,12 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
 // A check with the skill on canned files: the board, the listings and the saved replies before it, and as it left them. A model's trial
-// with the skill wrote them, and nothing in them was changed by hand.
+// with the skill wrote them, and nothing in them was changed by hand but the Inbox's folder's name, which was the Chinese one
+// when the trial ran. The Inbox's folder is the board's one folder of cards beside `Buy Box`.
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const CHECK = join(ROOT, "test", "fixtures", "check");
 const board = (when: "before" | "after"): string => join(CHECK, when, "board", "p1");
+const INBOX = readdirSync(board("before")).find((one) => one !== "Buy Box")!;
 const skill = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8");
 
 // What each listing's words call for, by the listing: "一次都不能丢" is Very urgent, "偶尔丢一会儿没关系" Urgent.
@@ -19,7 +21,7 @@ const EXPECTED: Readonly<Record<string, { readonly card: string; readonly level:
 const SELLER = "AMYSELLERID01";
 
 const cardName = (): RegExp => {
-  const named = /`\/tenant\/board\/<person>\/待办\/(<time>-buybox-<marketplaceid>-<asin>\.md)`/.exec(skill)?.[1];
+  const named = /`\/tenant\/board\/<person>\/<inbox>\/(<time>-buybox-<marketplaceid>-<asin>\.md)`/.exec(skill)?.[1];
   if (named === undefined) throw new Error("the skill names no card file");
   return new RegExp(`^${named.replace(".", "\\.").replace("<time>", "\\d{8}-\\d{6}").replace("<marketplaceid>", "[0-9a-z]+").replace("<asin>", "[0-9a-z]{10}")}$`);
 };
@@ -34,8 +36,8 @@ const head = (text: string): ReadonlyMap<string, string> =>
 type Listing = { readonly asin: string; readonly marketplace: string; readonly shares: Readonly<Record<string, number>>; readonly problems: readonly string[] };
 const listings = (when: "before" | "after"): ReadonlyMap<string, Listing> =>
   new Map(readdirSync(join(board(when), "Buy Box")).map((file) => [file, JSON.parse(readFileSync(join(board(when), "Buy Box", file), "utf8")) as Listing]));
-const cards = (when: "before" | "after"): readonly string[] => readdirSync(join(board(when), "待办")).sort();
-const card = (name: string): string => readFileSync(join(board("after"), "待办", name), "utf8");
+const cards = (when: "before" | "after"): readonly string[] => readdirSync(join(board(when), INBOX)).sort();
+const card = (name: string): string => readFileSync(join(board("after"), INBOX, name), "utf8");
 const files = (root: string): readonly string[] =>
   readdirSync(root, { withFileTypes: true }).flatMap((one) => (one.isDirectory() ? files(join(root, one.name)) : [join(root, one.name)]));
 

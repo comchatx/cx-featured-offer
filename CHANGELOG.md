@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- The package holds no name of the Inbox's folder. The skill puts a problem's card in the Inbox's directory as the `cx-board-tasks` skill names it, and a check writes that directory into the listing's file as `inbox`; the Buy Box tab opens a problem's card in the folder the file names. A listing's file written before has no `inbox`, and a problem's line in it opens nothing until the next check writes one.
+
 ## 0.3.2
 
 - `comchatx.builds` no longer lists `cx-feishu`, `cx-amazon-seller`: nothing in the package uses them.
