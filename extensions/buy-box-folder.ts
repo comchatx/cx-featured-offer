@@ -5,7 +5,7 @@ import { takeIn } from "./take-in.js";
 
 /** The tab's folder on a board, as the manifest declares it (`comchatx.board.tab`). */
 export const TAB: string = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { comchatx: { board: { tab: string } } }).comchatx.board.tab;
-/** The tab's folder before 0.4.1, taken in at each session start while one is there. */
+/** The tab's folder before 0.3.3, taken in at each session start while one is there. */
 export const OLD_TAB = "Buy Box";
 
 /**

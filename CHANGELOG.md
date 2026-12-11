@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.1
+## 0.3.3
 
 - The package holds no name of the Inbox's folder. The skill puts a problem's card in the Inbox's directory as the `cx-board-tasks` skill names it, and a check writes that directory into the listing's file as `inbox`; the Buy Box tab opens a problem's card in the folder the file names. A listing's file written before has no `inbox`, and a problem's line in it opens nothing until the next check writes one.
 - The tab's folder is `buy-box`, a plain name in no interface language, in place of `Buy Box`; the tab is still shown as Buy Box. At each session start, a new extension, `extensions/buy-box-folder.ts`, takes each board's old `Buy Box/` into `buy-box/`: each file is linked in under its own name before it leaves the old folder, keeping its name, time and bytes; a name the new folder holds already is not written over, and other bytes come in as `-2`. An old folder left empty is removed; nothing records that the step ran.
