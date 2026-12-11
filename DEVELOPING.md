@@ -58,7 +58,7 @@ The scripted helper reads what its task names, so the test holds that each task 
 
 ## Facts
 
-- A time that comes while the helper is still on a check is not run, and the task's next time runs it; a time missed while cx's computer is off or the conversation is closed is not run later. Nothing keeps either: the next check mends it.
+- A time that comes while the helper is on another check waits in cx-subagents' line, and runs once the checks before it have ended, in the order they came due. What waits is not kept at a reload: that guard's next time runs it. A time missed while cx's computer is off or the conversation is closed is not run later.
 - Each check's end gives cx one turn. Where cx writes a line, it is drawn in the conversation; where it writes nothing, pi-subagents asks again and its two notices are drawn.
 - The helper has no board to write to where `CX_PERSON_FACTS` is absent; the product always sets it.
 

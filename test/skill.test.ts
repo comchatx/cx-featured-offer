@@ -78,14 +78,16 @@ it("a check is the buy-box helper's, started by a scheduled task whose prompt na
   says("`type` `cron`, `once` or `interval`");
   for (const quoted of ["schedule", "update"] as const) says(`"${scheduler[quoted]}"`);
   says('`"1h"` above is an example.');
-  says("A time that comes while it is still on a check is not run, and the task's next time runs it. A time missed while cx's computer is off or this conversation is closed is not run later.");
+  says("A guard whose time comes while the helper is on another check waits, and its check runs once the checks before it have ended, in the order they came due; a guard already waiting is not added again. What waits is not kept when this conversation reloads: that guard's next time runs it. A time missed while cx's computer is off or this conversation is closed is not run later.");
   says("At each check's end, what the helper found comes to you, and gives you a turn.");
   says("You pass the seller's Buy Box needs to the helper by writing them in each listing's `featured-offer.md`");
-  says("answer it with `subagent_supervisor`, `action: \"reply\"`.");
-  says("Where it is not installed, a task naming the helper comes to you as a turn, its whole prompt, and the check is yours, as that prompt asks.");
-  says("It still fires as that turn: do the check its prompt asks, as before.");
+  says("which `subagent_supervisor` with `action: \"reply\"` answers.");
+  says("from the version that takes a scheduled task's run, 0.15.0. Where it is not installed, or an earlier version is, a task naming the helper comes to you as a turn, its whole prompt, and the check is yours, as that prompt asks.");
+  says("It still fires as that turn, and its prompt asks you for the check, as before.");
   says("It is moved by changing its task, not by deleting it and making another: `scheduler_update` with its `prompt` given the first line `helper: buy-box`, the guard's scope after it.");
-  says("updating this plugin from a version that did not need the 帮手 plugin changes no other plugin, so it may not be there.".replace(/^u/, "U"));
+  says("Updating this plugin from a version that did not need the 帮手 plugin changes no other plugin, so it may not be there, or may be an earlier version.");
+  // What the helper's ask and an old guard's turn give cx are facts, not orders.
+  expect(skill).not.toMatch(/answer it with|do the check its prompt asks/);
   expect(skill).not.toContain("A check is a turn of yours");
   expect(skill).not.toMatch(/schedule\.create|sessionOnly|nothing else|only where|no other file/);
 });
