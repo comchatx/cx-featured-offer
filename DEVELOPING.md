@@ -7,7 +7,7 @@ A [pi](https://pi.dev) package for a [ComChatX](https://comchatx.com) box that c
 ## What it needs
 
 - **Every plugin it uses is in the `comchatx` field's `builds`**, which the Plugins page installs with it: `@comchatx/cx-schedule`, `cx-listing-playbook`, `cx-amazon-sp-api`, `cx-keepa` as optional, the board and its Inbox, and `@comchatx/cx-subagents`, which brings pi-subagents.
-- **The checks are a helper's, `buy-box`** (`agents/buy-box.md`), which pi-subagents loads from the `pi-subagents` field's `agents`. `advertise: true` names it to cx; `timeoutMs: 2147483647` lifts pi-subagents' 30-minute clock on its runs. cx makes its schedule (`skills/guard-instruction/SKILL.md`, "A check"); a scheduled fire runs the helper with fresh context, and a quiet one that ends well gives cx no turn.
+- **The checks are a helper's, `buy-box`** (`agents/buy-box.md`), which pi-subagents loads from the `pi-subagents` field's `agents`. `advertise: true` names it to cx; `timeoutMs: 2147483647` lifts pi-subagents' 30-minute clock on its runs. A guard is a scheduled task cx makes with the scheduler's `scheduler_create` (`skills/guard-instruction/SKILL.md`, "A check"), its prompt's first line `helper: buy-box` and its scope after it: at the task's time cx-schedule hands the run to cx-subagents, which starts the helper with fresh context and no turn of cx's. The run's end gives cx one turn, as any helper's end does; nothing in the packages silences it.
 - **`comchatx.needs` names `@comchatx/cx-schedule`**, the one it cannot work without that ships a skill of its own name (`docs/parts/plugin-interface.md` §2 item 5).
 - **It ships one template and one skill, `guard-instruction`, and carries no `needs` sentence of its own.** No package names this one. The sentence cx reads about another plugin lives in that plugin's skills: each says how it is installed, and what it means when none of its tools is there.
 
@@ -34,7 +34,7 @@ npm test
 - a tarball holding the helper, the template, the skill, the board page, the README and the licence alone, read from `npm pack --json` as npm 11 answers it (an array) and as npm 12 does (an object by name).
 
 `test/skill.test.ts` holds each fact the skill states about a source against the source itself, offline:
-- `test/evidence/sources.json` holds what each source says: Amazon's Sales and Traffic schema at a pinned commit with its hash (the marketplace, the widened dates, the ASIN row's required and conditional fields and the examples that show them), and pi-subagents' passages on schedules at 0.90.0, each named in its `from`.
+- `test/evidence/sources.json` holds what each source says: Amazon's Sales and Traffic schema at a pinned commit with its hash (the marketplace, the widened dates, the ASIN row's required and conditional fields and the examples that show them), and the scheduler's own words for its schedule expressions and its update, `@amaster.ai/pi-task-scheduler` 0.1.45's `dist/tools.js` with its hash, each named in its `from`.
 - It is not a live validation: it reads the copy of each source taken at its pin.
 - A test holds that the skill restates no vendor's rate, price or field meaning.
 - Its word check (no must, should, prefer) is a lint, not the facts.
@@ -47,17 +47,19 @@ npm test
 - the listings' files, keyed by marketplace and ASIN, added to;
 - a second problem on one listing named after the first.
 
-`test/helper.pi.test.ts` runs the helper on the box's pi: pi 1.8.0 in RPC mode with pi-subagents 0.90.0, cx-subagents, cx-board-tasks and this package, the box's pi-subagents config, and a scripted model on loopback. It holds:
-- cx's `list` naming `buy-box`, and cx's call starting it;
-- two guards made as the skill says, each its own schedule with its own listing in its task: A every minute, B weekly with its `on`;
-- A's first fire, quiet, finding nothing: it reads A's listing alone, and makes no request of cx's, no turn and no Inbox card;
-- B's fire, whose helper reads B's listing alone and asks cx with `contact_supervisor`: one turn of cx's;
-- B's schedule deleted, A's next fire as its first.
+`test/helper.pi.test.ts` runs the helper on the box's pi: pi 1.8.0 in RPC mode with pi-task-scheduler 0.1.45, pi-subagents 0.90.0, cx-subagents, cx-schedule, cx-board-tasks and this package, the box's pi-subagents config, and a scripted model on loopback. It holds:
+- cx's `list` naming `buy-box`;
+- two guards made as the skill says, each a scheduled task whose prompt names the helper and its own listing: A every minute, B weekly by cron;
+- A's own time, a minute after it is made, starting the helper with no request of cx's before it; the helper reads A's listing alone; its end gives cx one request; A's 后台任务 card names `buy-box` as its runner and the helper's card names its task;
+- B by ▶ (`/cron run`): no request of cx's before the helper, which reads B's listing alone and asks cx with `contact_supervisor`, and cx answers;
+- a guard as an earlier version made it, a task whose prompt is a turn of cx's, moved by `scheduler_update` of its prompt: the same id, and its run starts the helper with no request of cx's.
 
-The scripted helper reads what its task names, so the test holds that each schedule hands its own scope; that a real model keeps to it is the prompt's. It waits for two real fires, a minute apart, and takes about two and a half minutes.
+The scripted helper reads what its task names, so the test holds that each task hands its own scope; that a real model keeps to it is the prompt's. It waits for one real timed run, and takes about two minutes. Until cx-subagents and cx-schedule are released with the hand-over, it runs with their unreleased checkouts installed in `node_modules` by `npm install --no-save`; the development dependencies follow their releases.
 
 ## Facts
 
+- A time that comes while the helper is still on a check is not run, and the task's next time runs it; a time missed while cx's computer is off or the conversation is closed is not run later. Nothing keeps either: the next check mends it.
+- Each check's end gives cx one turn. Where cx writes a line, it is drawn in the conversation; where it writes nothing, pi-subagents asks again and its two notices are drawn.
 - The helper has no board to write to where `CX_PERSON_FACTS` is absent; the product always sets it.
 
 ## Release

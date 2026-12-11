@@ -104,6 +104,7 @@
     "@earendil-works/pi-coding-agent": "*"
   },
   "devDependencies": {
+    "@amaster.ai/pi-task-scheduler": "0.1.45",
     "@comchatx/cx-board": "0.7.1",
     "@comchatx/cx-board-tasks": "0.6.3",
     "@comchatx/cx-subagents": "0.12.1",

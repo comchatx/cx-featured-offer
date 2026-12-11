@@ -10,4 +10,4 @@ cx can fix causes such as a high price or low stock on an offer you ship yoursel
 
 ## What it costs
 
-Checks run only while cx's computer is on and the conversation you set the guard up in is open, and you pay for that time and for the data each check reads. Of the checks missed while either was closed, the latest runs once when both are back. Each check leaves a notice in that conversation.
+Checks run only while cx's computer is on and the conversation you set the guard up in is open, and you pay for that time and for the data each check reads. A check missed while either was closed is not run later.

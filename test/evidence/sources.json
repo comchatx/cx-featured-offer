@@ -65,16 +65,15 @@
     "IsBuyBoxWinner": "When true, the offer is currently in the Buy Box. There can be up to two Buy Box winners at any time per ASIN, one that is eligible for Prime and one that is not eligible for Prime.",
     "MyOffer": "When true, this is the seller's offer."
   },
-  "piSubagents": {
-    "from": "npm pi-subagents@0.90.0, docs/missions.md",
-    "sha256": "716b7f99b07aa1eaffc31e8a48dd463123783aa255b76066f6f0ddb2123e8bd3",
-    "quiet": "Successful automatic fires stay visible without a parent turn; failed, stopped, or paused outcomes still wake the session.",
-    "sessionOnly": "Pass `sessionOnly: true` to bind restoration and every fire to the creating session; other sessions in the project never arm it.",
-    "fresh": "Runs always launch async with fresh context."
-  },
-  "piSubagentsTools": {
-    "from": "npm pi-subagents@0.90.0, docs/tool-reference.md",
-    "sha256": "c8bf15766f026451d49e69d907e417a75ee067dc6b3b719eeba28cba70e31cdf",
-    "weekOn": "Weekly `on` is a non-empty array of `mon`–`sun`"
+  "taskScheduler": {
+    "from": "npm @amaster.ai/pi-task-scheduler@0.1.45, dist/tools.js",
+    "sha256": "d5265a31c6788c9332da024f4fe6ceb0e6a5095d897815a9bc711da30d9ab6fe",
+    "schedule": "Schedule expression. Cron: \"0 9 * * 1-5\"; Once: ISO timestamp or \"+10m\"; Interval: \"30s\", \"5m\", \"1h\".",
+    "update": "Update a scheduled prompt. Can change schedule, prompt text, name, or enable/disable.",
+    "types": [
+      "cron",
+      "once",
+      "interval"
+    ]
   }
 }

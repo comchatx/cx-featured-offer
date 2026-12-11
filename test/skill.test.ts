@@ -68,25 +68,26 @@ it("the offers replies: the winner flag is optional and two offers may win, as P
   says("`IsBuyBoxWinner` may be absent and two offers may win at once: another seller winning, or the seller's own offer unflagged, shows no loss; only the seller's own offer (`MyOffer`) flagged `false` does.");
 });
 
-it("a check is the buy-box helper's, on a schedule cx makes with pi-subagents' own call, quiet and the conversation's, its words quoted from pi-subagents, naming no only channel", () => {
-  const schedules = evidence["piSubagents"]!;
-  says("A check is the Buy Box helper's, `buy-box`, which this package ships. It is not a turn of yours, and not a scheduled task that wakes you to pass it on");
-  says('return runs.run("main", { agent: "buy-box", task: "Buy Box check of B0EXAMPLE2 B0EXAMPLE3" });');
-  says("Each guard is its own schedule, and its script's `task` names that guard's scope");
-  says('A guard of the whole store hands `task: "Buy Box check of every guarded listing"`.');
-  expect(evidence["piSubagentsTools"]!["weekOn"]).toBe("Weekly `on` is a non-empty array of `mon`–`sun`");
-  says('or `every: "week"` with `at`, `timezone` and `on`, in pi-subagents\' words "a non-empty array of `mon`–`sun`".');
-  says('`subagent({"action": "schedule.create", "workflow": true, "options": {"name": "<the guard, in the seller\'s words>", "every": "1h", "quiet": true, "sessionOnly": true}})`');
+it("a check is the buy-box helper's, started by a scheduled task whose prompt names it, the scheduler's words quoted, naming no only channel", () => {
+  const scheduler = evidence["taskScheduler"]!;
+  says("A check is the Buy Box helper's, `buy-box`, which this package ships. It is not a turn of yours: a scheduled task whose prompt's first line names the helper starts it at the task's time, with no turn of yours");
+  says('`scheduler_create({"name": "<the guard, in the seller\'s words>", "type": "interval", "schedule": "1h", "prompt": "helper: buy-box\\nBuy Box check of B0EXAMPLE2 B0EXAMPLE3"})`');
+  says("Its `prompt` is the line `helper: buy-box`, then the check and its scope");
+  says("A guard of the whole store's prompt is `helper: buy-box`, then `Buy Box check of every guarded listing`.");
+  expect(scheduler["types"]).toEqual(["cron", "once", "interval"]);
+  says("`type` `cron`, `once` or `interval`");
+  for (const quoted of ["schedule", "update"] as const) says(`"${scheduler[quoted]}"`);
   says('`"1h"` above is an example.');
-  for (const quoted of ["quiet", "sessionOnly", "fresh"] as const) says(`"${schedules[quoted]}"`);
+  says("A time that comes while it is still on a check is not run, and the task's next time runs it. A time missed while cx's computer is off or this conversation is closed is not run later.");
+  says("At each check's end, what the helper found comes to you, and gives you a turn.");
   says("You pass the seller's Buy Box needs to the helper by writing them in each listing's `featured-offer.md`");
   says("answer it with `subagent_supervisor`, `action: \"reply\"`.");
-  says("Until it is moved it still fires as that turn: do the check its prompt asks, as before.");
-  says("updating this plugin from a version that did not need it changes no other plugin, so it may not be there.");
-  says("Where the `subagent` tool is not there, offer `@comchatx/cx-subagents` with `suggest_plugins` where you have it, else name the plugin in words, and leave the old task as it is.");
-  says("Only when it is listed with the guard's scope and time, delete the old task with `scheduler_delete`. The old task is never deleted before the new schedule is seen listed.");
+  says("Where it is not installed, a task naming the helper comes to you as a turn, its whole prompt, and the check is yours, as that prompt asks.");
+  says("It still fires as that turn: do the check its prompt asks, as before.");
+  says("It is moved by changing its task, not by deleting it and making another: `scheduler_update` with its `prompt` given the first line `helper: buy-box`, the guard's scope after it.");
+  says("updating this plugin from a version that did not need the 帮手 plugin changes no other plugin, so it may not be there.".replace(/^u/, "U"));
   expect(skill).not.toContain("A check is a turn of yours");
-  expect(skill).not.toMatch(/nothing else|only where|no other file/);
+  expect(skill).not.toMatch(/schedule\.create|sessionOnly|nothing else|only where|no other file/);
 });
 
 it("a problem is one Inbox card named by its marketplace and ASIN, its level judged from the seller's words and authoritative there; a listing's file is keyed by marketplace and ASIN", () => {
