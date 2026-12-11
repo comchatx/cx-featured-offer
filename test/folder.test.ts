@@ -61,7 +61,8 @@ it("on the pinned pi, takes in a board's old folder at the reload after an updat
   modelRuntime.registerNativeProvider(faux.provider);
   const { session } = await createAgentSession({ cwd, agentDir, modelRuntime, model: faux.getModel(), resourceLoader: loader, settingsManager, sessionManager: SessionManager.inMemory(cwd), noTools: "all" } as never);
   try {
-    await session.bindExtensions({} as never);
+    // The pinned pi emits `session_start` at a reload only for a session with a binding, as cx's always has.
+    await session.bindExtensions({ shutdownHandler: () => undefined } as never);
     // The board as the version before left it, laid after the start: only the reload can take it in.
     const board = join(cwd, "board", "p1");
     put(join(board, OLD_TAB, "ATVPDKIKX0DER-B000000001.json"), "{\"asin\":\"B000000001\",\"marketplace\":\"ATVPDKIKX0DER\"}");
