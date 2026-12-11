@@ -1,6 +1,6 @@
 {
   "name": "@comchatx/cx-featured-offer",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Has cx guard your Buy Box and fix what you allow when it's lost.",
   "license": "MIT",
   "author": "ComChatX",
@@ -43,7 +43,8 @@
         }
       },
       "@comchatx/cx-board",
-      "@comchatx/cx-board-tasks"
+      "@comchatx/cx-board-tasks",
+      "@comchatx/cx-subagents"
     ],
     "board": {
       "tab": "Buy Box",
@@ -83,7 +84,13 @@
       "./prompts"
     ]
   },
+  "pi-subagents": {
+    "agents": [
+      "./agents"
+    ]
+  },
   "files": [
+    "agents",
     "skills",
     "prompts",
     "page",
@@ -97,21 +104,25 @@
     "@earendil-works/pi-coding-agent": "*"
   },
   "devDependencies": {
+    "@amaster.ai/pi-task-scheduler": "0.1.45",
     "@comchatx/cx-board": "0.7.1",
-    "@earendil-works/pi-ai": "1.1.0",
-    "@earendil-works/pi-coding-agent": "1.1.0",
+    "@comchatx/cx-board-tasks": "0.6.3",
+    "@comchatx/cx-subagents": "0.12.1",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
     "@types/node": "26.2.0",
     "happy-dom": "20.14.5",
+    "pi-subagents": "0.90.0",
     "typescript": "7.0.2",
     "vitest": "4.1.11"
   },
   "overrides": {
-    "@earendil-works/chord": "1.1.0",
-    "@earendil-works/pi-ai": "1.1.0",
-    "@earendil-works/pi-mcp": "1.1.0",
-    "@earendil-works/pi-tui": "1.1.0",
-    "@earendil-works/pi-codemode": "1.1.0",
-    "@earendil-works/pi-agent-core": "1.1.0",
-    "@earendil-works/pi-telemetry": "1.1.0"
+    "@earendil-works/chord": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-mcp": "1.8.0",
+    "@earendil-works/pi-tui": "1.8.0",
+    "@earendil-works/pi-codemode": "1.8.0",
+    "@earendil-works/pi-agent-core": "1.8.0",
+    "@earendil-works/pi-telemetry": "1.8.0"
   }
 }

@@ -12,11 +12,26 @@ description: "Guarding a listing's Buy Box (the Featured Offer): where the selle
 
 ## A check
 
-- A check is a turn of yours. A check `cx-schedule` runs is a scheduled task. In that package's skill's words, "A task runs only while the box is awake", and "It runs as a follow-up turn there, after any turn under way".
-- A helper you hand a check to (`cx-subagents`) is given your task's text as its work: in that package's words, "The work a helper is given is its `task`, whole".
-  - It starts with the project's context and the skills you have.
-  - "A helper started with `context: "fork"` carries your conversation".
-  - A listing's `featured-offer.md` is where a task finds the seller's current words for that listing.
+- A check is the Buy Box helper's, `buy-box`, which this package ships. It is not a turn of yours: a scheduled task whose prompt's first line names the helper starts it at the task's time, with no turn of yours, and the helper comes to you where the seller's words do not decide what to do.
+- A guard is one such task, which you make with the scheduler's `scheduler_create` once the seller asks for the guard. Its `prompt` is the line `helper: buy-box`, then the check and its scope: the listings the seller set it for, by ASIN, or the whole store. Each guard is its own task. For a guard of two listings:
+
+  `scheduler_create({"name": "<the guard, in the seller's words>", "type": "interval", "schedule": "1h", "prompt": "helper: buy-box\nBuy Box check of B0EXAMPLE2 B0EXAMPLE3"})`
+
+  - A guard of the whole store's prompt is `helper: buy-box`, then `Buy Box check of every guarded listing`. The helper checks the scope its task names and no other listing, so each listing is checked at its own guard's time.
+  - The time is the one the seller gave, as the scheduler takes it: `type` `cron`, `once` or `interval`, and in its words "Schedule expression. Cron: "0 9 * * 1-5"; Once: ISO timestamp or "+10m"; Interval: "30s", "5m", "1h"." `"1h"` above is an example.
+  - The helper does one check at a time. A guard whose time comes while the helper is on another check waits, and its check runs once the checks before it have ended, in the order they came due; a guard already waiting is not added again. What waits is not kept when this conversation reloads: that guard's next time runs it. A time missed while cx's computer is off or this conversation is closed is not run later.
+  - Each check starts fresh: the helper does not remember the last one.
+  - At each check's end, what the helper found comes to you, and gives you a turn.
+  - A change to a guard's listings or time is a change to its task, with `scheduler_update`: in the scheduler's words, "Update a scheduled prompt. Can change schedule, prompt text, name, or enable/disable." Its name and its runs stay.
+- You pass the seller's Buy Box needs to the helper by writing them in each listing's `featured-offer.md`, which the helper reads at each check.
+- The helper's ask comes to you as pi-subagents' supervisor request, which `subagent_supervisor` with `action: "reply"` answers.
+- The helper is started by the 帮手 plugin, `@comchatx/cx-subagents`, from the version that takes a scheduled task's run, 0.15.0. Where it is not installed, or an earlier version is, a task naming the helper comes to you as a turn, its whole prompt, and the check is yours, as that prompt asks.
+
+### A guard set up before this version
+
+- It is a scheduled task whose prompt is a turn of yours, with no `helper:` line. It still fires as that turn, and its prompt asks you for the check, as before.
+- It is moved by changing its task, not by deleting it and making another: `scheduler_update` with its `prompt` given the first line `helper: buy-box`, the guard's scope after it. Its name, time and runs stay.
+- Updating this plugin from a version that did not need the 帮手 plugin changes no other plugin, so it may not be there, or may be an earlier version. Where it is not there or is earlier than 0.15.0, a task that names the helper still comes to you as a turn.
 
 ## Where a check leaves what it found
 

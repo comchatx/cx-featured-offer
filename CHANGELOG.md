@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- The guard's checks are a helper's, `buy-box` (`agents/buy-box.md`), which pi-subagents loads from the package's `pi-subagents` field. A check reads the listings its task names, a guard's ASINs or the whole store, and no other. Each guarded listing's `featured-offer.md` holds the seller's words; the helper's board directory is said in `CX_PERSON_FACTS`; a problem is one Inbox card and the listing's Buy Box file updated; the helper asks cx with `contact_supervisor`, `need_decision`, where the seller's words do not decide, and otherwise ends.
+- The `guard-instruction` skill's "A check" says the check is the helper's, not a turn of cx's: a guard is a scheduled task cx makes with `scheduler_create`, its prompt's first line `helper: buy-box` and the guard's scope after it, named in the seller's words and timed as the seller said; its time starts the helper with no turn of cx's, and the check's end gives cx one turn. A time that meets the helper on another check waits and runs in turn; a time missed while cx's computer or the conversation was closed is not run later. cx passes the seller's needs by writing each `featured-offer.md`, answers the helper's ask, and changes a guard with `scheduler_update`. A guard made before, a task whose prompt is a turn of cx's, is moved by `scheduler_update` of its prompt. Without the 帮手 plugin, a task naming the helper comes to cx as a turn.
+- `comchatx.builds` names `@comchatx/cx-subagents`.
+- The README says a check runs only while cx's computer is on and the conversation the guard was set up in is open, and that a check missed while either was closed is not run later.
+- The package is tested on pi 1.8.0, pi-subagents 0.90.0 and pi-task-scheduler 0.1.45, the box's.
+
 ## 0.3.2
 
 - `comchatx.builds` no longer lists `cx-feishu`, `cx-amazon-seller`: nothing in the package uses them.
