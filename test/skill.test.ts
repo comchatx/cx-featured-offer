@@ -80,16 +80,19 @@ it("the scheduler and the helper: quoted from their packages, scoped to a schedu
 });
 
 it("a problem is one Inbox card named by its marketplace and ASIN, its level judged from the seller's words and authoritative there; a listing's file is keyed by marketplace and ASIN", () => {
-  says("`/tenant/board/<person>/待办/<time>-buybox-<marketplaceid>-<asin>.md`");
+  says("`/tenant/board/<person>/<inbox>/<time>-buybox-<marketplaceid>-<asin>.md`");
+  says("`<inbox>` is the Inbox's directory under the board, as the `cx-board-tasks` skill names it.");
+  says("`inbox` is the Inbox's directory the cards are in, as the `cx-board-tasks` skill names it; the tab opens a problem's card there.");
+  expect(skill).not.toMatch(/待办|`inbox\/`/);
   says("So the same ASIN in two marketplaces, met in the same second, is two cards.");
   says("`level: 3` is drawn 特急 / Very urgent, and `level: 2` 加急 / Urgent.");
   says("The level a card carries is a judgement of what that listing's `featured-offer.md` says. This package sets no threshold.");
   says("The card's `level` and `done` are the authoritative record of how urgent the problem is and whether it is handled.");
-  says("`/tenant/board/<person>/Buy Box/<marketplaceId>-<ASIN>.json`");
+  says("`/tenant/board/<person>/buy-box/<marketplaceId>-<ASIN>.json`");
   says("So the same ASIN in two marketplaces has two files.");
   says("This file is `ATVPDKIKX0DER-B000000000.json`:");
   expect(skill).toContain('{"asin":"B000000000","marketplace":"ATVPDKIKX0DER",');
-  says("A check adds to the file: a date's share, its own hour in `checks`, and the name of each card it writes for the listing, with that card's entry in `cards`.");
+  says("A check adds to the file: `inbox`, a date's share, its own hour in `checks`, and the name of each card it writes for the listing, with that card's entry in `cards`.");
 });
 
 it("as a lint, not as the facts: the skill picks no source, orders no step and sets no rule", () => {
@@ -99,7 +102,7 @@ it("as a lint, not as the facts: the skill picks no source, orders no step and s
 
 it("the listing's file holds what the board's Buy Box tab draws: each problem's level, title and done beside its name, and the checks by hour for the days of the shares", () => {
   says("`cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, written in the same step as the card, and its `done` once the card has one.");
-  says("At each check, for each open card, its `level`, `title` and `done` as the card in `待办/` holds them are copied into `cards`.");
+  says("At each check, for each open card, its `level`, `title` and `done` as the card in the Inbox's directory holds them are copied into `cards`.");
   says("`checks` maps the UTC hour of each check, as `YYYY-MM-DDTHH`, to what it found:");
   says("`checks` keeps the same days as `shares` and no older ones.");
   says("The board's Buy Box tab draws each listing from its file alone:");
