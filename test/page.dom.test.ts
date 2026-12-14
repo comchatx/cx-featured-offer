@@ -14,12 +14,14 @@ const US = "ATVPDKIKX0DER", CA = "A2EUQ1WTGCTBG2";
 /** The fields the skill has a check copy from each open card into the listing's file, as its one sentence names them. */
 const SKILL = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8");
 const copied = (): string[] => {
-  const line = /At each check, for each open card, (.*?) as the card in `待办\/` holds them are copied into `cards`\./.exec(SKILL.replace(/\s+/g, " "))?.[1];
+  const line = /At each check, for each open card, (.*?) as the card in the Inbox's directory holds them are copied into `cards`\./.exec(SKILL.replace(/\s+/g, " "))?.[1];
   if (line === undefined) throw new Error("the skill names no copy at each check");
   return [...line.matchAll(/`([a-z]+)`/g)].map((one) => one[1]!);
 };
 
-/** The board's asks over the page's own files and 待办's, as the frame answers them. */
+/** The board's asks over the page's own files and the Inbox's, as the frame answers them. */
+/** The Inbox's folder as a listing's file names it: a name of the test's, so the page is seen to take it from the file. */
+const INBOX = "inbox-of-the-file";
 /** The proxy's bound on asks out at once (`pages-proxy.ts` `MOST_ASKS`): an ask past it is refused `busy`. */
 const CAP = 32;
 function open(own: Record<string, string>, inbox: Record<string, string> = {}, locale = "en", width = 400) {
@@ -39,7 +41,7 @@ function open(own: Record<string, string>, inbox: Record<string, string> = {}, l
     on: (name: string, listener: (value?: unknown) => void) => { (hearing[name] ??= []).push(listener); },
     list: vi.fn(() => answer(() => Object.keys(own).map((file) => ({ file, modified: 1, size: 1 })))),
     read: vi.fn((file: string | { tab: string; file: string }) => answer(() => {
-      const text = typeof file === "string" ? own[file] : file.tab === "待办" ? inbox[file.file] : undefined;
+      const text = typeof file === "string" ? own[file] : file.tab === INBOX ? inbox[file.file] : undefined;
       if (text === undefined) throw new Error("no_file");
       return text;
     })),
@@ -65,7 +67,7 @@ type Problem = { at: Date; level: number; title: string; done?: string };
 function listing(asin: string, market: string, given: { sku?: string; shares?: Record<number, number>; problems?: Problem[]; checks?: [Date, boolean, string][]; gone?: boolean } = {}): [string, string] {
   const problems = given.problems ?? [];
   return [`${market}-${asin}.json`, JSON.stringify({
-    asin, marketplace: market, ...(given.sku ? { sku: given.sku } : {}), ...(given.gone ? { gone: true } : {}),
+    asin, marketplace: market, inbox: INBOX, ...(given.sku ? { sku: given.sku } : {}), ...(given.gone ? { gone: true } : {}),
     shares: Object.fromEntries(Object.entries(given.shares ?? {}).map(([n, v]) => [dateKey(day(Number(n))), v])),
     problems: problems.map((one) => cardName(one.at, market, asin)),
     cards: Object.fromEntries(problems.map((one) => [cardName(one.at, market, asin), { level: one.level, title: one.title, ...(one.done ? { done: one.done } : {}) }])),
@@ -99,7 +101,7 @@ it("the head says when the last check ran, yesterday's where none ran since, and
   expect(document.querySelector(".bb-watch .bp-line")!.textContent).toBe(`Last checked: ${pad(now.getHours())}:00`);
 });
 
-it("draws each day's foot from the listing's file alone: the worst kind still open decides, purple only where every problem is handled, and 待办 is not read, at load or at a press", async () => {
+it("draws each day's foot from the listing's file alone: the worst kind still open decides, purple only where every problem is handled, and the Inbox is not read, at load or at a press", async () => {
   const L = listing("B000000001", US, { sku: "SKU-ONE", shares: { 1: 81.5, 2: 100, 3: 40 }, problems: [
     { at: day(1, 9), level: 2, title: "Warning yesterday" }, { at: day(1, 10), level: 3, title: "Urgent yesterday" },
     { at: day(2, 9), level: 2, title: "Warning two days ago" },
@@ -115,7 +117,7 @@ it("draws each day's foot from the listing's file alone: the worst kind still op
   // The share of a day is its block's shade; a day with none is no data; the figure is the days' mean, never 100% with a day under it.
   expect(blocks(card!).slice(-4).map((one) => one.getAttribute("data-v"))).toEqual(["part", "full", "part", "none"]);
   expect(card!.querySelector(".bb-pct")!.textContent).toBe("74%");
-  // A press in the page reads nothing of 待办 either: a problem handled there turns purple here at the next check.
+  // A press in the page reads nothing of the Inbox either: a problem handled there turns purple here at the next check.
   document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
   blocks(card!).at(-2)!.click();
   await settle();
@@ -130,7 +132,7 @@ it("a problem's line opens its card in 收件箱; past three, a fourth line open
   expect(lines.map((one) => one.textContent)).toEqual(["Warning 1", "Warning 2", "Warning 3", "View 2 more"]);
   lines[1]!.click();
   lines[3]!.click();
-  expect(board.show.mock.calls).toEqual([["待办", { file: cardName(day(2, 9), US, "B000000001") }], ["待办", { file: cardName(day(4, 9), US, "B000000001") }]]);
+  expect(board.show.mock.calls).toEqual([[INBOX, { file: cardName(day(2, 9), US, "B000000001") }], [INBOX, { file: cardName(day(4, 9), US, "B000000001") }]]);
 });
 
 it("a day pressed shows it by the hour in the seller's own time, each check's holder in its label and an hour with no check no data; ‹ goes back", async () => {

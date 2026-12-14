@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <title>Buy Box</title>
 <!--
-  The Buy Box guard's page: the board draws it in the tab `Buy Box` while this package is installed. It draws each guarded listing from
+  The Buy Box guard's page: the board draws it in the tab Buy Box, the folder `buy-box`, while this package is installed. It draws each guarded listing from
   its own file in the tab, `<marketplaceId>-<ASIN>.json`, as the guard-instruction skill lays it down, and writes nothing. A listing is one
   card: its days as a strip of equal blocks, the share of each day its shade, a problem met that day a band at the day's foot (red for an
   urgent problem still open, gold for a warning still open, the theme's settled purple where every problem of the day is handled), the
   problems still open as lines under the strip, the label over a day, and a day by the hour. The level, title and `done` of a problem are
   the ones the helper copied beside its name in the listing's file, which it brings up to date at each check; a problem's line opens its
-  card in 待办, where the Inbox keeps it. Its parts are status pages' (status.claude.com's strip and label,
+  card in the Inbox, in the folder the listing's file names as `inbox`. Its parts are status pages' (status.claude.com's strip and label,
   Better Stack's row, cells and feet) and GitHub's contribution graph's keyboard.
 -->
 <style>
@@ -105,7 +105,6 @@
   const page = document.getElementById("page");
   const zh = () => Kit.lang === "zh";
   const w = (en, cn) => (zh() ? cn : en);
-  const INBOX = "待办";
 
   // The words: the copy seat's cut of the designer's page words, each Claude's line or the product's for the same place, by its key.
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -151,12 +150,12 @@
   const hourOf = (key) => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})$/.exec(key); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4])) : undefined; };
   const DONE = new Set(["read", "answered", "dismissed"]);
   const text = (value) => (typeof value === "string" && value.trim() !== "" ? value.replace(/\s+/g, " ").trim() : undefined);
-  /** A problem as the listing's file holds it, by its card's name in 待办. */
-  function problemOf(name, entry) {
+  /** A problem as the listing's file holds it, by its card's name in the Inbox's folder, `inbox`. */
+  function problemOf(name, entry, inbox) {
     const at = timeOf(name);
     if (at === undefined) return undefined;
     const level = Number(entry?.level);
-    return { file: name, at, hour: at.getHours(), level: level === 3 ? "now" : "warn", title: text(entry?.title) ?? name.replace(/\.md$/i, ""), done: DONE.has(entry?.done) ? entry.done : undefined };
+    return { file: name, inbox, at, hour: at.getHours(), level: level === 3 ? "now" : "warn", title: text(entry?.title) ?? name.replace(/\.md$/i, ""), done: DONE.has(entry?.done) ? entry.done : undefined };
   }
   function listingOf(file, raw) {
     let one;
@@ -164,7 +163,8 @@
     if (one === null || typeof one !== "object" || typeof one.asin !== "string" || typeof one.marketplace !== "string") return undefined;
     const shares = new Map(Object.entries(one.shares ?? {}).filter(([, v]) => typeof v === "number" && v >= 0 && v <= 100));
     const cards = one.cards !== null && typeof one.cards === "object" ? one.cards : {};
-    const problems = (Array.isArray(one.problems) ? one.problems : []).filter((name) => typeof name === "string").map((name) => problemOf(name, cards[name])).filter(Boolean);
+    const inbox = typeof one.inbox === "string" ? one.inbox : undefined;
+    const problems = (Array.isArray(one.problems) ? one.problems : []).filter((name) => typeof name === "string").map((name) => problemOf(name, cards[name], inbox)).filter(Boolean);
     const checks = Object.entries(one.checks !== null && typeof one.checks === "object" ? one.checks : {}).map(([key, found]) => ({ at: hourOf(key), won: found?.won, by: text(found?.by) })).filter((one) => one.at !== undefined);
     return { file, asin: one.asin, market: one.marketplace, name: text(one.sku) ?? one.asin, gone: one.gone === true, shares, problems, checks };
   }
@@ -197,7 +197,8 @@
     })();
     return loading;
   }
-  const showCard = (file) => void board.show(INBOX, { file }).catch(() => {});
+  /** A problem's card brought up in the Inbox: a file written before the listing's file named `inbox` has none to bring up until its next check. */
+  const showCard = (problem) => { if (problem.inbox !== undefined) void board.show(problem.inbox, { file: problem.file }).catch(() => {}); };
 
   // ---- What a day shows ----
   const kindOf = (problem) => (problem.done === undefined ? problem.level : "done");
@@ -285,11 +286,11 @@
         .sort((a, b) => RANK[a.level] - RANK[b.level] || b.at - a.at);
       if (open.length === 0) return undefined;
       const SHOWN = 3;
-      const lines = open.slice(0, SHOWN).map((one) => h("li", {}, h("button", { type: "button", class: "bb-ask", onclick: () => showCard(one.file),
+      const lines = open.slice(0, SHOWN).map((one) => h("li", {}, h("button", { type: "button", class: "bb-ask", onclick: () => showCard(one),
         onpointerenter: (event) => { if (event.pointerType !== "touch") lit(one); }, onpointerleave: () => lit(null),
         onfocus: (event) => { if (event.currentTarget.matches(":focus-visible")) lit(one); }, onblur: () => lit(null) },
         foot(kindOf(one)), h("span", { dir: "auto" }, one.title), icon(ON))));
-      if (open.length > SHOWN) lines.push(h("li", {}, h("button", { type: "button", class: "bb-ask bb-more", onclick: () => showCard(open[SHOWN].file) }, h("span", {}, W.more(open.length - SHOWN)), icon(ON))));
+      if (open.length > SHOWN) lines.push(h("li", {}, h("button", { type: "button", class: "bb-ask bb-more", onclick: () => showCard(open[SHOWN]) }, h("span", {}, W.more(open.length - SHOWN)), icon(ON))));
       return h("ul", { class: "bb-asks" }, lines);
     }
     function block(v, kind, said) {
@@ -319,7 +320,7 @@
       openFor = one; touchMode = touch;
       one.setAttribute("data-open", "");
       const x = touch ? labelled(h("button", { type: "button", class: "bb-icon bb-tip-x", "aria-label": W.close(), onclick: () => hide(true) }, icon(X)), W.close()) : undefined;
-      const links = problems.map((problem) => h("li", {}, h("button", { type: "button", class: "bb-tip-link", onclick: () => { hide(false); showCard(problem.file); } },
+      const links = problems.map((problem) => h("li", {}, h("button", { type: "button", class: "bb-tip-link", onclick: () => { hide(false); showCard(problem); } },
         foot(kindOf(problem)),
         h("span", { class: "bb-tip-words" }, h("span", { dir: "auto" }, problem.title),
           problem.done === undefined ? h("span", { class: "kit-unseen" }, stood(problem)) : standing(problem) === undefined ? undefined : h("span", { class: "bb-tip-done" }, standing(problem))))));
