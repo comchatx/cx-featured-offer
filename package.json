@@ -33,7 +33,13 @@
     "builds": [
       "@comchatx/cx-schedule",
       "cx-listing-playbook",
-      "cx-amazon-sp-api",
+      {
+        "on": "cx-amazon-sp-api",
+        "why": {
+          "en": "Reads your offers and changes your prices.",
+          "zh": "用于读取报价，并在店铺里改价。"
+        }
+      },
       {
         "on": "cx-keepa",
         "need": "optional",
