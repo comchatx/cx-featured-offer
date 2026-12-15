@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0
+
+- The Buy Box page shows the `buy-box` helper's own card, which cx Helpers (`@comchatx/cx-subagents` 0.17.0) draws from the 帮手 tab: its instructions, its scheduled tasks with their ▶, switch and × (each sends the scheduler's `cron` once through the board), and its finished jobs, which open inside the card. It stands under the board's card; from a frame 63rem wide it is a column of 24rem at the right, after the listings and 已处理 for the keyboard.
+- On a platform older than the reach rule the page shows no helper card. Where the board lets the page reach no 帮手 tab, the page draws as before, with nothing in the card's place.
+- `comchatx.board.commands` names `cron`. The page holds cx-schedule's task row and cx Helpers' card byte for byte, filled into its one script by `npm run fill`.
+- At each session start the extension names the helper 「Buy Box 帮手」 / "Buy Box helper" on `cx-subagents:helper-name:v1`.
+- The head's 上次检查 / Last checked line is gone.
+- A listing's card is the sheet's: the mark of its worst open problem before the SKU, the heading heard with its marketplace and level, no problem lines under the strip, and a pressed day's card with the date over a rule and a row a problem, 正常 / Operational on a quiet day.
+
 ## 0.5.0
 
 - The Buy Box page opens with the board's card: three figures (Buy Box 百分比 / Buy Box percentage, 守护中的 listing / Guarded listings, 待处理 / To do), the strip of every listing together (a day's figure is the mean of that day's figures, never 100 while one of them is under it), and the problems still open, three and then 查看其余 N 项 / View N more.

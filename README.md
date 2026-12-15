@@ -8,6 +8,8 @@ Some things you can ask:
 
 cx can fix causes such as a high price or low stock on an offer you ship yourself; restocking FBA or an account health appeal needs you or Amazon. Your words become a standing instruction for each listing, kept in your files, where you can read and change it.
 
+On a platform older than the reach rule the page shows no helper card.
+
 ## What it costs
 
 Checks run only while cx's computer is on and the conversation you set the guard up in is open, and you pay for that time and for the data each check reads. A check missed while either was closed is not run later.
