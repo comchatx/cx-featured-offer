@@ -265,6 +265,10 @@ it("a day of the strip of all is not pressed into hours, and an open problem of 
   const strip = [...document.querySelectorAll<HTMLButtonElement>(".bb-sum .bb-block")];
   strip.at(-2)!.click();
   expect(document.querySelectorAll(".bb-sum .bb-block")).toHaveLength(30);
+  // Its day card says the date and the figure alone, as the sheet's does: no rule and no rows.
+  strip.at(-2)!.focus();
+  const tip = document.querySelector(".bb-sum .bb-tip2:not([hidden])")!;
+  expect([tip.children.length, tip.querySelector(".bs-tip-date")!.textContent!.endsWith("50%")]).toEqual([1, true]);
   document.querySelector<HTMLButtonElement>(".bb-sum .bb-lines .bb-prob")!.click();
   expect(board.show).toHaveBeenCalledWith(INBOX, { file: cardName(day(1, 9), US, "B000000001") });
 });
@@ -423,6 +427,39 @@ it("a refused list after a drawn one keeps what was drawn", async () => {
   expect([document.querySelector(".bb-empty"), cards().map((one) => one.querySelector(".bb-name")!.textContent)]).toEqual([null, ["KEPT"]]);
   await vi.advanceTimersByTimeAsync(3100);
   expect(board.list).toHaveBeenCalledTimes(3);
+});
+
+it("a file the board refuses on a fresh open is not an empty store: no 开始 and no empty words, and the listing once the retry reads it", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const own = Object.fromEntries([listing("B000000001", US, { sku: "KEPT" })]);
+  const { board } = open(own);
+  const [file] = Object.keys(own);
+  board.read.mockImplementationOnce(() => Promise.reject(new Error("board_unreadable")));
+  await vi.advanceTimersByTimeAsync(100);
+  expect([document.querySelector(".bb-empty"), document.body.textContent!.includes("Start"), cards()]).toEqual([null, false, []]);
+  expect(board.read.mock.calls[0]![0]).toBe(file);
+  await vi.advanceTimersByTimeAsync(3100);
+  expect(cards().map((one) => one.querySelector(".bb-name")!.textContent)).toEqual(["KEPT"]);
+});
+
+it("a refused file after a drawn load keeps every listing it drew until the retry reads them all", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const own = Object.fromEntries([listing("B000000001", US, { sku: "ONE" }), listing("B000000002", US, { sku: "TWO" })]);
+  const { board, tell } = open(own);
+  await vi.advanceTimersByTimeAsync(100);
+  board.read.mockImplementationOnce(() => Promise.reject(new Error("board_unreadable")));
+  tell("files");
+  await vi.advanceTimersByTimeAsync(100);
+  expect(cards().map((one) => one.querySelector(".bb-name")!.textContent).sort()).toEqual(["ONE", "TWO"]);
+  await vi.advanceTimersByTimeAsync(3100);
+  expect(cards().map((one) => one.querySelector(".bb-name")!.textContent).sort()).toEqual(["ONE", "TWO"]);
+});
+
+it("a list that answers empty draws the start at once", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  open({});
+  await vi.advanceTimersByTimeAsync(100);
+  expect(document.querySelector(".bb-empty")).not.toBeNull();
 });
 
 it("引用 at the end of a listing's head quotes its SKU, ASIN and marketplace, titled by its SKU and marketplace, and sends nothing", async () => {

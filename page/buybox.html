@@ -38,6 +38,8 @@
   .bb-eg { max-width: 24rem; margin: 0; color: var(--quiet); font-size: var(--size-small); line-height: var(--leading-small); }
 
   /* The board sizes a page's frame to the page, so the label under the last card's strip needs room inside it. */
+  /* The page no wider than the sheet's, 66rem, centred in a wider frame. */
+  #page.kit-page { max-width: 66rem; margin-inline: auto; }
   .kit-page.bb-room { padding-bottom: calc(var(--space-7) + 3 * var(--space-8)); }
   .bb-card { --bb-full: var(--act); --bb-low: var(--line); display: flex; flex-direction: column; gap: 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
   .bb-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); min-width: 0; min-height: var(--space-7); }
@@ -91,6 +93,8 @@
   .bs-tip-left > .bs-icon, .bs-tip-state > .bs-icon { margin-top: calc((1lh - 18px) / 2); }
   .bs-tip-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
   .bs-tip-end { flex: none; color: var(--quiet); font-size: var(--size-caption); line-height: calc(var(--size-small) * var(--leading-small)); white-space: nowrap; }
+  /* The board's own strip's day card says the date and the figure alone: as wide as its line. */
+  .bb-total > .bb-tip2[data-form="bs"] { width: auto; white-space: nowrap; }
   .bs-tip-state { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; padding: var(--space-4); color: var(--ink); }
   .bb-tip-list { display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
   .bb-tip-link { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 calc(-1 * var(--space-2)); padding: var(--space-1) var(--space-2); border: none; border-radius: var(--radius-small); background: none; color: var(--act); font-size: var(--size-small); line-height: var(--leading-small); text-align: start; cursor: pointer; }
@@ -140,7 +144,7 @@
   .bb-fold-pct { flex: none; color: var(--quiet); font-size: var(--size-small); font-weight: var(--weight-regular); font-variant-numeric: tabular-nums; }
   .bb-store > .bb-rows { margin: var(--space-2) 0 var(--space-4); }
   .bb-store > .bb-rows[hidden] { display: none; }
-  .kit-page :is(.bb-prob, .bb-fold):focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+  .kit-page :is(.bb-prob, .bb-fold, .bb-key):focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
   .bb-key { flex: none; margin-inline-end: calc(var(--space-2) * -1); }
 </style>
 </head>
@@ -270,18 +274,22 @@
         again = false;
         let rows;
         try { rows = await ask(() => board.list()); } catch { readAgain(); continue; }
+        // A file the board refused is not a listing gone: only a load that read every file is drawn, so a cold open draws nothing
+        // yet and a warm one keeps what it drew until the retry reads them all.
         let whole = true;
-        const had = new Map(S.listings.map((one) => [one.file, one]));
         const files = rows.map((row) => row.file).filter((file) => /^[^/]+\.json$/.test(file) && file !== STORES_FILE).sort();
         const got = await Promise.all(files.map(async (file) => {
-          try { return listingOf(file, await ask(() => board.read(file))); } catch { whole = false; return had.get(file); }
+          try { return listingOf(file, await ask(() => board.read(file))); } catch { whole = false; return undefined; }
         }));
+        let stores = new Map();
         if (rows.some((row) => row.file === STORES_FILE)) {
-          try { S.stores = storesOf(await ask(() => board.read(STORES_FILE))); } catch { whole = false; }
-        } else S.stores = new Map();
+          try { stores = storesOf(await ask(() => board.read(STORES_FILE))); } catch { whole = false; }
+        }
+        if (!whole) { readAgain(); continue; }
+        S.stores = stores;
         S.listings = got.filter(Boolean);
         S.loaded = true;
-        if (whole) { clearTimeout(againTimer); againTimer = undefined; } else readAgain();
+        clearTimeout(againTimer); againTimer = undefined;
       } while (again);
       loading = null;
       draw();
@@ -411,6 +419,7 @@
     const refocus = (one) => { quiet = true; one.focus(); quiet = false; };
     /** The day card: the date or hour; under a rule, a row a problem, its mark and title, with the Inbox's word at the right once it is over; a day with a figure and no problem, ✓ 正常. */
     function dayCard({ head, problems, v }) {
+      if (opts.total) return [h("p", { class: "bb-tip-head bs-tip-date" }, head)];
       const rows = order(problems).map((problem) => {
         const over = problem.done !== undefined, end = over ? standing(problem) : undefined;
         return h("li", {}, h("button", { type: "button", class: "bb-tip-link bs-tip-row", "aria-label": `${problem.title}${over && end !== undefined ? w(` (${end})`, `（${end}）`) : stood(problem)}`, onclick: () => { hide(false); showCard(problem); } },
