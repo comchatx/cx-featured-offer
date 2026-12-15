@@ -7,6 +7,7 @@
 - `comchatx.board.commands` names `cron`. The page holds cx-schedule's task row and cx Helpers' card byte for byte, filled into its one script by `npm run fill`.
 - At each session start the extension names the helper 「Buy Box 帮手」 / "Buy Box helper" on `cx-subagents:helper-name:v1`.
 - The head's 上次检查 / Last checked line is gone.
+- The dev dependencies are `@comchatx/cx-subagents` 0.17.0 and `@comchatx/cx-schedule` 0.10.5, the two whose page files the page holds.
 - A listing's card is the sheet's: the mark of its worst open problem before the SKU, the heading heard with its marketplace and level, no problem lines under the strip, and a pressed day's card with the date over a rule and a row a problem, 正常 / Operational on a quiet day.
 
 ## 0.5.0
