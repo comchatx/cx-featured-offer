@@ -63,6 +63,8 @@ function open(own: Record<string, string>, inbox: Record<string, string> = {}, l
     send: vi.fn(async () => "sent"),
     command: vi.fn(async (_name: string, _args: string) => "handled"),
   };
+  // A page an earlier test opened still listens on this window: a press outside closes any day's card it left open, so its Escape does not take this page's.
+  document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
   Object.defineProperty(window, "cxBoard", { configurable: true, value: board });
   // The board's frame as narrow as its first width, or 全屏 past 63rem where `wide`.
   Object.defineProperty(window, "matchMedia", { configurable: true, value: (query: string) => ({ media: query, matches: reach?.wide === true, addEventListener: () => {}, removeEventListener: () => {} }) });
