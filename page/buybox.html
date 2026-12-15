@@ -169,6 +169,9 @@
     noneDone: () => w("Nothing done yet", "暂无已处理"),                               // cx-board-tasks noneDone (brief 2108 item 4)
     quote: () => w("Quote", "引用"),                                                  // main quote.quote
     named: (words, name) => w(`${words} “${name}”`, `${words}“${name}”`),             // main quote.card
+    stores: () => w("Stores", "店铺"),                                                // the sheet's, heard only
+    level: (kind) => (kind === "now" ? w("Very urgent", "特急") : w("Urgent", "加急")), // cx-board-tasks levelWords, heard only
+    ok: () => w("Operational", "正常"),                                               // the sheet's card, heard only
 
     days: (name, n, mean) => (mean === undefined ? w(`${name}: Buy Box percentage, last ${n} days, no data`, `${name}：最近 ${n} 天的 Buy Box 百分比，暂无数据`)
       : w(`${name}: Buy Box percentage, last ${n} days, ${mean}% on average`, `${name}：最近 ${n} 天的 Buy Box 百分比，平均 ${mean}%`)),
@@ -688,7 +691,7 @@
     const pcts = [];
     const total = cardOf(totalOf(all), undefined, { total: true, onMean: (mean, span) => {
       shareFigure.textContent = mean === undefined ? "—" : `${mean}%`;
-      for (const [listings, pct] of pcts) { const v = spanMean(listings, span); pct.textContent = v === undefined ? "—" : `${v}%`; }
+      for (const [listings, pct, said] of pcts) { const v = spanMean(listings, span); pct.textContent = v === undefined ? "—" : `${v}%`; said?.(); }
     } });
     made.push(total);
     const sum = h("section", { class: "entry bb-sum", "aria-label": "Buy Box" },
@@ -697,7 +700,7 @@
       openOnes.length ? rowsInPlace("bb-lines", openOnes, ({ problem, L }) => line(problem, whereOf(L)), "sum") : undefined);
 
     // The listings: past one store, each store's under its head, folded; a file not yet under a store under its marketplace's name.
-    const cards = (listings, where, box) => { box.replaceChildren(...waitsFirst(listings).map((one) => { const c = cardOf(one, where(one)); made.push(c); return h("li", {}, c.card); })); };
+    const cards = (listings, where, box) => { box.replaceChildren(...waitsFirst([...listings].sort((a, b) => byMarket(a.market, b.market))).map((one) => { const c = cardOf(one, where(one)); made.push(c); return h("li", {}, c.card); })); };
     const market = (L) => (apart(L) ? marketName(L.market) : undefined);
     const parts = [];
     if (!many) {
@@ -707,15 +710,18 @@
     } else {
       const stores = keys.map((key) => ({ key, name: nameOf.get(key), listings: all.filter((one) => storeOf(one) === key) }))
         .sort((a, b) => a.name.localeCompare(b.name));
-      const section = h("section", { class: "bb-stores" });
+      const section = h("section", { class: "bb-stores", "aria-label": W.stores() });
       for (const [k, store] of stores.entries()) {
         const id = `bb-store-${k}`, isOpen = opened.has(`store:${store.key}`);
         const box = h("ul", { class: "bb-rows", id, hidden: !isOpen });
         const pct = h("span", { class: "bb-fold-pct" }, "—");
-        pcts.push([store.listings, pct]);
         const worst = worstOf(store.listings);
+        const heard = () => [store.name, worst ? W.level(worst) : W.ok(), pct.textContent === "—" ? undefined : pct.textContent].filter(Boolean).join(w(", ", "，"));
         const toggle = h("button", { type: "button", class: "bb-fold", "aria-expanded": String(isOpen), "aria-controls": id },
           h("span", { class: "bb-fold-name" }, worst ? foot(worst) : undefined, h("span", { dir: "auto" }, store.name)), pct);
+        const said = () => toggle.setAttribute("aria-label", heard());
+        said();
+        pcts.push([store.listings, pct, said]);
         let filled = false;
         const fill = () => { if (filled) return; filled = true; const before = made.length; cards(store.listings, market, box); for (const one of made.slice(before)) one.start(); };
         toggle.addEventListener("click", () => {

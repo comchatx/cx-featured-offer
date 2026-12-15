@@ -328,7 +328,7 @@ it("one store draws no head; every listing stands in one list, as one store's", 
   open(Object.fromEntries([stores({ na: ["na", { [US]: "Example Shop", [CA]: "Example Shop" }] }), listing("B000000001", US, { sku: "US-ONE" }), listing("B000000002", CA, { sku: "CA-ONE" })]));
   await settle();
   expect(heads()).toEqual([]);
-  expect(cards().map((one) => one.querySelector(".bb-name")!.textContent)).toEqual(["CA-ONE", "US-ONE"]);
+  expect(cards().map((one) => one.querySelector(".bb-name")!.textContent)).toEqual(["US-ONE", "CA-ONE"]);
 });
 
 it("two stores or more: a head each, folded, with Amazon's names, the colour of its worst open problem and its percentage; a press unfolds and folds it", async () => {
@@ -341,6 +341,8 @@ it("two stores or more: a head each, folded, with Amazon's names, the colour of 
   await settle();
   expect(heads()).toEqual(["warn North Shop、North Shop CA75% false", "now South Shop80% false"]);
   expect(cards()).toHaveLength(0);
+  expect([document.querySelector(".bb-stores")!.getAttribute("aria-label"), ...[...document.querySelectorAll(".bb-fold")].map((one) => one.getAttribute("aria-label"))])
+    .toEqual(["店铺", "North Shop、North Shop CA，加急，75%", "South Shop，特急，80%"]);
   const [north] = [...document.querySelectorAll<HTMLButtonElement>(".bb-fold")];
   north!.click();
   expect(cards().map((one) => `${one.querySelector(".bb-name")!.textContent} ${one.querySelector(".bb-where")?.textContent}`)).toEqual(["N-US 美国站", "N-CA 加拿大站"]);
