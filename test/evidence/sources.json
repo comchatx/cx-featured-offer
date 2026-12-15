@@ -65,20 +65,15 @@
     "IsBuyBoxWinner": "When true, the offer is currently in the Buy Box. There can be up to two Buy Box winners at any time per ASIN, one that is eligible for Prime and one that is not eligible for Prime.",
     "MyOffer": "When true, this is the seller's offer."
   },
-  "cxSchedule": {
-    "from": "npm @comchatx/cx-schedule@0.5.1, skills/cx-schedule/SKILL.md",
-    "sha256": "67eceaadf9380b4b87e900db480cb5ed192aeb76c5493cf7fed4a36cffc45ff0",
-    "awake": "A task runs only while the box is awake",
-    "followUp": "It runs as a follow-up turn there, after any turn under way"
-  },
-  "cxSubagents": {
-    "from": "npm @comchatx/cx-subagents@0.12.0, extensions/hand-out.ts and agents/helper.md",
-    "sha256": "bd40d7fef65e4f765c8110653f295213f11341c693dc65a99b3af06915c92738",
-    "task": "The work a helper is given is its `task`, whole",
-    "inherits": [
-      "inheritProjectContext: true",
-      "inheritSkills: true"
-    ],
-    "fork": "A helper started with `context: \"fork\"` carries your conversation"
+  "taskScheduler": {
+    "from": "npm @amaster.ai/pi-task-scheduler@0.1.45, dist/tools.js",
+    "sha256": "d5265a31c6788c9332da024f4fe6ceb0e6a5095d897815a9bc711da30d9ab6fe",
+    "schedule": "Schedule expression. Cron: \"0 9 * * 1-5\"; Once: ISO timestamp or \"+10m\"; Interval: \"30s\", \"5m\", \"1h\".",
+    "update": "Update a scheduled prompt. Can change schedule, prompt text, name, or enable/disable.",
+    "types": [
+      "cron",
+      "once",
+      "interval"
+    ]
   }
 }

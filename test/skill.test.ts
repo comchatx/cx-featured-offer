@@ -68,15 +68,28 @@ it("the offers replies: the winner flag is optional and two offers may win, as P
   says("`IsBuyBoxWinner` may be absent and two offers may win at once: another seller winning, or the seller's own offer unflagged, shows no loss; only the seller's own offer (`MyOffer`) flagged `false` does.");
 });
 
-it("the scheduler and the helper: quoted from their packages, scoped to a scheduled task, and naming no only channel", () => {
-  const schedule = evidence["cxSchedule"]!, helpers = evidence["cxSubagents"]!;
-  says(`A check \`cx-schedule\` runs is a scheduled task. In that package's skill's words, "${schedule["awake"]}", and "${schedule["followUp"]}".`);
-  expect(skill).not.toContain("open one");
-  says(`"${helpers["task"]}"`);
-  expect(helpers["inherits"]).toEqual(["inheritProjectContext: true", "inheritSkills: true"]);
-  says("It starts with the project's context and the skills you have.");
-  says(`"${helpers["fork"]}"`);
-  expect(skill).not.toMatch(/nothing else|only where|no other file/);
+it("a check is the buy-box helper's, started by a scheduled task whose prompt names it, the scheduler's words quoted, naming no only channel", () => {
+  const scheduler = evidence["taskScheduler"]!;
+  says("A check is the Buy Box helper's, `buy-box`, which this package ships. It is not a turn of yours: a scheduled task whose prompt's first line names the helper starts it at the task's time, with no turn of yours");
+  says('`scheduler_create({"name": "<the guard, in the seller\'s words>", "type": "interval", "schedule": "1h", "prompt": "helper: buy-box\\nBuy Box check of B0EXAMPLE2 B0EXAMPLE3"})`');
+  says("Its `prompt` is the line `helper: buy-box`, then the check and its scope");
+  says("A guard of the whole store's prompt is `helper: buy-box`, then `Buy Box check of every guarded listing`.");
+  expect(scheduler["types"]).toEqual(["cron", "once", "interval"]);
+  says("`type` `cron`, `once` or `interval`");
+  for (const quoted of ["schedule", "update"] as const) says(`"${scheduler[quoted]}"`);
+  says('`"1h"` above is an example.');
+  says("A guard whose time comes while the helper is on another check waits, and its check runs once the checks before it have ended, in the order they came due; a guard already waiting is not added again. What waits is not kept when this conversation reloads: that guard's next time runs it. A time missed while cx's computer is off or this conversation is closed is not run later.");
+  says("At each check's end, what the helper found comes to you, and gives you a turn.");
+  says("You pass the seller's Buy Box needs to the helper by writing them in each listing's `featured-offer.md`");
+  says("which `subagent_supervisor` with `action: \"reply\"` answers.");
+  says("from the version that takes a scheduled task's run, 0.15.0. Where it is not installed, or an earlier version is, a task naming the helper comes to you as a turn, its whole prompt, and the check is yours, as that prompt asks.");
+  says("It still fires as that turn, and its prompt asks you for the check, as before.");
+  says("It is moved by changing its task, not by deleting it and making another: `scheduler_update` with its `prompt` given the first line `helper: buy-box`, the guard's scope after it.");
+  says("Updating this plugin from a version that did not need the 帮手 plugin changes no other plugin, so it may not be there, or may be an earlier version.");
+  // What the helper's ask and an old guard's turn give cx are facts, not orders.
+  expect(skill).not.toMatch(/answer it with|do the check its prompt asks/);
+  expect(skill).not.toContain("A check is a turn of yours");
+  expect(skill).not.toMatch(/schedule\.create|sessionOnly|nothing else|only where|no other file/);
 });
 
 it("a problem is one Inbox card named by its marketplace and ASIN, its level judged from the seller's words and authoritative there; a listing's file is keyed by marketplace and ASIN", () => {

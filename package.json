@@ -1,6 +1,6 @@
 {
   "name": "@comchatx/cx-featured-offer",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "description": "Has cx guard your Buy Box and fix what you allow when it's lost.",
   "license": "MIT",
   "author": "ComChatX",
@@ -33,7 +33,13 @@
     "builds": [
       "@comchatx/cx-schedule",
       "cx-listing-playbook",
-      "cx-amazon-sp-api",
+      {
+        "on": "cx-amazon-sp-api",
+        "why": {
+          "en": "Reads your offers and changes your prices.",
+          "zh": "用于读取报价，并在店铺里改价。"
+        }
+      },
       {
         "on": "cx-keepa",
         "need": "optional",
@@ -43,7 +49,8 @@
         }
       },
       "@comchatx/cx-board",
-      "@comchatx/cx-board-tasks"
+      "@comchatx/cx-board-tasks",
+      "@comchatx/cx-subagents"
     ],
     "board": {
       "tab": "buy-box",
@@ -86,7 +93,13 @@
       "./prompts"
     ]
   },
+  "pi-subagents": {
+    "agents": [
+      "./agents"
+    ]
+  },
   "files": [
+    "agents",
     "extensions",
     "skills",
     "prompts",
@@ -101,21 +114,26 @@
     "@earendil-works/pi-coding-agent": "*"
   },
   "devDependencies": {
+    "@amaster.ai/pi-task-scheduler": "0.1.45",
     "@comchatx/cx-board": "0.7.1",
-    "@earendil-works/pi-ai": "1.1.0",
-    "@earendil-works/pi-coding-agent": "1.1.0",
+    "@comchatx/cx-board-tasks": "0.6.3",
+    "@comchatx/cx-schedule": "0.10.4",
+    "@comchatx/cx-subagents": "0.16.4",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
     "@types/node": "26.2.0",
     "happy-dom": "20.14.5",
+    "pi-subagents": "0.90.0",
     "typescript": "7.0.2",
     "vitest": "4.1.11"
   },
   "overrides": {
-    "@earendil-works/chord": "1.1.0",
-    "@earendil-works/pi-ai": "1.1.0",
-    "@earendil-works/pi-mcp": "1.1.0",
-    "@earendil-works/pi-tui": "1.1.0",
-    "@earendil-works/pi-codemode": "1.1.0",
-    "@earendil-works/pi-agent-core": "1.1.0",
-    "@earendil-works/pi-telemetry": "1.1.0"
+    "@earendil-works/chord": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-mcp": "1.8.0",
+    "@earendil-works/pi-tui": "1.8.0",
+    "@earendil-works/pi-codemode": "1.8.0",
+    "@earendil-works/pi-agent-core": "1.8.0",
+    "@earendil-works/pi-telemetry": "1.8.0"
   }
 }
