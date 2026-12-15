@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -171,10 +171,20 @@ it.skipIf(at === undefined)("every state at the board's widths, zh and en, light
           else expect(drawn.figures).toHaveLength(3);
           if (world === "same") expect(drawn.heads).toEqual(lang === "zh" ? ["Example Home · A1PA6795UKMFR9", "Example Home · 美国站"] : ["Example Home · A1PA6795UKMFR9", "Example Home · United States"]);
           if (world === "stores") {
+            // Each row's arrow stands at its row's right edge, one column down a card.
+            const edges = await browser.evaluate<number[][]>(`[".bb-sum", ".bb-done"].map((box) => [...new Set([...document.querySelectorAll(box + " .bb-prob > svg.icon")].map((one) => Math.round(one.getBoundingClientRect().right)))])`);
+            expect(edges.map((one) => one.length), `${width} ${lang} ${theme}`).toEqual([1, 1]);
             expect(drawn.heads).toHaveLength(3);
             expect(drawn.cards).toBe(0);
           }
           if (dir) await browser.shot(join(dir, `${world}-${width}-${lang}-${theme}.png`));
+          if (dir && world === "stores" && width === 384 && lang === "zh" && theme === "light") {
+            // What a store head's name and a problem's row are drawn in, for the copy list against the sheet's.
+            writeFileSync(join(dir, "type.json"), JSON.stringify(await browser.evaluate(`Object.fromEntries([".bb-fold", ".bb-fold-pct", ".bb-sum .bb-prob", ".bb-done .bb-prob", ".bb-under", ".bb-did"].map((one) => {
+              const style = getComputedStyle(document.querySelector(one));
+              return [one, { size: style.fontSize, weight: style.fontWeight, leading: style.lineHeight, padding: style.padding, family: style.fontFamily.split(",")[0] }];
+            }))`), null, 2));
+          }
           if (world === "stores") {
             await browser.evaluate(`document.querySelector(".bb-fold").click(); document.querySelector(".bb-sum .bb-more, .bb-done .bb-more")?.click(); document.querySelector(".bb-done .bb-more")?.click();`);
             await pause(300);

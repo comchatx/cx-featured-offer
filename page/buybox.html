@@ -98,34 +98,54 @@
   .bb-tip-done { margin-top: var(--space-2); color: var(--quiet); font-size: var(--size-caption); line-height: var(--leading-small); }
   .bb-tip-x { float: right; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0 var(--space-3); }
 
-  /* The board's own card: the kit's count over the strip of every listing together, then the problems still open. */
-  .bb-sum { --bb-full: var(--act); --bb-low: var(--line); display: flex; flex-direction: column; gap: var(--space-4); }
+  /* The board's own card, as the sheet's (guard.js `.gd-sum`): the kit's count, the strip of every listing together under it, then the
+     problems still open. */
+  .bb-sum { --bb-full: var(--act); --bb-low: var(--line); padding-bottom: var(--space-4); }
   .bb-sum > * { margin: 0; }
+  .bb-sum > .bb-total { margin-top: var(--space-5); }
   .bb-sum .bb-track { flex: none; }
   .bb-card.bb-total { padding: 0; border: none; border-radius: 0; background: none; }
-  /* A problem's row, open or handled, on the board's card and under 已处理 alike: its mark, its name, cx's line where cx settled it, and
-     under them where it is and when it was handled. */
-  .bb-lines { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-  .bb-lines > li { display: flex; }
-  .bb-line-words { min-width: 0; display: flex; flex-direction: column; }
-  .bb-line-words > span { overflow-wrap: anywhere; text-wrap: pretty; }
-  .bb-did { color: var(--ink); }
-  .bb-under { color: var(--quiet); font-size: var(--size-caption); }
+  /* The sheet's state mark (card.js `discOf`): a disc, a tick where nothing is open or the problem is handled, a sign where one is open. */
+  .bs-icon { flex: none; display: block; }
+  .bs-icon[data-k="ok"] { color: var(--act); }
+  .bs-icon[data-k="now"] { color: var(--bad); }
+  .bs-icon[data-k="warn"] { color: var(--warn); }
+  .bs-icon[data-k="done"] { color: var(--bb-done); }
+  .bs-icon .bs-glyph { stroke: var(--raised); }
+  .bs-icon .bs-dot { fill: var(--raised); }
+  .kit-page { --bb-done: #9383B4; }
+  [data-theme="dark"] .kit-page { --bb-done: #8864C0; }
+  /* A problem's row, open or handled, on the board's card and under 已处理 alike (the sheet's `.gd-ask`): its mark, its name, cx's line
+     where cx settled it, where it is and when it was handled, and the row's arrow at its right edge. */
+  .bb-lines { display: flex; flex-direction: column; margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+  .bb-prob { display: flex; align-items: flex-start; gap: var(--space-2); width: calc(100% + 2 * var(--space-3)); margin: 0 calc(-1 * var(--space-3)); padding: var(--space-2) var(--space-3); border: none; border-radius: var(--radius); background: none; color: var(--act); font-size: var(--size-small); font-weight: var(--weight-regular); line-height: var(--leading-small); text-align: start; cursor: pointer; }
+  .bb-prob:hover:not(:disabled) { background: var(--float-hover); color: var(--act); }
+  .bb-prob > .bs-icon { margin-top: calc((1lh - 18px) / 2); }
+  .bb-line-words { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .bb-line-words > span { overflow-wrap: anywhere; }
+  .bb-prob > svg.icon { flex: none; width: var(--space-6); height: var(--space-6); margin-top: calc((1lh - var(--space-6)) / 2); fill: none; stroke: var(--quiet); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .bb-prob.bb-more { color: var(--quiet); }
+  .bb-prob.bb-more:hover:not(:disabled) { color: var(--ink); }
+  .bb-did { color: var(--ink); font-size: var(--size-caption); line-height: var(--leading-small); }
+  .bb-under { color: var(--quiet); font-size: var(--size-caption); line-height: var(--leading-small); }
+  .bb-when { white-space: nowrap; }
   .bb-who { display: inline-block; height: var(--size-small); aspect-ratio: 113 / 77; margin-inline-end: var(--space-2); vertical-align: -0.15em; }
   .bb-who > svg { display: block; width: 100%; height: 100%; }
-  :is(.bb-sum, .bb-done) :is(.bb-ask):hover:not(:disabled) { background: var(--float-hover); color: inherit; }
   .bb-done { display: flex; flex-direction: column; gap: var(--space-4); }
   .bb-done > * { margin: 0; }
-  /* A store's head: the Inbox's folded week (cx-board-tasks `.t-week`), its name after the mark of its worst card, its percentage at the end. */
+  .bb-done > .entry { padding: var(--space-3) var(--space-5); }
+  .bb-done > .entry > .bb-lines { margin: 0; }
+  /* A store's head, as the sheet's (`.gd-fold`): the Inbox's folded week, its name after its state mark, its percentage at the end. */
   .bb-stores { display: flex; flex-direction: column; gap: var(--space-2); }
   .bb-fold-head { margin: 0; font: inherit; }
-  .bb-fold { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); width: 100%; padding: var(--space-3) var(--space-2); border: none; border-radius: var(--radius); background: none; color: var(--ink); font-size: var(--size-body); font-weight: var(--weight-strong); line-height: var(--leading-tight); text-align: start; }
+  .bb-fold { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); width: 100%; padding: var(--space-3) calc(var(--space-5) + 1px); border: none; border-radius: var(--radius); background: none; color: var(--ink); font-size: var(--size-body); font-weight: var(--weight-strong); line-height: var(--leading-small); text-align: start; cursor: pointer; }
   .bb-fold:hover:not(:disabled) { background: var(--float-hover); }
-  .bb-fold-name { min-width: 0; display: inline-flex; align-items: baseline; gap: var(--space-2); overflow-wrap: anywhere; }
-  .bb-fold-name > .bb-foot { align-self: center; }
+  .bb-fold-name { min-width: 0; display: flex; align-items: flex-start; gap: var(--space-2); overflow-wrap: anywhere; }
+  .bb-fold-name > .bs-icon { margin-top: calc((1lh - 18px) / 2); }
   .bb-fold-pct { flex: none; color: var(--quiet); font-size: var(--size-small); font-weight: var(--weight-regular); font-variant-numeric: tabular-nums; }
   .bb-store > .bb-rows { margin: var(--space-2) 0 var(--space-4); }
   .bb-store > .bb-rows[hidden] { display: none; }
+  .kit-page :is(.bb-prob, .bb-fold):focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
   .bb-key { flex: none; }
 </style>
 </head>
@@ -300,6 +320,21 @@
   const stood = (problem) => { const s = standing(problem); return s === undefined ? "" : w(` (${s})`, `（${s}）`); };
   const told = (problem) => `${w(". ", "。")}${problem.title}${stood(problem)}`;
   const foot = (kind) => h("i", { class: "bb-foot", "data-p": kind, "aria-hidden": "true" });
+  // The sheet's state mark (its card.js `discOf`, 18 px): a disc in the state's colour, a tick for nothing open or handled, a sign for open.
+  const SVG = "http://www.w3.org/2000/svg";
+  const svgOf = (tag, attrs) => { const one = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) one.setAttribute(k, String(v)); return one; };
+  function discOf(kind) {
+    const s = 18, c = s / 2;
+    const mark = svgOf("svg", { class: "bs-icon", "data-k": kind, viewBox: `0 0 ${s} ${s}`, width: s, height: s, "aria-hidden": "true", focusable: "false" });
+    mark.append(svgOf("circle", { cx: c, cy: c, r: 7.25, fill: "currentColor" }));
+    const at = (x, y) => `${c + x} ${c + y}`;
+    if (kind === "ok" || kind === "done") mark.append(svgOf("path", { class: "bs-glyph", d: `M${at(-3.1, 0.2)}L${at(-0.9, 2.4)}L${at(3.3, -2)}`, fill: "none", "stroke-width": 1.6, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+    else {
+      mark.append(svgOf("path", { class: "bs-glyph", d: `M${at(0, -3.6)}L${at(0, 0.6)}`, fill: "none", "stroke-width": 1.6, "stroke-linecap": "round" }));
+      mark.append(svgOf("circle", { class: "bs-dot", cx: c, cy: c + 3.3, r: 0.95 }));
+    }
+    return mark;
+  }
 
   // The pointer's state, one for the page: the last press's pointer, whether a press is down on a block, and the card whose label is open.
   let pointer = "mouse", pressing = false, quiet = false, took = false, letGo, current;
@@ -370,7 +405,7 @@
         onpointerenter: (event) => { if (event.pointerType !== "touch") lit(one); }, onpointerleave: () => lit(null),
         onfocus: (event) => { if (event.currentTarget.matches(":focus-visible")) lit(one); }, onblur: () => lit(null) },
         foot(kindOf(one)), h("span", { dir: "auto" }, one.title), icon(ON)));
-      return rowsInPlace("bb-asks", open, row);
+      return rowsInPlace("bb-asks", open, row, `asks:${L.file}`);
     }
     function block(v, kind, said) {
       return h("button", { type: "button", class: "bb-block", tabindex: "-1", "data-v": v === null ? "none" : v >= 100 ? "full" : "part", "data-p": kind,
@@ -564,11 +599,11 @@
     const fill = () => {
       const all = opened.has(name) || items.length <= SHOWN;
       list.replaceChildren(...(all ? items : items.slice(0, SHOWN)).map(row));
-      if (!all) list.append(h("li", {}, h("button", { type: "button", class: "bb-ask bb-more", onclick: () => {
+      if (!all) list.append(h("li", {}, h("button", { type: "button", class: cls === "bb-lines" ? "bb-prob bb-more" : "bb-ask bb-more", onclick: () => {
         opened.add(name);
         fill();
         list.children[SHOWN]?.querySelector("button")?.focus();
-      } }, h("span", {}, W.more(items.length - SHOWN)))));
+      } }, h("span", { class: cls === "bb-lines" ? "bb-line-words" : undefined }, W.more(items.length - SHOWN)))));
     };
     fill();
     return list;
@@ -657,12 +692,12 @@
     const when = !handled ? undefined : problem.doneAt === undefined ? how : W.at(how, md(problem.doneAt));
     const by = problem.byCx ? cxMark() : undefined;
     const under = [where, when].filter(Boolean);
-    return h("li", {}, h("button", { type: "button", class: "bb-ask", onclick: () => showCard(problem) },
-      foot(kindOf(problem)),
+    return h("li", {}, h("button", { type: "button", class: "bb-prob", onclick: () => showCard(problem) },
+      discOf(kindOf(problem)),
       h("span", { class: "bb-line-words" },
         h("span", { dir: "auto" }, problem.title),
         problem.did ? h("span", { class: "bb-did", dir: "auto" }, problem.did) : undefined,
-        under.length ? h("span", { class: "bb-under" }, ...(by && when ? [where ? `${where}${dot}` : "", by, when] : [under.join(dot)])) : undefined),
+        under.length ? h("span", { class: "bb-under" }, ...[where, when ? h("span", { class: "bb-when" }, by, when) : undefined].filter(Boolean).flatMap((part, n) => (n === 0 ? [part] : [dot, part]))) : undefined),
       icon(ON)));
   }
 
@@ -718,7 +753,7 @@
         const worst = worstOf(store.listings);
         const heard = () => [store.name, worst ? W.level(worst) : W.ok(), pct.textContent === "—" ? undefined : pct.textContent].filter(Boolean).join(w(", ", "，"));
         const toggle = h("button", { type: "button", class: "bb-fold", "aria-expanded": String(isOpen), "aria-controls": id },
-          h("span", { class: "bb-fold-name" }, worst ? foot(worst) : undefined, h("span", { dir: "auto" }, store.name)), pct);
+          h("span", { class: "bb-fold-name" }, discOf(worst ?? "ok"), h("span", { dir: "auto" }, store.name)), pct);
         const said = () => toggle.setAttribute("aria-label", heard());
         said();
         pcts.push([store.listings, pct, said]);

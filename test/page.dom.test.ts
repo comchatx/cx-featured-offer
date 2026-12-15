@@ -254,7 +254,7 @@ it("a day of the strip of all is not pressed into hours, and an open problem of 
   const strip = [...document.querySelectorAll<HTMLButtonElement>(".bb-sum .bb-block")];
   strip.at(-2)!.click();
   expect(document.querySelectorAll(".bb-sum .bb-block")).toHaveLength(30);
-  document.querySelector<HTMLButtonElement>(".bb-sum .bb-lines .bb-ask")!.click();
+  document.querySelector<HTMLButtonElement>(".bb-sum .bb-lines .bb-prob")!.click();
   expect(board.show).toHaveBeenCalledWith(INBOX, { file: cardName(day(1, 9), US, "B000000001") });
 });
 
@@ -291,7 +291,7 @@ it("已处理: what cx settled carries cx's line of what it did and cx's mark be
     `Asked about the floorAnswered · ${md(sellerAt)}`,
     "Dismissed oneDismissed",
   ]);
-  expect([...document.querySelectorAll(".bb-done .bb-foot")].map((one) => one.getAttribute("data-p"))).toEqual(["done", "done", "done"]);
+  expect([...document.querySelectorAll(".bb-done .bs-icon")].map((one) => one.getAttribute("data-k"))).toEqual(["done", "done", "done"]);
   open(Object.fromEntries([listing("B000000001", US, { problems: [{ at: day(0, 9), level: 2, title: "Open" }] })]), {}, "zh");
   await settle();
   expect([document.querySelector(".bb-done h2")!.textContent, document.querySelector(".bb-done .board-empty")!.textContent]).toEqual(["已处理", "暂无已处理"]);
@@ -322,7 +322,7 @@ it("past three settled, 已处理's 查看其余 opens the rest in place and the
   expect(board.show).toHaveBeenCalledWith(INBOX, { file: cardName(day(4, 9), US, "B000000001") });
 });
 
-const heads = (): string[] => [...document.querySelectorAll(".bb-fold")].map((one) => `${one.querySelector(".bb-foot")?.getAttribute("data-p") ?? "-"} ${one.textContent} ${one.getAttribute("aria-expanded")}`);
+const heads = (): string[] => [...document.querySelectorAll(".bb-fold")].map((one) => `${one.querySelector(".bs-icon")!.getAttribute("data-k")} ${one.textContent} ${one.getAttribute("aria-expanded")}`);
 
 it("one store draws no head; every listing stands in one list, as one store's", async () => {
   open(Object.fromEntries([stores({ na: ["na", { [US]: "Example Shop", [CA]: "Example Shop" }] }), listing("B000000001", US, { sku: "US-ONE" }), listing("B000000002", CA, { sku: "CA-ONE" })]));
@@ -380,13 +380,13 @@ it("two heads that read the same words each add the marketplaces of their own li
     listing("B000000001", "A1PA6795UKMFR9", { sku: "DE" }),
   ]), {}, "zh");
   await settle();
-  expect(heads().map((one) => one.replace(/—|\d+%/g, "").trim())).toEqual(["- Brand · A1PA6795UKMFR9 false", "- Brand · 美国站 false"]);
+  expect(heads().map((one) => one.replace(/—|\d+%/g, "").trim())).toEqual(["ok Brand · A1PA6795UKMFR9 false", "ok Brand · 美国站 false"]);
 });
 
 it("a store whose names are not read yet is headed by its marketplaces", async () => {
   open(Object.fromEntries([listing("B000000001", US, { store: "c-aaaaaaaa", sku: "A" }), listing("B000000002", CA, { store: "c-bbbbbbbb", sku: "B" })]), {}, "en");
   await settle();
-  expect(heads().map((one) => one.split("—")[0]!.replace(/^- /, ""))).toEqual(["Canada", "United States"]);
+  expect(heads().map((one) => one.split("—")[0]!.replace(/^ok /, ""))).toEqual(["Canada", "United States"]);
 });
 
 it("a list the board refuses is not an empty tab: nothing is drawn, the start is not shown, and the tab is read again 3 s later", async () => {
