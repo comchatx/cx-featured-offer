@@ -61,6 +61,14 @@ const WORLDS: Record<string, () => Files> = {
     return files;
   },
   empty: () => new Map(),
+  /** Two stores whose Amazon names read the same: each head adds its own listings' marketplaces. */
+  same: () => {
+    const files: Files = new Map();
+    files.set("stores.json", JSON.stringify({ na: { region: "na", names: { [US]: "Example Home" } }, eu: { region: "eu", names: { A1PA6795UKMFR9: "Example Home" } } }));
+    listing(files, "B0EXAMPLE1", US, "YM-10-BLU", { problems: [{ at: day(0, 9), level: 2, title: "YM-10-BLU's price is above the Buy Box" }] });
+    listing(files, "B0EXAMPLE1", "A1PA6795UKMFR9", "YM-10-DE");
+    return files;
+  },
 };
 
 /** The computer as the page meets it through the board: list and read take a while, and a list may be refused. */
@@ -131,7 +139,7 @@ const DRAWN = `(() => ({
   empty: document.querySelector(".bb-empty") !== null,
   cards: document.querySelectorAll("article.bb-card").length,
   figures: [...document.querySelectorAll(".bb-sum dd")].map((one) => one.textContent),
-  heads: [...document.querySelectorAll(".bb-fold")].map((one) => one.textContent),
+  heads: [...document.querySelectorAll(".bb-fold .bb-fold-name")].map((one) => one.textContent),
   done: document.querySelectorAll(".bb-done .bb-lines > li").length,
   wide: document.documentElement.scrollWidth > document.documentElement.clientWidth,
 }))()`;
@@ -150,7 +158,7 @@ it.skipIf(at === undefined)("every state at the board's widths, zh and en, light
   const dir = process.env["STILLS_DIR"];
   if (dir) mkdirSync(dir, { recursive: true });
   box.listMs = 0; box.readMs = 0; box.listFails = false;
-  for (const world of ["stores", "one", "empty"] as const) {
+  for (const world of ["stores", "same", "one", "empty"] as const) {
     box.files = WORLDS[world]!();
     for (const width of WIDTHS) {
       const browser = await chrome(at!, width, 900);
@@ -161,6 +169,7 @@ it.skipIf(at === undefined)("every state at the board's widths, zh and en, light
           expect(drawn.wide, `${world} ${width} ${lang} ${theme}`).toBe(false);
           if (world === "empty") expect(drawn.empty).toBe(true);
           else expect(drawn.figures).toHaveLength(3);
+          if (world === "same") expect(drawn.heads).toEqual(lang === "zh" ? ["Example Home · A1PA6795UKMFR9", "Example Home · 美国站"] : ["Example Home · A1PA6795UKMFR9", "Example Home · United States"]);
           if (world === "stores") {
             expect(drawn.heads).toHaveLength(3);
             expect(drawn.cards).toBe(0);
