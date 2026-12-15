@@ -17,7 +17,7 @@
 - Every 查看其余 opens the rest of its rows in place, the keyboard on the first of them; a problem's line still opens its card in the Inbox.
 - An 引用 / Quote key at the end of each listing's head puts the listing (its SKU, ASIN and marketplace) over the chat's box as a quote titled by its SKU and marketplace.
 - The head loses 编辑 / Edit.
-- A list the board refuses no longer draws the start: the page keeps what it drew and reads again 3 s later.
+- A list or a listing's file the board refuses no longer draws the start: the page draws only a load that read every file, so a fresh open draws nothing yet and an open page keeps what it drew, and it reads again 3 s later.
 - The `guard-instruction` skill: a store is one connected Amazon account; where the helper names a connection, a listing's file is `<word>~<marketplaceId>-<ASIN>.json` with `store`, and `stores.json` keeps Amazon's names for each store, read once. A check copies `doneAt` with `done`, and a problem the helper settled itself carries `by: "cx"` and `did` in the listing's file.
 
 ## 0.4.0
