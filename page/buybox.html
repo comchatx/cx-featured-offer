@@ -12,6 +12,10 @@
   the ones the helper copied beside its name in the listing's file, which it brings up to date at each check; a problem's line opens its
   card in the Inbox, in the folder the listing's file names as `inbox`. Its parts are status pages' (status.claude.com's strip and label,
   Better Stack's row, cells and feet) and GitHub's contribution graph's keyboard.
+  Above the listings stands the board's card: three figures (the Buy Box percentage of every listing together, how many are guarded, how
+  many problems are open), the strip of every listing together and the problems still open. Past one store, each store's listings stand
+  under its head, folded (a store is one connected Amazon account: `store` in a file, Amazon's names in `stores.json`). Under them,
+  已处理: what was settled, by cx (its line of what it did, cx's mark) or by the seller. Every 查看其余 opens its rows in place.
 -->
 <style>
   body.kit { container-type: inline-size; }
@@ -93,6 +97,36 @@
   .bb-tip-words > span[dir] { overflow-wrap: anywhere; text-wrap: pretty; }
   .bb-tip-done { margin-top: var(--space-2); color: var(--quiet); font-size: var(--size-caption); line-height: var(--leading-small); }
   .bb-tip-x { float: right; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0 var(--space-3); }
+
+  /* The board's own card: the kit's count over the strip of every listing together, then the problems still open. */
+  .bb-sum { --bb-full: var(--act); --bb-low: var(--line); display: flex; flex-direction: column; gap: var(--space-4); }
+  .bb-sum > * { margin: 0; }
+  .bb-sum .bb-track { flex: none; }
+  .bb-card.bb-total { padding: 0; border: none; border-radius: 0; background: none; }
+  /* A problem's row, open or handled, on the board's card and under 已处理 alike: its mark, its name, cx's line where cx settled it, and
+     under them where it is and when it was handled. */
+  .bb-lines { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+  .bb-lines > li { display: flex; }
+  .bb-line-words { min-width: 0; display: flex; flex-direction: column; }
+  .bb-line-words > span { overflow-wrap: anywhere; text-wrap: pretty; }
+  .bb-did { color: var(--ink); }
+  .bb-under { color: var(--quiet); font-size: var(--size-caption); }
+  .bb-who { display: inline-block; height: var(--size-small); aspect-ratio: 113 / 77; margin-inline-end: var(--space-2); vertical-align: -0.15em; }
+  .bb-who > svg { display: block; width: 100%; height: 100%; }
+  :is(.bb-sum, .bb-done) :is(.bb-ask):hover:not(:disabled) { background: var(--float-hover); color: inherit; }
+  .bb-done { display: flex; flex-direction: column; gap: var(--space-4); }
+  .bb-done > * { margin: 0; }
+  /* A store's head: the Inbox's folded week (cx-board-tasks `.t-week`), its name after the mark of its worst card, its percentage at the end. */
+  .bb-stores { display: flex; flex-direction: column; gap: var(--space-2); }
+  .bb-fold-head { margin: 0; font: inherit; }
+  .bb-fold { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); width: 100%; padding: var(--space-3) var(--space-2); border: none; border-radius: var(--radius); background: none; color: var(--ink); font-size: var(--size-body); font-weight: var(--weight-strong); line-height: var(--leading-tight); text-align: start; }
+  .bb-fold:hover:not(:disabled) { background: var(--float-hover); }
+  .bb-fold-name { min-width: 0; display: inline-flex; align-items: baseline; gap: var(--space-2); overflow-wrap: anywhere; }
+  .bb-fold-name > .bb-foot { align-self: center; }
+  .bb-fold-pct { flex: none; color: var(--quiet); font-size: var(--size-small); font-weight: var(--weight-regular); font-variant-numeric: tabular-nums; }
+  .bb-store > .bb-rows { margin: var(--space-2) 0 var(--space-4); }
+  .bb-store > .bb-rows[hidden] { display: none; }
+  .bb-key { flex: none; }
 </style>
 </head>
 <body class="kit">
@@ -113,7 +147,6 @@
   const W = {
     last: (t) => w(`Last checked: ${t}`, `上次检查：${t}`),                         // Claude M8ycFUzl0R
     yesterday: (t) => w(`yesterday ${t}`, `昨天 ${t}`),                              // main stream.yesterday
-    edit: () => w("Edit", "编辑"),                                                    // Claude Kxnv0Pzzz+
     gone: () => w("No longer in your store", "已不在店铺中"),                         // Claude QN5gjDP6q3
     firstTitle: () => w("No guarded listings yet", "还没有守护中的 listing"),       // signed, 12-02
     start: () => w("Start", "开始"),                                                  // Claude mOFG3Ky7NA
@@ -125,14 +158,24 @@
     noData: () => w("No data", "暂无数据"),                                           // Claude UG5qoSmoqf
     open: () => w("to do", "待处理"),                                                 // cx-board-tasks, heard only
     how: (how) => (how === "answered" ? w("Answered", "已回答") : how === "read" ? w("Done", "已完成") : undefined),   // cx-board-tasks W.how
+    dismissed: () => w("Dismissed", "已忽略"),                                        // cx-board-tasks W.how.dismissed
+    at: (how, when) => w(`${how} · ${when}`, `${when} ${how}`),                       // cx-board-tasks W.at
     more: (n) => w(`View ${n} more`, `查看其余 ${n} 项`),                             // Claude Bl9rY5tDcQ
+    share: () => w("Buy Box percentage", "Buy Box 百分比"),                            // the sheet's figure (brief 2108 item 2)
+    guarded: () => w("Guarded listings", "守护中的 listing"),                          // the sheet's figure (brief 2108 item 2)
+    todo: () => w("To do", "待处理"),                                                 // the sheet's figure (brief 2108 item 2)
+    all: () => w("All guarded listings", "全部守护中的 listing"),                      // heard only: the strip of every listing
+    done: () => w("Done", "已处理"),                                                  // cx-board-tasks W.history
+    noneDone: () => w("Nothing done yet", "暂无已处理"),                               // cx-board-tasks noneDone (brief 2108 item 4)
+    quote: () => w("Quote", "引用"),                                                  // main quote.quote
+    named: (words, name) => w(`${words} “${name}”`, `${words}“${name}”`),             // main quote.card
+
     days: (name, n, mean) => (mean === undefined ? w(`${name}: Buy Box percentage, last ${n} days, no data`, `${name}：最近 ${n} 天的 Buy Box 百分比，暂无数据`)
       : w(`${name}: Buy Box percentage, last ${n} days, ${mean}% on average`, `${name}：最近 ${n} 天的 Buy Box 百分比，平均 ${mean}%`)),
   };
   // The sentences the seller's presses put in the message box (signed 12-08), and the example under 开始 (the seller's own, 12-02).
   const SAY = {
     start: () => w("Guard my Buy Box. ", "守住我的 Buy Box。"),
-    edit: () => w("Change the Buy Box guard: ", "修改 Buy Box 守护："),
     rule: () => w("Watch my top 3 sellers in the US so they don't lose the Buy Box, and don't move prices more than 10%", "监控美国站销量前三的产品不要掉 buybox，价格变化不能超过 10%"),
   };
   // The marketplaces' names, as main names a store's (guide.q1); any other is drawn by its identifier.
@@ -141,6 +184,7 @@
   const CART = ["M2.6 4.2h2.1l2.6 11.2h11.6", "M5.3 6.6h16.2l-1.9 6.9H6.9z", "M7.3 19.3a1.9 1.9 0 1 1 3.8 0a1.9 1.9 0 1 1 -3.8 0zM15.7 19.3a1.9 1.9 0 1 1 3.8 0a1.9 1.9 0 1 1 -3.8 0z"];
   const CLOCK = ["M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16z", "M12 8v4.5l3 1.5"];
   const ON = "M9.5 6l6 6l-6 6", BACK = "M14.5 6l-6 6l6 6", X = "M7 7l10 10M17 7L7 17";
+  const QUOTE = ["M10 6.5C7 7.5 5 9.8 5 13v4.5h5V13H7.2", "M19 6.5c-3 1-5 3.3-5 6.5v4.5h5V13h-2.8"];
 
   // ---- The files ----
   const keyOf = (date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
@@ -155,7 +199,11 @@
     const at = timeOf(name);
     if (at === undefined) return undefined;
     const level = Number(entry?.level);
-    return { file: name, inbox, at, hour: at.getHours(), level: level === 3 ? "now" : "warn", title: text(entry?.title) ?? name.replace(/\.md$/i, ""), done: DONE.has(entry?.done) ? entry.done : undefined };
+    const done = DONE.has(entry?.done) ? entry.done : undefined;
+    const doneAt = done === undefined ? undefined : Date.parse(typeof entry?.doneAt === "string" ? entry.doneAt : "");
+    const byCx = done !== undefined && entry?.by === "cx";
+    return { file: name, inbox, at, hour: at.getHours(), level: level === 3 ? "now" : "warn", title: text(entry?.title) ?? name.replace(/\.md$/i, ""), done,
+      doneAt: Number.isFinite(doneAt) ? new Date(doneAt) : undefined, byCx, did: byCx ? text(entry?.did) : undefined };
   }
   function listingOf(file, raw) {
     let one;
@@ -166,9 +214,20 @@
     const inbox = typeof one.inbox === "string" ? one.inbox : undefined;
     const problems = (Array.isArray(one.problems) ? one.problems : []).filter((name) => typeof name === "string").map((name) => problemOf(name, cards[name], inbox)).filter(Boolean);
     const checks = Object.entries(one.checks !== null && typeof one.checks === "object" ? one.checks : {}).map(([key, found]) => ({ at: hourOf(key), won: found?.won, by: text(found?.by) })).filter((one) => one.at !== undefined);
-    return { file, asin: one.asin, market: one.marketplace, name: text(one.sku) ?? one.asin, gone: one.gone === true, shares, problems, checks };
+    return { file, asin: one.asin, market: one.marketplace, name: text(one.sku) ?? one.asin, gone: one.gone === true, store: text(one.store), shares, problems, checks };
   }
-  const S = { listings: [], loaded: false };
+  /** The stores the skill has read Amazon's names for, `stores.json`: each store's key, its region, and its name in each marketplace. */
+  const STORES_FILE = "stores.json";
+  function storesOf(raw) {
+    let all;
+    try { all = JSON.parse(raw); } catch { return new Map(); }
+    if (all === null || typeof all !== "object" || Array.isArray(all)) return new Map();
+    return new Map(Object.entries(all).filter(([, one]) => one !== null && typeof one === "object").map(([key, one]) => [key, {
+      region: text(one.region),
+      names: new Map(Object.entries(one.names !== null && typeof one.names === "object" ? one.names : {}).map(([market, name]) => [market, text(name)]).filter(([, name]) => name !== undefined)),
+    }]));
+  }
+  const S = { listings: [], stores: new Map(), loaded: false };
   // The board answers a page's asks out at once up to a bound (the proxy's 32) and refuses past it, so this page keeps few out.
   const MOST = 8;
   let out = 0;
@@ -178,6 +237,13 @@
     out += 1;
     try { return await go(); } finally { out -= 1; waiting.shift()?.(); }
   }
+  /**
+   * How long after a read the board could not answer the tab is read again. A list or a file the board refuses is not an empty tab: the
+   * page keeps what it drew (or draws nothing yet) and reads again once this one timer fires; a read answered whole clears it.
+   */
+  const AGAIN_MS = 3000;
+  let againTimer;
+  const readAgain = () => { if (againTimer === undefined) againTimer = setTimeout(() => { againTimer = undefined; void load(); }, AGAIN_MS); };
   // One load at a time; a notice that comes during one loads once more after it.
   let loading = null, again = false;
   function load() {
@@ -186,11 +252,19 @@
       do {
         again = false;
         let rows;
-        try { rows = await ask(() => board.list()); } catch { rows = []; }
-        const files = rows.map((row) => row.file).filter((file) => /^[^/]+\.json$/.test(file)).sort();
-        const got = await Promise.all(files.map(async (file) => { try { return listingOf(file, await ask(() => board.read(file))); } catch { return undefined; } }));
+        try { rows = await ask(() => board.list()); } catch { readAgain(); continue; }
+        let whole = true;
+        const had = new Map(S.listings.map((one) => [one.file, one]));
+        const files = rows.map((row) => row.file).filter((file) => /^[^/]+\.json$/.test(file) && file !== STORES_FILE).sort();
+        const got = await Promise.all(files.map(async (file) => {
+          try { return listingOf(file, await ask(() => board.read(file))); } catch { whole = false; return had.get(file); }
+        }));
+        if (rows.some((row) => row.file === STORES_FILE)) {
+          try { S.stores = storesOf(await ask(() => board.read(STORES_FILE))); } catch { whole = false; }
+        } else S.stores = new Map();
         S.listings = got.filter(Boolean);
         S.loaded = true;
+        if (whole) { clearTimeout(againTimer); againTimer = undefined; } else readAgain();
       } while (again);
       loading = null;
       draw();
@@ -264,7 +338,11 @@
   }
 
   // ---- One listing's card ----
-  function cardOf(L, where) {
+  /**
+   * `where`: the marketplace on the card's own line. `opts.total`: the strip of every listing together on the board's card, its days not
+   * pressed into hours, its mean handed to `opts.onMean` in place of a figure of its own; `opts.span` keeps its days to the listings'.
+   */
+  function cardOf(L, where, opts = {}) {
     const days = [];
     const today = new Date(); today.setHours(12, 0, 0, 0);
     for (let n = 89; n >= 0; n -= 1) { const d = new Date(today); d.setDate(d.getDate() - n); days.push(d); }
@@ -273,7 +351,7 @@
     let span = 30, at = null, openFor = null, touchMode = false, hideTimer;
     const wired = new WeakMap();
     const id = `bb-${L.file.replace(/[^A-Za-z0-9]/g, "-")}`;
-    const card = h("article", { class: `bb-card${L.gone ? " bb-gone" : ""}`, "aria-labelledby": id });
+    const card = h(opts.total ? "div" : "article", { class: `bb-card${opts.total ? " bb-total" : ""}${L.gone ? " bb-gone" : ""}`, ...(opts.total ? {} : { "aria-labelledby": id }) });
     const dayTag = h("div", { class: "bb-at" });
     const track = h("div", { class: "bb-track" });
     const pct = h("span", { class: "bb-pct", "aria-hidden": "true" });
@@ -285,13 +363,11 @@
       const open = L.problems.filter((one) => one.done === undefined)
         .sort((a, b) => RANK[a.level] - RANK[b.level] || b.at - a.at);
       if (open.length === 0) return undefined;
-      const SHOWN = 3;
-      const lines = open.slice(0, SHOWN).map((one) => h("li", {}, h("button", { type: "button", class: "bb-ask", onclick: () => showCard(one),
+      const row = (one) => h("li", {}, h("button", { type: "button", class: "bb-ask", onclick: () => showCard(one),
         onpointerenter: (event) => { if (event.pointerType !== "touch") lit(one); }, onpointerleave: () => lit(null),
         onfocus: (event) => { if (event.currentTarget.matches(":focus-visible")) lit(one); }, onblur: () => lit(null) },
-        foot(kindOf(one)), h("span", { dir: "auto" }, one.title), icon(ON))));
-      if (open.length > SHOWN) lines.push(h("li", {}, h("button", { type: "button", class: "bb-ask bb-more", onclick: () => showCard(open[SHOWN]) }, h("span", {}, W.more(open.length - SHOWN)), icon(ON))));
-      return h("ul", { class: "bb-asks" }, lines);
+        foot(kindOf(one)), h("span", { dir: "auto" }, one.title), icon(ON)));
+      return rowsInPlace("bb-asks", open, row);
     }
     function block(v, kind, said) {
       return h("button", { type: "button", class: "bb-block", tabindex: "-1", "data-v": v === null ? "none" : v >= 100 ? "full" : "part", "data-p": kind,
@@ -415,13 +491,14 @@
         const blocks = days.slice(first).map((d, k) => {
           const v = shareOf(d), problems = problemsOf(d);
           const one = block(v, problems.length ? dayKind(problems) : undefined, `${dayLine(d, v, problems)}${problems.map(told).join("")}`);
-          wire(one, () => ({ head: dayLine(d, v, problems), problems }), (keys) => { at = first + k; draw(keys ? first + k : undefined); });
+          wire(one, () => ({ head: dayLine(d, v, problems), problems }), opts.total ? null : (keys) => { at = first + k; draw(keys ? first + k : undefined); });
           return one;
         });
         const mean = meanOf(days.slice(first).map(shareOf));
         const start = focus === undefined ? blocks.length - 1 : Math.max(0, focus - first);
         track.append(strip(blocks, W.days(L.name, span, mean), span, start), spanLine(W.ago(span), W.today()));
         pct.textContent = mean === undefined ? "—" : `${mean}%`;
+        opts.onMean?.(mean, span);
         if (focus !== undefined) blocks[start].focus();
         return;
       }
@@ -455,28 +532,76 @@
 
     const name = h("h3", { class: "bb-name", id }, L.name);
     const title = h("div", { class: "bb-title" }, name, where ? h("span", { class: "bb-where" }, where) : undefined);
-    card.append(...[h("div", { class: "bb-top" }, title, h("div", { class: "bb-end" }, dayTag, pct)), L.gone ? h("p", { class: "bb-line" }, W.gone()) : undefined, h("div", { class: "bb-days" }, track), tip, asksList()].filter(Boolean));
+    // The quote key at the head's end: what the seller asks cx about this listing goes over the chat's box as the chat's quote card.
+    // Its source reads 「Buy Box · ‹SKU› · ‹marketplace›」: the board names the tab, the title the listing; the text is what lets cx find its file.
+    const titled = `${L.name}${dot}${marketName(L.market)}`;
+    const quote = labelled(h("button", { type: "button", class: "bb-icon bb-key", "aria-label": W.named(W.quote(), titled),
+      onclick: () => void board.quote?.({ text: [L.name, L.asin, marketName(L.market)].filter((one, k, all) => all.indexOf(one) === k).join(dot), title: titled })?.catch?.(() => {}) }, icon(...QUOTE)), W.quote());
+    if (opts.total) card.append(track, tip);
+    else card.append(...[h("div", { class: "bb-top" }, title, h("div", { class: "bb-end" }, dayTag, pct, quote)), L.gone ? h("p", { class: "bb-line" }, W.gone()) : undefined, h("div", { class: "bb-days" }, track), tip, asksList()].filter(Boolean));
+    const spanNow = () => opts.span?.() ?? spanOf(track.clientWidth);
     self.start = () => {
-      span = spanOf(track.clientWidth);
+      span = spanNow();
       draw();
-      new ResizeObserver(() => { const next = spanOf(track.clientWidth); if (next !== span) { span = next; if (at === null) draw(); } }).observe(track);
+      new ResizeObserver(() => { const next = spanNow(); if (next !== span) { span = next; if (at === null) draw(); } }).observe(track);
     };
     return self;
   }
 
+  // ---- Rows that open in place ----
+  /** The lists whose 「查看其余 N 项」 was pressed, by name: each stays open through a redraw, and none folds again. */
+  const opened = new Set();
+  const SHOWN = 3;
+  /**
+   * Rows, three of them and then 「查看其余 N 项」, which opens the rest in place with the keyboard on the first row that was hidden, as the
+   * 指令 fold on the helper's card does.
+   */
+  function rowsInPlace(cls, items, row, name) {
+    const list = h("ul", { class: cls });
+    const fill = () => {
+      const all = opened.has(name) || items.length <= SHOWN;
+      list.replaceChildren(...(all ? items : items.slice(0, SHOWN)).map(row));
+      if (!all) list.append(h("li", {}, h("button", { type: "button", class: "bb-ask bb-more", onclick: () => {
+        opened.add(name);
+        fill();
+        list.children[SHOWN]?.querySelector("button")?.focus();
+      } }, h("span", {}, W.more(items.length - SHOWN)))));
+    };
+    fill();
+    return list;
+  }
+
+  // ---- Who settled a problem: cx's small head, the figure the board hands a page, standing still without its hands ----
+  let still, marks = 0;
+  function cxMark() {
+    const Cx = window.CxCharacter;
+    if (Cx === undefined || typeof Cx.mount !== "function") return undefined;
+    still ??= Cx.mount(document.createElement("div"), { size: Cx.MARK_W, state: "ready", motion: "still" }).element;
+    const drawn = still.cloneNode(true);
+    drawn.querySelector(".cx-hands")?.remove();
+    const own = `-who${++marks}`;
+    for (const named of drawn.querySelectorAll("[id]")) named.id += own;
+    for (const user of drawn.querySelectorAll("[mask], [clip-path]")) for (const key of ["mask", "clip-path"]) {
+      const ref = user.getAttribute(key);
+      if (ref !== null) user.setAttribute(key, ref.replace(/url\(#([^)]+)\)/, `url(#$1${own})`));
+    }
+    const box = Cx.BODY_BOX;
+    if (box) drawn.setAttribute("viewBox", `${box.x} ${box.y} ${box.w} ${box.h}`);
+    for (const one of ["width", "height", "style"]) drawn.removeAttribute(one);
+    drawn.setAttribute("aria-hidden", "true"); drawn.setAttribute("focusable", "false");
+    return h("span", { class: "bb-who", role: "img", "aria-label": "cx", title: "cx" }, drawn);
+  }
+
   // ---- The page ----
-  /** The head: the last check's time, yesterday's or an older day's where the computer was off since, and 编辑. */
+  /** The head: the last check's time, yesterday's or an older day's where the computer was off since. */
   function head() {
     const last = S.listings.flatMap((one) => one.checks.map((check) => check.at)).sort((a, b) => b - a)[0];
-    let line;
-    if (last !== undefined) {
-      const time = `${two(last.getHours())}:${two(last.getMinutes())}`;
-      const today = new Date(), yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
-      line = W.last(keyOf(last) === keyOf(today) ? time : keyOf(last) === keyOf(yesterday) ? W.yesterday(time) : `${md(last)} ${time}`);
-    }
+    if (last === undefined) return undefined;
+    const time = `${two(last.getHours())}:${two(last.getMinutes())}`;
+    const today = new Date(), yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+    const line = W.last(keyOf(last) === keyOf(today) ? time : keyOf(last) === keyOf(yesterday) ? W.yesterday(time) : `${md(last)} ${time}`);
     return h("div", { class: "bp-row bb-watch" }, h("span", { class: "bb-mark" }, icon(...CLOCK)),
-      h("div", { class: "bp-words" }, line === undefined ? undefined : h("p", { class: "bp-line" }, line)),
-      h("button", { type: "button", onclick: () => void board.draft(SAY.edit()).catch(() => {}) }, W.edit()));
+      h("div", { class: "bp-words" }, h("p", { class: "bp-line" }, line)));
   }
   function empty() {
     const cart = icon(...CART); cart.setAttribute("fill", "currentColor");
@@ -484,17 +609,60 @@
       h("button", { type: "button", class: "primary", onclick: () => void board.draft(SAY.start()).catch(() => {}) }, W.start()),
       h("p", { class: "bb-eg" }, W.example(SAY.rule())));
   }
-  /** The listings with a problem still open first, then the rest; past one marketplace, the rest under each marketplace's name. */
-  function listings(made) {
-    const waiting = (one) => one.problems.some((problem) => problem.done === undefined) && !one.gone;
-    const first = S.listings.filter(waiting), rest = S.listings.filter((one) => !waiting(one));
-    const markets = [...new Set(S.listings.map((one) => one.market))];
-    const list = (rows, apart) => h("ul", { class: "bb-rows" }, rows.map((one) => { const c = cardOf(one, apart ? marketName(one.market) : undefined); made.push(c); return h("li", {}, c.card); }));
-    if (markets.length < 2) return [list([...first, ...rest], false)];
-    const order = [...MARKETS.map(([key]) => key).filter((key) => markets.includes(key)), ...markets.filter((key) => !MARKETS.some(([one]) => one === key)).sort()];
-    return [first.length ? list(first, true) : undefined,
-      ...order.flatMap((key) => { const rows = rest.filter((one) => one.market === key); return rows.length ? [h("h2", { class: "bb-group" }, marketName(key)), list(rows, false)] : []; })].filter(Boolean);
+
+  // ---- Stores: one connected Amazon account each, as the skill keys them (`store`, and `stores.json` for Amazon's names) ----
+  /**
+   * The store a listing stands under: the one its file names (written only where a region holds two or more connections), else the one
+   * store whose Amazon names hold its marketplace (a region with one connection); none, or two such stores (a second connection in that
+   * region since its last check), and it stands under no store until its next check, so it is never drawn under a wrong one.
+   */
+  const storeOf = (L) => {
+    if (L.store !== undefined) return L.store;
+    const holding = [...S.stores].filter(([, one]) => one.names.has(L.market));
+    return holding.length === 1 ? holding[0][0] : undefined;
+  };
+  const marketsOf = (listings) => [...new Set(listings.map((one) => one.market))];
+  const byMarket = (a, b) => { const rank = (id) => { const k = MARKETS.findIndex(([key]) => key === id); return k < 0 ? MARKETS.length : k; }; return rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0); };
+  /** A store's name: Amazon's name in each of its marketplaces, side by side where they differ; before they are read, its marketplaces'. */
+  const storeName = (key, listings) => {
+    const markets = marketsOf(listings).sort(byMarket);
+    const names = S.stores.get(key)?.names;
+    const amazon = [...new Set(markets.map((one) => names?.get(one)).filter(Boolean))];
+    return (amazon.length > 0 ? amazon : markets.map(marketName)).join(w(", ", "、"));
+  };
+  const openOf = (L) => (L.gone ? [] : L.problems.filter((one) => one.done === undefined));
+  const worstOf = (listings) => listings.flatMap(openOf).map((one) => one.level).sort((a, b) => RANK[a] - RANK[b])[0];
+  const waitsFirst = (listings) => [...listings.filter((one) => openOf(one).length > 0), ...listings.filter((one) => openOf(one).length === 0)];
+
+  /** The days' figures of a set of listings: a day's figure is the mean of theirs that day, never 100 while one of them is under it. */
+  function totalOf(listings) {
+    const days = new Set(listings.flatMap((one) => [...one.shares.keys()]));
+    const shares = new Map([...days].map((key) => [key, meanOf(listings.map((one) => one.shares.get(key) ?? null)) ?? null]).filter(([, v]) => v !== null));
+    return { file: "all", asin: "", market: "", name: W.all(), gone: false, shares, problems: [], checks: [] };
   }
+  /** The mean of a set of listings over the last `span` days, never 100 while one figure in it is under it. */
+  function spanMean(listings, span) {
+    const today = new Date(); today.setHours(12, 0, 0, 0);
+    const keys = Array.from({ length: span }, (_, n) => { const d = new Date(today); d.setDate(d.getDate() - n); return keyOf(d); });
+    return meanOf(listings.flatMap((one) => keys.map((key) => one.shares.get(key) ?? null)));
+  }
+
+  /** A problem's row, open or handled: its mark, its name, cx's line where cx settled it, where it is and when; a press opens its card in the Inbox. */
+  function line(problem, where) {
+    const handled = problem.done !== undefined;
+    const how = !handled ? undefined : problem.done === "dismissed" ? W.dismissed() : W.how(problem.done);
+    const when = !handled ? undefined : problem.doneAt === undefined ? how : W.at(how, md(problem.doneAt));
+    const by = problem.byCx ? cxMark() : undefined;
+    const under = [where, when].filter(Boolean);
+    return h("li", {}, h("button", { type: "button", class: "bb-ask", onclick: () => showCard(problem) },
+      foot(kindOf(problem)),
+      h("span", { class: "bb-line-words" },
+        h("span", { dir: "auto" }, problem.title),
+        problem.did ? h("span", { class: "bb-did", dir: "auto" }, problem.did) : undefined,
+        under.length ? h("span", { class: "bb-under" }, ...(by && when ? [where ? `${where}${dot}` : "", by, when] : [under.join(dot)])) : undefined),
+      icon(ON)));
+  }
+
   function draw() {
     current?.hide(false);
     current = undefined;
@@ -502,7 +670,79 @@
     if (S.listings.length === 0) { page.classList.remove("bb-room"); page.replaceChildren(empty()); return; }
     const made = [];
     page.classList.add("bb-room");
-    page.replaceChildren(head(), ...listings(made));
+    const all = S.listings;
+    const keys = [...new Set(all.map(storeOf).filter(Boolean))];
+    const many = keys.length >= 2;
+    const nameOf = new Map(keys.map((key) => [key, storeName(key, all.filter((one) => storeOf(one) === key))]));
+    // Two stores whose names read the same (one brand in two regions): each adds the marketplaces of its own listings, as its cards name them.
+    const plain = new Map(nameOf);
+    for (const key of keys) if (keys.some((other) => other !== key && plain.get(other) === plain.get(key)))
+      nameOf.set(key, `${nameOf.get(key)}${dot}${marketsOf(all.filter((one) => storeOf(one) === key)).sort(byMarket).map(marketName).join(w(", ", "、"))}`);
+    const apart = (L) => marketsOf(all.filter((one) => (many ? storeOf(one) === storeOf(L) : true))).length > 1;
+    const whereOf = (L) => [many && storeOf(L) !== undefined ? nameOf.get(storeOf(L)) : undefined, apart(L) || (many && storeOf(L) === undefined) ? marketName(L.market) : undefined].filter(Boolean).join(dot) || undefined;
+
+    // The board's own card: the three figures, the strip of every listing together, and the problems still open.
+    const shareFigure = h("dd", {}, "—");
+    const figure = (name, value) => h("div", { class: "bp-figure" }, h("dt", {}, name), value);
+    const openOnes = all.flatMap((L) => openOf(L).map((problem) => ({ problem, L }))).sort((a, b) => RANK[a.problem.level] - RANK[b.problem.level] || b.problem.at - a.problem.at);
+    const pcts = [];
+    const total = cardOf(totalOf(all), undefined, { total: true, onMean: (mean, span) => {
+      shareFigure.textContent = mean === undefined ? "—" : `${mean}%`;
+      for (const [listings, pct] of pcts) { const v = spanMean(listings, span); pct.textContent = v === undefined ? "—" : `${v}%`; }
+    } });
+    made.push(total);
+    const sum = h("section", { class: "entry bb-sum", "aria-label": "Buy Box" },
+      h("dl", { class: "bp-figures" }, figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, String(all.filter((one) => !one.gone).length))), figure(W.todo(), h("dd", {}, String(openOnes.length)))),
+      total.card,
+      openOnes.length ? rowsInPlace("bb-lines", openOnes, ({ problem, L }) => line(problem, whereOf(L)), "sum") : undefined);
+
+    // The listings: past one store, each store's under its head, folded; a file not yet under a store under its marketplace's name.
+    const cards = (listings, where, box) => { box.replaceChildren(...waitsFirst(listings).map((one) => { const c = cardOf(one, where(one)); made.push(c); return h("li", {}, c.card); })); };
+    const market = (L) => (apart(L) ? marketName(L.market) : undefined);
+    const parts = [];
+    if (!many) {
+      const box = h("ul", { class: "bb-rows" });
+      cards(all, market, box);
+      parts.push(box);
+    } else {
+      const stores = keys.map((key) => ({ key, name: nameOf.get(key), listings: all.filter((one) => storeOf(one) === key) }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      const section = h("section", { class: "bb-stores" });
+      for (const [k, store] of stores.entries()) {
+        const id = `bb-store-${k}`, isOpen = opened.has(`store:${store.key}`);
+        const box = h("ul", { class: "bb-rows", id, hidden: !isOpen });
+        const pct = h("span", { class: "bb-fold-pct" }, "—");
+        pcts.push([store.listings, pct]);
+        const worst = worstOf(store.listings);
+        const toggle = h("button", { type: "button", class: "bb-fold", "aria-expanded": String(isOpen), "aria-controls": id },
+          h("span", { class: "bb-fold-name" }, worst ? foot(worst) : undefined, h("span", { dir: "auto" }, store.name)), pct);
+        let filled = false;
+        const fill = () => { if (filled) return; filled = true; const before = made.length; cards(store.listings, market, box); for (const one of made.slice(before)) one.start(); };
+        toggle.addEventListener("click", () => {
+          const opening = box.hidden;
+          box.hidden = !opening;
+          toggle.setAttribute("aria-expanded", String(opening));
+          if (opening) { opened.add(`store:${store.key}`); fill(); } else opened.delete(`store:${store.key}`);
+        });
+        section.append(h("div", { class: "bb-store" }, h("h2", { class: "bb-fold-head" }, toggle), box));
+        if (isOpen) { filled = true; cards(store.listings, market, box); }
+      }
+      parts.push(section);
+      const loose = all.filter((one) => storeOf(one) === undefined);
+      for (const key of marketsOf(loose).sort(byMarket)) {
+        const box = h("ul", { class: "bb-rows" });
+        cards(loose.filter((one) => one.market === key), () => undefined, box);
+        parts.push(h("h2", { class: "bb-group" }, marketName(key)), box);
+      }
+    }
+
+    // What was handled, by cx or by the seller, the newest first.
+    const doneOnes = all.flatMap((L) => L.problems.filter((one) => one.done !== undefined).map((problem) => ({ problem, L })))
+      .sort((a, b) => (b.problem.doneAt ?? b.problem.at) - (a.problem.doneAt ?? a.problem.at));
+    const handled = h("section", { class: "bb-done", "aria-labelledby": "bb-done" }, h("h2", { class: "bp-head", id: "bb-done" }, W.done()),
+      doneOnes.length ? h("div", { class: "entry" }, rowsInPlace("bb-lines", doneOnes, ({ problem, L }) => line(problem, whereOf(L)), "done")) : h("p", { class: "board-empty" }, W.noneDone()));
+
+    page.replaceChildren(...[head(), sum, ...parts, handled].filter(Boolean));
     for (const one of made) one.start();
   }
   board.on("files", () => void load());

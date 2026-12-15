@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- The Buy Box page opens with the board's card: three figures (Buy Box 百分比 / Buy Box percentage, 守护中的 listing / Guarded listings, 待处理 / To do), the strip of every listing together (a day's figure is the mean of that day's figures, never 100 while one of them is under it), and the problems still open, three and then 查看其余 N 项 / View N more.
+- With two or more stores, each store's listings stand under its head, folded until pressed: Amazon's names for the store, side by side where its marketplaces' names differ, the mark of its worst open problem and its percentage. Two heads that would read the same add the marketplaces of their own listings. One store draws no head, and the marketplaces are no longer groups: each card names its own on its line where there are two or more.
+- 已处理 / Done lists what was settled, the newest first: what cx settled with its line of what it did and cx's mark, what the seller settled with how and when; 暂无已处理 / Nothing done yet when there is none.
+- Every 查看其余 opens the rest of its rows in place, the keyboard on the first of them; a problem's line still opens its card in the Inbox.
+- An 引用 / Quote key at the end of each listing's head puts the listing (its SKU, ASIN and marketplace) over the chat's box as a quote titled by its SKU and marketplace.
+- The head loses 编辑 / Edit.
+- A list the board refuses no longer draws the start: the page keeps what it drew and reads again 3 s later.
+- The `guard-instruction` skill: a store is one connected Amazon account; where the helper names a connection, a listing's file is `<word>~<marketplaceId>-<ASIN>.json` with `store`, and `stores.json` keeps Amazon's names for each store, read once. A check copies `doneAt` with `done`, and a problem the helper settled itself carries `by: "cx"` and `did` in the listing's file.
+
 ## 0.4.0
 
 - The guard's checks are a helper's, `buy-box` (`agents/buy-box.md`), which pi-subagents loads from the package's `pi-subagents` field. A check reads the listings its task names, a guard's ASINs or the whole store, and no other. Each guarded listing's `featured-offer.md` holds the seller's words; the helper's board directory is said in `CX_PERSON_FACTS`; a problem is one Inbox card and the listing's Buy Box file updated; the helper asks cx with `contact_supervisor`, `need_decision`, where the seller's words do not decide, and otherwise ends.
