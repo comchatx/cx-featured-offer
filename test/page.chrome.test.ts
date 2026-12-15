@@ -1,0 +1,224 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { join } from "node:path";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { chrome, chromeAt } from "./chrome.js";
+
+/*
+ * The Buy Box page as Chrome draws it, on the board's own asks carried over the network as production carries them: the tab's list and
+ * each file's read are the computer's, each taking a while, and a list may be refused (503, as `board_unreadable`). The kit and the
+ * theme's values are the ones the board hands a page. With `STILLS_DIR` set, every state is kept as a picture at the board's widths.
+ */
+
+const at = chromeAt();
+const LONG = 240_000;
+const ROOT = join(import.meta.dirname, "..");
+const US = "ATVPDKIKX0DER", CA = "A2EUQ1WTGCTBG2", MX = "A1AM78C64UM0Y8";
+
+const pad = (n: number): string => String(n).padStart(2, "0");
+const day = (n: number, hour = 12): Date => { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(hour, 0, 0, 0); return d; };
+const dateKey = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const cardName = (d: Date, market: string, asin: string): string =>
+  `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}-${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00-buybox-${market.toLowerCase()}-${asin.toLowerCase()}.md`;
+const hourKey = (d: Date): string => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}`;
+type Problem = { at: Date; level: number; title: string; done?: string; doneAt?: Date; by?: string; did?: string };
+type Files = Map<string, string>;
+function listing(files: Files, asin: string, market: string, sku: string, given: { store?: string; low?: number; problems?: Problem[] } = {}): void {
+  const problems = given.problems ?? [];
+  const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [dateKey(day(n + 1)), n % 11 === 3 ? (given.low ?? 72) : 100]));
+  files.set(`${given.store ? `${given.store}~` : ""}${market}-${asin}.json`, JSON.stringify({
+    asin, marketplace: market, sku, inbox: "inbox", ...(given.store ? { store: given.store } : {}), shares,
+    problems: problems.map((one) => cardName(one.at, market, asin)),
+    cards: Object.fromEntries(problems.map((one) => [cardName(one.at, market, asin), { level: one.level, title: one.title, ...(one.done ? { done: one.done } : {}),
+      ...(one.doneAt ? { doneAt: one.doneAt.toISOString() } : {}), ...(one.by ? { by: one.by } : {}), ...(one.did ? { did: one.did } : {}) }])),
+    checks: Object.fromEntries([1, 2, 3].map((h) => [hourKey(day(0, 8 + h)), { won: h !== 2, by: h !== 2 ? "Example Shop" : "Example Outlet" }])),
+  }));
+}
+/** Every seller, store, ASIN and line here is invented. */
+const WORLDS: Record<string, () => Files> = {
+  stores: () => {
+    const files: Files = new Map();
+    files.set("stores.json", JSON.stringify({ "c-exampna1": { region: "na", names: { [US]: "Example Home", [CA]: "Example Home", [MX]: "Example Casa" } }, "c-exampna2": { region: "na", names: { [US]: "Second Example" } }, fe: { region: "fe", names: { A1VC38T7YXB528: "Example Japan" } } }));
+    listing(files, "B0EXAMPLE1", US, "YM-10-BLU", { store: "c-exampna1", low: 64, problems: [
+      { at: day(0, 9), level: 3, title: "Another seller holds YM-10-BLU's Buy Box on Amazon.com since 09:00" },
+      { at: day(2, 15), level: 2, title: "YM-10-BLU's price is 4% above the Buy Box", done: "read", doneAt: day(2, 16), by: "cx", did: "Price changed from $26.99 to $25.79; Buy Box back at 16:00." },
+    ] });
+    listing(files, "B0EXAMPLE2", CA, "YM-6-PUR", { store: "c-exampna1", problems: [{ at: day(1, 10), level: 2, title: "YM-6-PUR's stock is low on Amazon.ca" }] });
+    listing(files, "B0EXAMPLE3", MX, "YM-8-RED", { store: "c-exampna1" });
+    listing(files, "B0EXAMPLE1", US, "SE-1", { store: "c-exampna2", problems: [
+      { at: day(4, 9), level: 3, title: "SE-1 lost the Buy Box to Amazon", done: "answered", doneAt: day(4, 11) },
+      { at: day(6, 9), level: 2, title: "SE-1's shipping is slower than the winner's", done: "dismissed", doneAt: day(6, 12) },
+    ] });
+    listing(files, "B0EXAMPLE4", US, "SE-2", { store: "c-exampna2", problems: [{ at: day(3, 9), level: 2, title: "SE-2 shared the Buy Box", done: "read", doneAt: day(3, 18) }] });
+    listing(files, "B0EXAMPLE5", "A1VC38T7YXB528", "JP-1", { problems: [{ at: day(0, 7), level: 2, title: "JP-1's Buy Box is held by another seller", }] });
+    listing(files, "B0EXAMPLE6", "A1VC38T7YXB528", "JP-2", { problems: [{ at: day(5, 7), level: 2, title: "JP-2 back after a lower price", done: "read", doneAt: day(5, 9), by: "cx", did: "Price lowered by 3%; Buy Box back at 09:00." }] });
+    return files;
+  },
+  one: () => {
+    const files: Files = new Map();
+    listing(files, "B0EXAMPLE1", US, "YM-10-BLU", { low: 64, problems: [{ at: day(0, 9), level: 3, title: "Another seller holds YM-10-BLU's Buy Box on Amazon.com since 09:00" }] });
+    listing(files, "B0EXAMPLE2", US, "YM-6-PUR");
+    return files;
+  },
+  empty: () => new Map(),
+  /** Two stores whose Amazon names read the same: each head adds its own listings' marketplaces. */
+  same: () => {
+    const files: Files = new Map();
+    files.set("stores.json", JSON.stringify({ na: { region: "na", names: { [US]: "Example Home" } }, eu: { region: "eu", names: { A1PA6795UKMFR9: "Example Home" } } }));
+    listing(files, "B0EXAMPLE1", US, "YM-10-BLU", { problems: [{ at: day(0, 9), level: 2, title: "YM-10-BLU's price is above the Buy Box" }] });
+    listing(files, "B0EXAMPLE1", "A1PA6795UKMFR9", "YM-10-DE");
+    return files;
+  },
+};
+
+/** The computer as the page meets it through the board: list and read take a while, and a list may be refused. */
+const box = { files: new Map() as Files, listMs: 0, readMs: 0, listFails: false, lists: 0 };
+const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+const json = (response: ServerResponse, status: number, body: unknown) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+
+const THEME = JSON.parse(readFileSync(join(import.meta.dirname, "theme.json"), "utf8")) as Record<"light" | "dark", Record<string, string>>;
+const KIT = join(ROOT, "node_modules", "@comchatx", "cx-board", "kit");
+const kitCss = readFileSync(join(KIT, "kit.css"), "utf8"), kitJs = readFileSync(join(KIT, "kit.js"), "utf8");
+const bridge = (locale: string, theme: "light" | "dark") => `<script>
+(() => {
+  document.documentElement.dataset.locale = ${JSON.stringify(locale)};
+  document.documentElement.dataset.theme = ${JSON.stringify(theme)};
+  const asked = async (path) => {
+    const answer = await fetch(path, { cache: "no-store" });
+    if (!answer.ok) { const body = await answer.json().catch(() => ({})); throw new Error(body.error ?? "unreadable"); }
+    return answer;
+  };
+  window.shown = []; window.quoted = [];
+  window.cxBoard = {
+    context: { locale: ${JSON.stringify(locale)}, theme: ${JSON.stringify(theme)} },
+    on: () => {},
+    list: () => asked("/box/list").then((one) => one.json()),
+    read: (file) => asked("/box/read?file=" + encodeURIComponent(file)).then((one) => one.text()),
+    show: async (tab, at) => { window.shown.push([tab, at]); },
+    quote: async (given) => { window.quoted.push(given); return "quoted"; },
+    draft: async () => "drafted",
+  };
+})();
+</script><style>:root { ${Object.entries(THEME[theme]).map(([name, value]) => `${name}: ${value};`).join(" ")} } body { margin: 0; padding: 16px; background: var(--ground); color: var(--ink); }</style><style>${kitCss}</style><script>${kitJs}</script>`;
+
+let server: Server;
+let address = "";
+async function served(request: IncomingMessage, response: ServerResponse, html: string): Promise<void> {
+  const url = new URL(request.url ?? "/", "http://production.invalid");
+  if (url.pathname === "/") {
+    const page = html.replace('<body class="kit">', `<body class="kit">${bridge(url.searchParams.get("lang") ?? "en", url.searchParams.get("theme") === "dark" ? "dark" : "light")}`);
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page);
+    return;
+  }
+  if (url.pathname === "/box/list") {
+    box.lists += 1;
+    await pause(box.listMs);
+    if (box.listFails) { json(response, 503, { error: "board_unreadable" }); return; }
+    json(response, 200, [...box.files.keys()].map((file) => ({ file, modified: 1, size: 1 })));
+    return;
+  }
+  if (url.pathname === "/box/read") {
+    await pause(box.readMs);
+    const text = box.files.get(url.searchParams.get("file") ?? "");
+    if (text === undefined) { json(response, 404, { error: "no_file" }); return; }
+    response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(text);
+    return;
+  }
+  json(response, 404, { error: "no_route" });
+}
+beforeAll(async () => {
+  const html = readFileSync(join(ROOT, "page", "buybox.html"), "utf8");
+  server = createServer((request, response) => { void served(request, response, html); });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  address = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+});
+afterAll(async () => { server.closeAllConnections(); await new Promise((done) => server.close(done)); });
+
+type Drawn = { empty: boolean; cards: number; figures: string[]; heads: string[]; done: number; wide: boolean };
+const DRAWN = `(() => ({
+  empty: document.querySelector(".bb-empty") !== null,
+  cards: document.querySelectorAll("article.bb-card").length,
+  figures: [...document.querySelectorAll(".bb-sum dd")].map((one) => one.textContent),
+  heads: [...document.querySelectorAll(".bb-fold .bb-fold-name")].map((one) => one.textContent),
+  done: document.querySelectorAll(".bb-done .bb-lines > li").length,
+  wide: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+}))()`;
+type Browser = Awaited<ReturnType<typeof chrome>>;
+async function settled(browser: Browser): Promise<Drawn> {
+  let last = await browser.evaluate<Drawn>(DRAWN);
+  for (let n = 0; n < 60 && !last.empty && last.figures.length === 0; n++) { await pause(250); last = await browser.evaluate<Drawn>(DRAWN); }
+  await pause(300);
+  return browser.evaluate<Drawn>(DRAWN);
+}
+
+/** The board's widths: its first, the narrowest it is dragged to, a phone, and 全屏. */
+const WIDTHS = [384, 288, 390, 1031] as const;
+
+it.skipIf(at === undefined)("every state at the board's widths, zh and en, light and dark: nothing wider than the page; a store folded until pressed", async () => {
+  const dir = process.env["STILLS_DIR"];
+  if (dir) mkdirSync(dir, { recursive: true });
+  box.listMs = 0; box.readMs = 0; box.listFails = false;
+  for (const world of ["stores", "same", "one", "empty"] as const) {
+    box.files = WORLDS[world]!();
+    for (const width of WIDTHS) {
+      const browser = await chrome(at!, width, 900);
+      try {
+        for (const lang of ["zh", "en"]) for (const theme of ["light", "dark"]) {
+          await browser.open(`${address}?lang=${lang}&theme=${theme}`);
+          const drawn = await settled(browser);
+          expect(drawn.wide, `${world} ${width} ${lang} ${theme}`).toBe(false);
+          if (world === "empty") expect(drawn.empty).toBe(true);
+          else expect(drawn.figures).toHaveLength(3);
+          if (world === "same") expect(drawn.heads).toEqual(lang === "zh" ? ["Example Home · A1PA6795UKMFR9", "Example Home · 美国站"] : ["Example Home · A1PA6795UKMFR9", "Example Home · United States"]);
+          if (world === "stores") {
+            // Each row's arrow stands at its row's right edge, one column down a card.
+            const edges = await browser.evaluate<number[][]>(`[".bb-sum", ".bb-done"].map((box) => [...new Set([...document.querySelectorAll(box + " .bb-prob > svg.icon")].map((one) => Math.round(one.getBoundingClientRect().right)))])`);
+            expect(edges.map((one) => one.length), `${width} ${lang} ${theme}`).toEqual([1, 1]);
+            expect(drawn.heads).toHaveLength(3);
+            expect(drawn.cards).toBe(0);
+          }
+          if (dir) await browser.shot(join(dir, `${world}-${width}-${lang}-${theme}.png`));
+          if (dir && world === "stores" && width === 384 && lang === "zh" && theme === "light") {
+            // What a store head's name and a problem's row are drawn in, for the copy list against the sheet's.
+            writeFileSync(join(dir, "type.json"), JSON.stringify(await browser.evaluate(`Object.fromEntries([".bb-fold", ".bb-fold-pct", ".bb-sum .bb-prob", ".bb-done .bb-prob", ".bb-under", ".bb-did"].map((one) => {
+              const style = getComputedStyle(document.querySelector(one));
+              return [one, { size: style.fontSize, weight: style.fontWeight, leading: style.lineHeight, padding: style.padding, family: style.fontFamily.split(",")[0] }];
+            }))`), null, 2));
+          }
+          if (world === "stores") {
+            await browser.evaluate(`document.querySelector(".bb-fold").click(); document.querySelector(".bb-sum .bb-more, .bb-done .bb-more")?.click(); document.querySelector(".bb-done .bb-more")?.click();`);
+            await pause(300);
+            const opened = await browser.evaluate<Drawn>(DRAWN);
+            expect(opened.cards).toBeGreaterThan(0);
+            expect(opened.wide, `${world} opened ${width} ${lang} ${theme}`).toBe(false);
+            if (dir) await browser.shot(join(dir, `${world}-opened-${width}-${lang}-${theme}.png`));
+            // A pressed day: the first card with a problem, its last day with one, the day card open under it, inside the frame.
+            const day = await browser.evaluate<{ left: number; right: number } | null>(`(() => { const one = [...document.querySelectorAll("article.bb-card .bb-block[data-p]")].at(-1); if (!one) return null; one.scrollIntoView({ block: "center" }); one.focus(); const tip = document.querySelector(".bb-tip2:not([hidden])"); if (!tip) return null; const r = tip.getBoundingClientRect(); return { left: r.left, right: r.right }; })()`);
+            expect(day, `${width} ${lang} ${theme}`).not.toBeNull();
+            expect(day!.left >= 0 && day!.right <= width, `${width} ${lang} ${theme}`).toBe(true);
+            if (dir) await browser.shot(join(dir, `${world}-day-${width}-${lang}-${theme}.png`));
+          }
+        }
+      } finally { await browser.close(); }
+    }
+  }
+}, LONG);
+
+it.skipIf(at === undefined)("production's timings: a list refused for 10 s draws no start and nothing else, and once the board answers the page draws the tab", async () => {
+  box.files = WORLDS["one"]!();
+  box.listMs = 1500; box.readMs = 300; box.listFails = true; box.lists = 0;
+  const browser = await chrome(at!, 384, 900);
+  try {
+    await browser.open(`${address}?lang=zh`);
+    const seen: Drawn[] = [];
+    const began = Date.now();
+    const mended = pause(10_000).then(() => { box.listFails = false; });
+    while (Date.now() - began < 16_000) { seen.push(await browser.evaluate<Drawn>(DRAWN)); await pause(500); }
+    await mended;
+    expect(seen.some((one) => one.empty)).toBe(false);
+    expect(seen.at(-1)!.cards).toBe(2);
+    // One read again every 3 s after each refusal, no faster: about 10 s of refusals, each list taking 1.5 s.
+    expect(box.lists).toBeGreaterThanOrEqual(3);
+    expect(box.lists).toBeLessThanOrEqual(5);
+  } finally { await browser.close(); }
+}, LONG);

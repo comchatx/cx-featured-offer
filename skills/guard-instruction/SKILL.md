@@ -56,13 +56,20 @@ The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
   - `shares` maps a date to the listing's `buyBoxPercentage` for that one day in that marketplace, from Amazon's Sales and Traffic report.
   - `inbox` is the Inbox's directory the cards are in, as the `cx-board-tasks` skill names it; the tab opens a problem's card there.
   - `problems` names each of the listing's Inbox cards by its file name in that directory, the oldest first.
-  - `cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, written in the same step as the card, and its `done` once the card has one.
-  - At each check, for each open card, its `level`, `title` and `done` as the card in the Inbox's directory holds them are copied into `cards`.
+  - `cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, written in the same step as the card, and its `done` and `doneAt` once the card has them.
+  - At each check, for each open card, its `level`, `title`, `done` and `doneAt` as the card in the Inbox's directory holds them are copied into `cards`.
+  - A problem the helper settled itself is one where a change it made has the seller's own offer holding the Buy Box again, at the check that made the change or a later one. In the same step the helper writes `done: read` and `doneAt` into its Inbox card, and into its entry in `cards` `done`, `doneAt`, `by: "cx"` and `did`, one line in the seller's language of what it changed and when the Buy Box came back. The Inbox card gets no `by`: there `by` is the id of the person who marked it. A `done` in `cards` with no `by` is the seller's.
   - `checks` maps the UTC hour of each check, as `YYYY-MM-DDTHH`, to what it found: `won`, whether the seller's own offer held the Buy Box, and `by`, the name of the seller whose offer held it.
   - `checks` keeps the same days as `shares` and no older ones.
   - `sku` is the seller's SKU for the listing, where it is known; `gone: true` is written once the listing is no longer in the seller's store.
   - A check adds to the file: `inbox`, a date's share, its own hour in `checks`, and the name of each card it writes for the listing, with that card's entry in `cards`.
-  - The board's Buy Box tab draws each listing from its file alone: the share by day, the hours, and each problem's level, title and `done`.
+  - The board's Buy Box tab draws each listing from its file alone: the share by day, the hours, and each problem's level, title, `done`, `doneAt`, `by` and `did`; and each listing under its store, from `store` and `stores.json`.
+- **A store is one connected Amazon account.**
+  - The gate carries a call to a region's origin on that region's one connection. Where the region holds two or more, a call that names none is refused `key_required`, and the refusal names each connection by its word, with Amazon's store names and countries; a call names one in the `x-cx-store` header, as `cx-amazon-sp-api`'s skill says.
+  - Where the helper named a connection, the listing's file is `<word>~<marketplaceId>-<ASIN>.json` and holds `"store": "<word>"`. So two stores selling one ASIN in one marketplace are two files.
+  - Where the region's one connection carried the call, the file is `<marketplaceId>-<ASIN>.json`, with no `store`.
+  - A file with no `store` in a region where the helper now names a connection is written under its keyed name at that listing's next check, and the file with no `store` is removed.
+  - `stores.json`, in the same folder, holds each store's names as Amazon gives them: under the store's word, or under its region (`na`, `eu` or `fe`) where the region holds one connection, `{"region":"na","names":{"ATVPDKIKX0DER":"<Amazon's store name>"}}`. The names are Amazon's `GET /sellers/v1/marketplaceParticipations`, read with that store's connection, for a store not yet in the file; a store already there keeps them. The file holds a region's own entry or that region's words, never both: once a region has a word, its region entry goes.
   - The board draws each Markdown file of a folder as a card (the `cx-board` skill); a `.json` file is not one.
 
 ## What each source gives

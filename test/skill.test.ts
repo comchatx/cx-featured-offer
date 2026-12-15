@@ -113,10 +113,23 @@ it("as a lint, not as the facts: the skill picks no source, orders no step and s
   expect(skill.replace(/"[^"]*"/g, "")).not.toMatch(/\b(must|should|prefer|recommend|first check|then ask|ask the seller|every \d+ (minutes|hours))\b/i);
 });
 
-it("the listing's file holds what the board's Buy Box tab draws: each problem's level, title and done beside its name, and the checks by hour for the days of the shares", () => {
-  says("`cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, written in the same step as the card, and its `done` once the card has one.");
-  says("At each check, for each open card, its `level`, `title` and `done` as the card in the Inbox's directory holds them are copied into `cards`.");
+it("the listing's file holds what the board's Buy Box tab draws: each problem's level, title, done and doneAt beside its name, and the checks by hour for the days of the shares", () => {
+  says("`cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, written in the same step as the card, and its `done` and `doneAt` once the card has them.");
   says("`checks` maps the UTC hour of each check, as `YYYY-MM-DDTHH`, to what it found:");
   says("`checks` keeps the same days as `shares` and no older ones.");
   says("The board's Buy Box tab draws each listing from its file alone:");
+});
+
+it("a store is one connected Amazon account: a listing's file names it only where the helper named a connection, and stores.json keeps Amazon's names, read once", () => {
+  says("**A store is one connected Amazon account.**");
+  says("Where the helper named a connection, the listing's file is `<word>~<marketplaceId>-<ASIN>.json` and holds `\"store\": \"<word>\"`. So two stores selling one ASIN in one marketplace are two files.");
+  says("Where the region's one connection carried the call, the file is `<marketplaceId>-<ASIN>.json`, with no `store`.");
+  says("The names are Amazon's `GET /sellers/v1/marketplaceParticipations`, read with that store's connection, for a store not yet in the file; a store already there keeps them.");
+  says("The file holds a region's own entry or that region's words, never both");
+});
+
+it("已处理's facts: a check copies doneAt with done, and a problem the helper settled itself carries by and did in the listing's file, not by in the Inbox card", () => {
+  says("At each check, for each open card, its `level`, `title`, `done` and `doneAt` as the card in the Inbox's directory holds them are copied into `cards`.");
+  says("into its entry in `cards` `done`, `doneAt`, `by: \"cx\"` and `did`");
+  says("The Inbox card gets no `by`: there `by` is the id of the person who marked it. A `done` in `cards` with no `by` is the seller's.");
 });

@@ -12,6 +12,10 @@
   the ones the helper copied beside its name in the listing's file, which it brings up to date at each check; a problem's line opens its
   card in the Inbox, in the folder the listing's file names as `inbox`. Its parts are status pages' (status.claude.com's strip and label,
   Better Stack's row, cells and feet) and GitHub's contribution graph's keyboard.
+  Above the listings stands the board's card: three figures (the Buy Box percentage of every listing together, how many are guarded, how
+  many problems are open), the strip of every listing together and the problems still open. Past one store, each store's listings stand
+  under its head, folded (a store is one connected Amazon account: `store` in a file, Amazon's names in `stores.json`). Under them,
+  已处理: what was settled, by cx (its line of what it did, cx's mark) or by the seller. Every 查看其余 opens its rows in place.
 -->
 <style>
   body.kit { container-type: inline-size; }
@@ -34,17 +38,24 @@
   .bb-eg { max-width: 24rem; margin: 0; color: var(--quiet); font-size: var(--size-small); line-height: var(--leading-small); }
 
   /* The board sizes a page's frame to the page, so the label under the last card's strip needs room inside it. */
+  /* The page no wider than the sheet's, 66rem, centred in a wider frame. */
+  #page.kit-page { max-width: 66rem; margin-inline: auto; }
   .kit-page.bb-room { padding-bottom: calc(var(--space-7) + 3 * var(--space-8)); }
-  .bb-card { --bb-full: var(--act); --bb-low: var(--line); display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) var(--space-5) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
-  .bb-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 0; min-height: var(--space-7); }
+  .bb-card { --bb-full: var(--act); --bb-low: var(--line); display: flex; flex-direction: column; gap: 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
+  .bb-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); min-width: 0; min-height: var(--space-7); }
+  .bs-name { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: var(--space-2); padding-top: calc((var(--space-7) - 1lh) / 2); font-size: var(--size-body); line-height: var(--leading-small); }
+  .bs-name > .bs-icon { margin-top: calc((1lh - 18px) / 2); }
+  .bb-card .bb-name { line-height: var(--leading-small); }
+  .bb-card > .bb-line { margin-top: var(--space-2); }
+  .bb-days { margin-top: var(--space-3); }
   .bb-title { min-width: 0; display: flex; align-items: baseline; gap: var(--space-3); }
-  .bb-end { flex: none; display: inline-flex; align-items: center; gap: var(--space-4); }
+  .bb-end { flex: none; display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--space-7); }
   .bb-at { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ink); font-size: var(--size-small); line-height: var(--leading-small); font-variant-numeric: tabular-nums; }
   .bb-at:empty { display: none; }
   .bb-pct { flex: none; color: var(--ink); font-size: var(--size-small); line-height: var(--leading-small); text-align: end; font-variant-numeric: tabular-nums; }
   .bb-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--space-7); height: var(--space-7); padding: 0; border: none; border-radius: var(--radius-small); background: none; color: var(--quiet); }
   .bb-icon > svg { width: var(--space-6); height: var(--space-6); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .bb-track { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+  .bb-track { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
   .bb-blocks { --n: 30; display: flex; column-gap: 1px; height: var(--space-8); margin: 0; padding: 0; list-style: none; }
   .bb-blocks > li { flex: 1 1 0; min-width: 0; display: flex; }
   .bb-blocks > li:first-child > .bb-block { border-radius: var(--radius-small) 0 0 var(--radius-small); }
@@ -63,36 +74,78 @@
   .bb-card .bb-block:hover:not(:disabled) { background: var(--bb-full); }
   .bb-card .bb-block:where([data-v="part"]):hover:not(:disabled) { background: color-mix(in oklab, var(--bb-full) calc(var(--t) * 100%), var(--bb-low)); }
   .bb-card .bb-block:where([data-v="none"]):hover:not(:disabled) { background: repeating-linear-gradient(-45deg, var(--line) 0 1px, transparent 1px 4px), var(--raised); }
-  .bb-card .bb-block:is(:focus-visible, [data-open], [data-lit]):not(:disabled) { background: var(--ink); box-shadow: none; }
-  .bb-card .bb-block:is(:focus-visible, [data-open], [data-lit])::after { display: none; }
+  .bb-card .bb-block:is(:focus-visible, [data-open]):not(:disabled) { background: var(--ink); box-shadow: none; }
+  .bb-card .bb-block:is(:focus-visible, [data-open])::after { display: none; }
   .bb-foot { --bb-foot-h: var(--space-4); flex: none; display: inline-block; width: var(--space-4); height: var(--bb-foot-h); background: var(--bb-foot); }
   .bb-foot[data-p="now"] { --bb-foot-h: var(--space-6); }
-  .bb-span { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--quiet); font-size: var(--size-caption); line-height: var(--leading-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .bb-asks { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-  .bb-asks > li { display: flex; }
-  .bb-asks .bb-more { padding-left: calc(2 * var(--space-2) + var(--space-3)); }
-  .bb-ask { align-self: flex-start; max-width: 100%; display: inline-flex; align-items: baseline; gap: var(--space-2); margin: 0 calc(-1 * var(--space-2)); padding: 0 var(--space-2); border: none; border-radius: var(--radius-small); background: none; color: var(--act); font-size: var(--size-small); line-height: var(--leading-small); text-align: start; cursor: pointer; }
-  .bb-ask > span { overflow-wrap: anywhere; text-wrap: pretty; }
-  .bb-ask > svg { flex: none; align-self: center; width: var(--space-5); height: var(--space-5); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .bb-ask > .bb-foot, .bb-tip-link > .bb-foot { align-self: flex-start; margin-top: calc((1lh - var(--bb-foot-h)) / 2); }
-  .bb-card :is(.bb-ask, .bb-icon, .bb-tip-link, .bb-tip-x):hover:not(:disabled) { background: var(--float-hover); color: inherit; }
+  .bb-span { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--quiet); margin: 0 var(--space-2); font-size: var(--size-small); line-height: var(--leading-glyph); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bb-card :is(.bb-icon, .bb-tip-link):hover:not(:disabled) { background: var(--float-hover); color: inherit; }
   /* The label over a block, as the kit draws its own (`.cx-tip`), but one a pointer can go into: its links are pressed in it. */
   .bb-tip2 { position: fixed; z-index: 5; left: 0; top: 0; max-width: min(20rem, calc(100vw - 8px)); padding: var(--space-3) var(--space-4); border: 1px solid var(--float-edge); border-radius: var(--radius); background: var(--raised); color: var(--ink); font-size: var(--size-small); line-height: var(--leading-small); box-shadow: var(--float-shadow); }
   .bb-tip2[hidden] { display: none; }
-  .bb-tip2[data-side]::before, .bb-tip2[data-side]::after { content: ""; position: absolute; width: 0; height: 0; border-style: solid; border-color: transparent; }
-  .bb-tip2[data-side]::before { left: calc(var(--arrow) - 7px); }
-  .bb-tip2[data-side]::after { left: calc(var(--arrow) - 6px); }
-  .bb-tip2[data-side="under"]::before { top: -8px; border-width: 0 7px 7px; border-bottom-color: var(--float-edge); }
-  .bb-tip2[data-side="under"]::after { top: -6px; border-width: 0 6px 6px; border-bottom-color: var(--raised); }
-  .bb-tip2[data-side="over"]::before { bottom: -8px; border-width: 7px 7px 0; border-top-color: var(--float-edge); }
-  .bb-tip2[data-side="over"]::after { bottom: -6px; border-width: 6px 6px 0; border-top-color: var(--raised); }
   .bb-tip-head { margin: 0; font-variant-numeric: tabular-nums; }
+  .bb-tip2[data-form="bs"] { width: min(25rem, calc(100vw - 2 * var(--space-4))); max-width: none; padding: var(--space-3); }
+  .bs-tip-date { padding: var(--space-2); color: var(--quiet); font-size: var(--size-caption); line-height: var(--leading-glyph); }
+  .bs-tip-rule { height: 0; margin: var(--space-3) calc(-1 * var(--space-3)); border: none; border-top: 1px solid color-mix(in oklab, var(--line) 50%, transparent); }
+  .bb-tip-list.bs-tip-list { gap: 0; margin: 0; }
+  .bb-tip-link.bs-tip-row { justify-content: space-between; align-items: flex-start; gap: var(--space-4); width: 100%; margin: 0; padding: var(--space-4); border-radius: var(--radius); }
+  .bs-tip-left { min-width: 0; display: flex; align-items: flex-start; gap: var(--space-2); }
+  .bs-tip-left > .bs-icon, .bs-tip-state > .bs-icon { margin-top: calc((1lh - 18px) / 2); }
+  .bs-tip-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+  .bs-tip-end { flex: none; color: var(--quiet); font-size: var(--size-caption); line-height: calc(var(--size-small) * var(--leading-small)); white-space: nowrap; }
+  /* The board's own strip's day card says the date and the figure alone: as wide as its line. */
+  .bb-total > .bb-tip2[data-form="bs"] { width: auto; white-space: nowrap; }
+  .bs-tip-state { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; padding: var(--space-4); color: var(--ink); }
   .bb-tip-list { display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
   .bb-tip-link { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 calc(-1 * var(--space-2)); padding: var(--space-1) var(--space-2); border: none; border-radius: var(--radius-small); background: none; color: var(--act); font-size: var(--size-small); line-height: var(--leading-small); text-align: start; cursor: pointer; }
-  .bb-tip-words { min-width: 0; display: flex; flex-direction: column; }
-  .bb-tip-words > span[dir] { overflow-wrap: anywhere; text-wrap: pretty; }
-  .bb-tip-done { margin-top: var(--space-2); color: var(--quiet); font-size: var(--size-caption); line-height: var(--leading-small); }
-  .bb-tip-x { float: right; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0 var(--space-3); }
+
+  /* The board's own card, as the sheet's (guard.js `.gd-sum`): the kit's count, the strip of every listing together under it, then the
+     problems still open. */
+  .bb-sum { --bb-full: var(--act); --bb-low: var(--line); padding-bottom: var(--space-4); }
+  .bb-sum > * { margin: 0; }
+  .bb-sum > .bb-total { margin-top: var(--space-5); }
+  .bb-sum .bb-track { flex: none; }
+  .bb-card.bb-total { padding: 0; border: none; border-radius: 0; background: none; }
+  /* The sheet's state mark (card.js `discOf`): a disc, a tick where nothing is open or the problem is handled, a sign where one is open. */
+  .bs-icon { flex: none; display: block; }
+  .bs-icon[data-k="ok"] { color: var(--act); }
+  .bs-icon[data-k="now"] { color: var(--bad); }
+  .bs-icon[data-k="warn"] { color: var(--warn); }
+  .bs-icon[data-k="done"] { color: var(--settled); }
+  .bs-icon .bs-glyph { stroke: var(--raised); }
+  .bs-icon .bs-dot { fill: var(--raised); }
+  /* A problem's row, open or handled, on the board's card and under 已处理 alike (the sheet's `.gd-ask`): its mark, its name, cx's line
+     where cx settled it, where it is and when it was handled, and the row's arrow at its right edge. */
+  .bb-lines { display: flex; flex-direction: column; margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+  .bb-prob { display: flex; align-items: flex-start; gap: var(--space-2); width: calc(100% + 2 * var(--space-3)); margin: 0 calc(-1 * var(--space-3)); padding: var(--space-2) var(--space-3); border: none; border-radius: var(--radius); background: none; color: var(--act); font-size: var(--size-small); font-weight: var(--weight-regular); line-height: var(--leading-small); text-align: start; cursor: pointer; }
+  .bb-prob:hover:not(:disabled) { background: var(--float-hover); color: var(--act); }
+  .bb-prob > .bs-icon { margin-top: calc((1lh - 18px) / 2); }
+  .bb-line-words { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .bb-line-words > span { overflow-wrap: anywhere; }
+  .bb-prob > svg.icon { flex: none; width: var(--space-6); height: var(--space-6); margin-top: calc((1lh - var(--space-6)) / 2); fill: none; stroke: var(--quiet); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .bb-prob.bb-more { color: var(--quiet); }
+  .bb-prob.bb-more:hover:not(:disabled) { color: var(--ink); }
+  .bb-did { color: var(--ink); font-size: var(--size-caption); line-height: var(--leading-small); }
+  .bb-under { color: var(--quiet); font-size: var(--size-caption); line-height: var(--leading-small); }
+  .bb-when { white-space: nowrap; }
+  .bb-who { display: inline-block; height: var(--size-small); aspect-ratio: 113 / 77; margin-inline-end: var(--space-2); vertical-align: -0.15em; }
+  .bb-who > svg { display: block; width: 100%; height: 100%; }
+  .bb-done { display: flex; flex-direction: column; gap: var(--space-4); }
+  .bb-done > * { margin: 0; }
+  .bb-done > .entry { padding: var(--space-3) var(--space-5); }
+  .bb-done > .entry > .bb-lines { margin: 0; }
+  /* A store's head, as the sheet's (`.gd-fold`): the Inbox's folded week, its name after its state mark, its percentage at the end. */
+  .bb-stores { display: flex; flex-direction: column; gap: var(--space-2); }
+  .bb-fold-head { margin: 0; font: inherit; }
+  .bb-fold { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); width: 100%; padding: var(--space-3) calc(var(--space-5) + 1px); border: none; border-radius: var(--radius); background: none; color: var(--ink); font-size: var(--size-body); font-weight: var(--weight-strong); line-height: var(--leading-small); text-align: start; cursor: pointer; }
+  .bb-fold:hover:not(:disabled) { background: var(--float-hover); }
+  .bb-fold-name { min-width: 0; display: flex; align-items: flex-start; gap: var(--space-2); overflow-wrap: anywhere; }
+  .bb-fold-name > .bs-icon { margin-top: calc((1lh - 18px) / 2); }
+  .bb-fold-pct { flex: none; color: var(--quiet); font-size: var(--size-small); font-weight: var(--weight-regular); font-variant-numeric: tabular-nums; }
+  .bb-store > .bb-rows { margin: var(--space-2) 0 var(--space-4); }
+  .bb-store > .bb-rows[hidden] { display: none; }
+  .kit-page :is(.bb-prob, .bb-fold, .bb-key):focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+  .bb-key { flex: none; margin-inline-end: calc(var(--space-2) * -1); }
 </style>
 </head>
 <body class="kit">
@@ -113,7 +166,6 @@
   const W = {
     last: (t) => w(`Last checked: ${t}`, `上次检查：${t}`),                         // Claude M8ycFUzl0R
     yesterday: (t) => w(`yesterday ${t}`, `昨天 ${t}`),                              // main stream.yesterday
-    edit: () => w("Edit", "编辑"),                                                    // Claude Kxnv0Pzzz+
     gone: () => w("No longer in your store", "已不在店铺中"),                         // Claude QN5gjDP6q3
     firstTitle: () => w("No guarded listings yet", "还没有守护中的 listing"),       // signed, 12-02
     start: () => w("Start", "开始"),                                                  // Claude mOFG3Ky7NA
@@ -121,18 +173,30 @@
     ago: (n) => w(`${n} days ago`, `${n} 天前`),                                      // Claude QE2U/vCRbC
     today: () => w("Today", "今天"),                                                  // main sw.today
     back: () => w("Back", "返回"),                                                    // main menu.back
-    close: () => w("Close", "关闭"),                                                  // main sw.closeSheet
     noData: () => w("No data", "暂无数据"),                                           // Claude UG5qoSmoqf
     open: () => w("to do", "待处理"),                                                 // cx-board-tasks, heard only
     how: (how) => (how === "answered" ? w("Answered", "已回答") : how === "read" ? w("Done", "已完成") : undefined),   // cx-board-tasks W.how
+    dismissed: () => w("Dismissed", "已忽略"),                                        // cx-board-tasks W.how.dismissed
+    at: (how, when) => w(`${how} · ${when}`, `${when} ${how}`),                       // cx-board-tasks W.at
     more: (n) => w(`View ${n} more`, `查看其余 ${n} 项`),                             // Claude Bl9rY5tDcQ
+    share: () => w("Buy Box percentage", "Buy Box 百分比"),                            // the sheet's figure (brief 2108 item 2)
+    guarded: () => w("Guarded listings", "守护中的 listing"),                          // the sheet's figure (brief 2108 item 2)
+    todo: () => w("To do", "待处理"),                                                 // the sheet's figure (brief 2108 item 2)
+    all: () => w("All guarded listings", "全部守护中的 listing"),                      // heard only: the strip of every listing
+    done: () => w("Done", "已处理"),                                                  // cx-board-tasks W.history
+    noneDone: () => w("Nothing done yet", "暂无已处理"),                               // cx-board-tasks noneDone (brief 2108 item 4)
+    quote: () => w("Quote", "引用"),                                                  // main quote.quote
+    named: (words, name) => w(`${words} “${name}”`, `${words}“${name}”`),             // main quote.card
+    stores: () => w("Stores", "店铺"),                                                // the sheet's, heard only
+    level: (kind) => (kind === "now" ? w("Very urgent", "特急") : w("Urgent", "加急")), // cx-board-tasks levelWords, heard only
+    ok: () => w("Operational", "正常"),                                               // the sheet's card, heard only
+
     days: (name, n, mean) => (mean === undefined ? w(`${name}: Buy Box percentage, last ${n} days, no data`, `${name}：最近 ${n} 天的 Buy Box 百分比，暂无数据`)
       : w(`${name}: Buy Box percentage, last ${n} days, ${mean}% on average`, `${name}：最近 ${n} 天的 Buy Box 百分比，平均 ${mean}%`)),
   };
   // The sentences the seller's presses put in the message box (signed 12-08), and the example under 开始 (the seller's own, 12-02).
   const SAY = {
     start: () => w("Guard my Buy Box. ", "守住我的 Buy Box。"),
-    edit: () => w("Change the Buy Box guard: ", "修改 Buy Box 守护："),
     rule: () => w("Watch my top 3 sellers in the US so they don't lose the Buy Box, and don't move prices more than 10%", "监控美国站销量前三的产品不要掉 buybox，价格变化不能超过 10%"),
   };
   // The marketplaces' names, as main names a store's (guide.q1); any other is drawn by its identifier.
@@ -140,7 +204,8 @@
   const marketName = (id) => { const one = MARKETS.find(([key]) => key === id); return one ? w(one[1], one[2]) : id; };
   const CART = ["M2.6 4.2h2.1l2.6 11.2h11.6", "M5.3 6.6h16.2l-1.9 6.9H6.9z", "M7.3 19.3a1.9 1.9 0 1 1 3.8 0a1.9 1.9 0 1 1 -3.8 0zM15.7 19.3a1.9 1.9 0 1 1 3.8 0a1.9 1.9 0 1 1 -3.8 0z"];
   const CLOCK = ["M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16z", "M12 8v4.5l3 1.5"];
-  const ON = "M9.5 6l6 6l-6 6", BACK = "M14.5 6l-6 6l6 6", X = "M7 7l10 10M17 7L7 17";
+  const ON = "M9.5 6l6 6l-6 6", BACK = "M14.5 6l-6 6l6 6";
+  const QUOTE = ["M10 6.5C7 7.5 5 9.8 5 13v4.5h5V13H7.2", "M19 6.5c-3 1-5 3.3-5 6.5v4.5h5V13h-2.8"];
 
   // ---- The files ----
   const keyOf = (date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
@@ -155,7 +220,11 @@
     const at = timeOf(name);
     if (at === undefined) return undefined;
     const level = Number(entry?.level);
-    return { file: name, inbox, at, hour: at.getHours(), level: level === 3 ? "now" : "warn", title: text(entry?.title) ?? name.replace(/\.md$/i, ""), done: DONE.has(entry?.done) ? entry.done : undefined };
+    const done = DONE.has(entry?.done) ? entry.done : undefined;
+    const doneAt = done === undefined ? undefined : Date.parse(typeof entry?.doneAt === "string" ? entry.doneAt : "");
+    const byCx = done !== undefined && entry?.by === "cx";
+    return { file: name, inbox, at, hour: at.getHours(), level: level === 3 ? "now" : "warn", title: text(entry?.title) ?? name.replace(/\.md$/i, ""), done,
+      doneAt: Number.isFinite(doneAt) ? new Date(doneAt) : undefined, byCx, did: byCx ? text(entry?.did) : undefined };
   }
   function listingOf(file, raw) {
     let one;
@@ -166,9 +235,20 @@
     const inbox = typeof one.inbox === "string" ? one.inbox : undefined;
     const problems = (Array.isArray(one.problems) ? one.problems : []).filter((name) => typeof name === "string").map((name) => problemOf(name, cards[name], inbox)).filter(Boolean);
     const checks = Object.entries(one.checks !== null && typeof one.checks === "object" ? one.checks : {}).map(([key, found]) => ({ at: hourOf(key), won: found?.won, by: text(found?.by) })).filter((one) => one.at !== undefined);
-    return { file, asin: one.asin, market: one.marketplace, name: text(one.sku) ?? one.asin, gone: one.gone === true, shares, problems, checks };
+    return { file, asin: one.asin, market: one.marketplace, name: text(one.sku) ?? one.asin, gone: one.gone === true, store: text(one.store), shares, problems, checks };
   }
-  const S = { listings: [], loaded: false };
+  /** The stores the skill has read Amazon's names for, `stores.json`: each store's key, its region, and its name in each marketplace. */
+  const STORES_FILE = "stores.json";
+  function storesOf(raw) {
+    let all;
+    try { all = JSON.parse(raw); } catch { return new Map(); }
+    if (all === null || typeof all !== "object" || Array.isArray(all)) return new Map();
+    return new Map(Object.entries(all).filter(([, one]) => one !== null && typeof one === "object").map(([key, one]) => [key, {
+      region: text(one.region),
+      names: new Map(Object.entries(one.names !== null && typeof one.names === "object" ? one.names : {}).map(([market, name]) => [market, text(name)]).filter(([, name]) => name !== undefined)),
+    }]));
+  }
+  const S = { listings: [], stores: new Map(), loaded: false };
   // The board answers a page's asks out at once up to a bound (the proxy's 32) and refuses past it, so this page keeps few out.
   const MOST = 8;
   let out = 0;
@@ -178,6 +258,13 @@
     out += 1;
     try { return await go(); } finally { out -= 1; waiting.shift()?.(); }
   }
+  /**
+   * How long after a read the board could not answer the tab is read again. A list or a file the board refuses is not an empty tab: the
+   * page keeps what it drew (or draws nothing yet) and reads again once this one timer fires; a read answered whole clears it.
+   */
+  const AGAIN_MS = 3000;
+  let againTimer;
+  const readAgain = () => { if (againTimer === undefined) againTimer = setTimeout(() => { againTimer = undefined; void load(); }, AGAIN_MS); };
   // One load at a time; a notice that comes during one loads once more after it.
   let loading = null, again = false;
   function load() {
@@ -186,11 +273,23 @@
       do {
         again = false;
         let rows;
-        try { rows = await ask(() => board.list()); } catch { rows = []; }
-        const files = rows.map((row) => row.file).filter((file) => /^[^/]+\.json$/.test(file)).sort();
-        const got = await Promise.all(files.map(async (file) => { try { return listingOf(file, await ask(() => board.read(file))); } catch { return undefined; } }));
+        try { rows = await ask(() => board.list()); } catch { readAgain(); continue; }
+        // A file the board refused is not a listing gone: only a load that read every file is drawn, so a cold open draws nothing
+        // yet and a warm one keeps what it drew until the retry reads them all.
+        let whole = true;
+        const files = rows.map((row) => row.file).filter((file) => /^[^/]+\.json$/.test(file) && file !== STORES_FILE).sort();
+        const got = await Promise.all(files.map(async (file) => {
+          try { return listingOf(file, await ask(() => board.read(file))); } catch { whole = false; return undefined; }
+        }));
+        let stores = new Map();
+        if (rows.some((row) => row.file === STORES_FILE)) {
+          try { stores = storesOf(await ask(() => board.read(STORES_FILE))); } catch { whole = false; }
+        }
+        if (!whole) { readAgain(); continue; }
+        S.stores = stores;
         S.listings = got.filter(Boolean);
         S.loaded = true;
+        clearTimeout(againTimer); againTimer = undefined;
       } while (again);
       loading = null;
       draw();
@@ -223,6 +322,21 @@
   const stood = (problem) => { const s = standing(problem); return s === undefined ? "" : w(` (${s})`, `（${s}）`); };
   const told = (problem) => `${w(". ", "。")}${problem.title}${stood(problem)}`;
   const foot = (kind) => h("i", { class: "bb-foot", "data-p": kind, "aria-hidden": "true" });
+  // The sheet's state mark (its card.js `discOf`, 18 px): a disc in the state's colour, a tick for nothing open or handled, a sign for open.
+  const SVG = "http://www.w3.org/2000/svg";
+  const svgOf = (tag, attrs) => { const one = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) one.setAttribute(k, String(v)); return one; };
+  function discOf(kind) {
+    const s = 18, c = s / 2;
+    const mark = svgOf("svg", { class: "bs-icon", "data-k": kind, viewBox: `0 0 ${s} ${s}`, width: s, height: s, "aria-hidden": "true", focusable: "false" });
+    mark.append(svgOf("circle", { cx: c, cy: c, r: 7.25, fill: "currentColor" }));
+    const at = (x, y) => `${c + x} ${c + y}`;
+    if (kind === "ok" || kind === "done") mark.append(svgOf("path", { class: "bs-glyph", d: `M${at(-3.1, 0.2)}L${at(-0.9, 2.4)}L${at(3.3, -2)}`, fill: "none", "stroke-width": 1.6, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+    else {
+      mark.append(svgOf("path", { class: "bs-glyph", d: `M${at(0, -3.6)}L${at(0, 0.6)}`, fill: "none", "stroke-width": 1.6, "stroke-linecap": "round" }));
+      mark.append(svgOf("circle", { class: "bs-dot", cx: c, cy: c + 3.3, r: 0.95 }));
+    }
+    return mark;
+  }
 
   // The pointer's state, one for the page: the last press's pointer, whether a press is down on a block, and the card whose label is open.
   let pointer = "mouse", pressing = false, quiet = false, took = false, letGo, current;
@@ -264,7 +378,11 @@
   }
 
   // ---- One listing's card ----
-  function cardOf(L, where) {
+  /**
+   * `where`: the marketplace on the card's own line. `opts.total`: the strip of every listing together on the board's card, its days not
+   * pressed into hours, its mean handed to `opts.onMean` in place of a figure of its own; `opts.span` keeps its days to the listings'.
+   */
+  function cardOf(L, where, opts = {}) {
     const days = [];
     const today = new Date(); today.setHours(12, 0, 0, 0);
     for (let n = 89; n >= 0; n -= 1) { const d = new Date(today); d.setDate(d.getDate() - n); days.push(d); }
@@ -273,26 +391,13 @@
     let span = 30, at = null, openFor = null, touchMode = false, hideTimer;
     const wired = new WeakMap();
     const id = `bb-${L.file.replace(/[^A-Za-z0-9]/g, "-")}`;
-    const card = h("article", { class: `bb-card${L.gone ? " bb-gone" : ""}`, "aria-labelledby": id });
+    const card = h(opts.total ? "div" : "article", { class: `bb-card${opts.total ? " bb-total" : ""}${L.gone ? " bb-gone" : ""}`, ...(opts.total ? {} : { "aria-labelledby": id }) });
     const dayTag = h("div", { class: "bb-at" });
     const track = h("div", { class: "bb-track" });
     const pct = h("span", { class: "bb-pct", "aria-hidden": "true" });
-    const tip = h("div", { class: "bb-tip2", hidden: true });
+    const tip = h("div", { class: "bb-tip2", "data-form": "bs", hidden: true });
     const self = { card, tip, hide, place: () => { if (!tip.hidden && openFor) place(openFor); } };
 
-    function asksList() {
-      if (L.gone) return undefined;
-      const open = L.problems.filter((one) => one.done === undefined)
-        .sort((a, b) => RANK[a.level] - RANK[b.level] || b.at - a.at);
-      if (open.length === 0) return undefined;
-      const SHOWN = 3;
-      const lines = open.slice(0, SHOWN).map((one) => h("li", {}, h("button", { type: "button", class: "bb-ask", onclick: () => showCard(one),
-        onpointerenter: (event) => { if (event.pointerType !== "touch") lit(one); }, onpointerleave: () => lit(null),
-        onfocus: (event) => { if (event.currentTarget.matches(":focus-visible")) lit(one); }, onblur: () => lit(null) },
-        foot(kindOf(one)), h("span", { dir: "auto" }, one.title), icon(ON))));
-      if (open.length > SHOWN) lines.push(h("li", {}, h("button", { type: "button", class: "bb-ask bb-more", onclick: () => showCard(open[SHOWN]) }, h("span", {}, W.more(open.length - SHOWN)), icon(ON))));
-      return h("ul", { class: "bb-asks" }, lines);
-    }
     function block(v, kind, said) {
       return h("button", { type: "button", class: "bb-block", tabindex: "-1", "data-v": v === null ? "none" : v >= 100 ? "full" : "part", "data-p": kind,
         style: v === null || v >= 100 ? undefined : `--t:${tone(v)}`, "aria-label": said });
@@ -312,40 +417,37 @@
       });
     }
     const refocus = (one) => { quiet = true; one.focus(); quiet = false; };
-    function show(one, { head, problems }, touch) {
+    /** The day card: the date or hour; under a rule, a row a problem, its mark and title, with the Inbox's word at the right once it is over; a day with a figure and no problem, ✓ 正常. */
+    function dayCard({ head, problems, v }) {
+      if (opts.total) return [h("p", { class: "bb-tip-head bs-tip-date" }, head)];
+      const rows = order(problems).map((problem) => {
+        const over = problem.done !== undefined, end = over ? standing(problem) : undefined;
+        return h("li", {}, h("button", { type: "button", class: "bb-tip-link bs-tip-row", "aria-label": `${problem.title}${over && end !== undefined ? w(` (${end})`, `（${end}）`) : stood(problem)}`, onclick: () => { hide(false); showCard(problem); } },
+          h("span", { class: "bs-tip-left" }, discOf(kindOf(problem)), h("span", { class: "bs-tip-name", dir: "auto" }, problem.title)),
+          end === undefined || !over ? undefined : h("span", { class: "bs-tip-end" }, end)));
+      });
+      const body = rows.length ? h("ul", { class: "bb-tip-list bs-tip-list" }, rows) : v === null || v === undefined ? undefined : h("p", { class: "bs-tip-state" }, discOf("ok"), h("span", {}, W.ok()));
+      return [h("p", { class: "bb-tip-head bs-tip-date" }, head), body ? h("hr", { class: "bs-tip-rule" }) : undefined, body].filter(Boolean);
+    }
+    function show(one, content, touch) {
       if (current && current !== self) current.hide(false);
       current = self;
-      keep(); lit(null);
+      keep();
       openFor?.removeAttribute("data-open");
       openFor = one; touchMode = touch;
       one.setAttribute("data-open", "");
-      const x = touch ? labelled(h("button", { type: "button", class: "bb-icon bb-tip-x", "aria-label": W.close(), onclick: () => hide(true) }, icon(X)), W.close()) : undefined;
-      const links = problems.map((problem) => h("li", {}, h("button", { type: "button", class: "bb-tip-link", onclick: () => { hide(false); showCard(problem); } },
-        foot(kindOf(problem)),
-        h("span", { class: "bb-tip-words" }, h("span", { dir: "auto" }, problem.title),
-          problem.done === undefined ? h("span", { class: "kit-unseen" }, stood(problem)) : standing(problem) === undefined ? undefined : h("span", { class: "bb-tip-done" }, standing(problem))))));
-      tip.replaceChildren(...[x, h("p", { class: "bb-tip-head" }, head), links.length ? h("ul", { class: "bb-tip-list" }, links) : undefined].filter(Boolean));
+      tip.replaceChildren(...dayCard(content));
       tip.hidden = false;
       place(one);
     }
-    const GAP = 8, ARROW = 7;
+    // Under the block 16 px (--space-6), centred on it and 8 px (--space-4) from the window's edges; over it only where there is no room under.
+    const GAP = 16, EDGE = 8;
     function place(one) {
       tip.style.left = "0px"; tip.style.top = "0px";
       const r = one.getBoundingClientRect(), t = tip.getBoundingClientRect();
       const under = r.bottom + GAP, over = r.top - GAP - t.height;
-      const below = under + t.height <= innerHeight - 4 || over < 4;
-      tip.dataset.side = below ? "under" : "over";
-      tip.style.top = `${below ? under : over}px`;
-      const left = Math.max(4, Math.min(innerWidth - t.width - 4, r.left + r.width / 2 - t.width / 2));
-      tip.style.left = `${left}px`;
-      const corner = parseFloat(getComputedStyle(tip).borderTopLeftRadius) || 0;
-      tip.style.setProperty("--arrow", `${Math.max(corner + ARROW, Math.min(t.width - 2 - corner - ARROW, r.left + r.width / 2 - left - 1))}px`);
-    }
-    function lit(problem) {
-      for (const one of track.querySelectorAll(".bb-block[data-lit]")) one.removeAttribute("data-lit");
-      if (problem === null || at !== null) return;
-      const k = days.findIndex((d) => keyOf(d) === keyOf(problem.at)) - (days.length - span);
-      track.querySelectorAll(".bb-block")[k]?.setAttribute("data-lit", "");
+      tip.style.top = `${under + t.height <= innerHeight - 4 || over < 4 ? under : over}px`;
+      tip.style.left = `${Math.max(EDGE, Math.min(innerWidth - t.width - EDGE, r.left + r.width / 2 - t.width / 2))}px`;
     }
     function hideSoon() { clearTimeout(hideTimer); hideTimer = setTimeout(() => { hideTimer = undefined; hide(false); }, 250); }
     function keep() { clearTimeout(hideTimer); hideTimer = undefined; }
@@ -415,13 +517,14 @@
         const blocks = days.slice(first).map((d, k) => {
           const v = shareOf(d), problems = problemsOf(d);
           const one = block(v, problems.length ? dayKind(problems) : undefined, `${dayLine(d, v, problems)}${problems.map(told).join("")}`);
-          wire(one, () => ({ head: dayLine(d, v, problems), problems }), (keys) => { at = first + k; draw(keys ? first + k : undefined); });
+          wire(one, () => ({ head: dayLine(d, v, problems), problems, v }), opts.total ? null : (keys) => { at = first + k; draw(keys ? first + k : undefined); });
           return one;
         });
         const mean = meanOf(days.slice(first).map(shareOf));
         const start = focus === undefined ? blocks.length - 1 : Math.max(0, focus - first);
         track.append(strip(blocks, W.days(L.name, span, mean), span, start), spanLine(W.ago(span), W.today()));
         pct.textContent = mean === undefined ? "—" : `${mean}%`;
+        opts.onMean?.(mean, span);
         if (focus !== undefined) blocks[start].focus();
         return;
       }
@@ -437,7 +540,7 @@
         const here = problems.filter((problem) => problem.hour === hour);
         const head = v === null && here.length > 0 ? clock(hour) : `${clock(hour)}${dot}${v === null ? W.noData() : found.by ?? W.noData()}`;
         const one = block(v, here.length ? dayKind(here) : undefined, `${head}${here.map(told).join("")}`);
-        wire(one, () => ({ head, problems: here }), null);
+        wire(one, () => ({ head, problems: here, v }), null);
         return one;
       });
       const last = blocks.findLastIndex((one) => one.dataset.v !== "none");
@@ -453,30 +556,80 @@
       event.preventDefault(); close(true);
     });
 
-    const name = h("h3", { class: "bb-name", id }, L.name);
-    const title = h("div", { class: "bb-title" }, name, where ? h("span", { class: "bb-where" }, where) : undefined);
-    card.append(...[h("div", { class: "bb-top" }, title, h("div", { class: "bb-end" }, dayTag, pct)), L.gone ? h("p", { class: "bb-line" }, W.gone()) : undefined, h("div", { class: "bb-days" }, track), tip, asksList()].filter(Boolean));
+    const open = L.gone ? undefined : dayKind(L.problems.filter((one) => one.done === undefined));
+    const said = [L.name, where, open === undefined ? undefined : W.level(open)].filter(Boolean).join(w(", ", "，"));
+    const name = h("h3", { class: "bb-name", id, "aria-label": said === L.name ? undefined : said }, L.name);
+    const title = h("div", { class: "bs-name" }, discOf(open ?? "ok"), h("div", { class: "bb-title" }, name, where ? h("span", { class: "bb-where", "aria-hidden": "true" }, where) : undefined));
+    // The quote key at the head's end: what the seller asks cx about this listing goes over the chat's box as the chat's quote card.
+    // Its source reads 「Buy Box · ‹SKU› · ‹marketplace›」: the board names the tab, the title the listing; the text is what lets cx find its file.
+    const titled = `${L.name}${dot}${marketName(L.market)}`;
+    const quote = labelled(h("button", { type: "button", class: "bb-icon bb-key", "aria-label": W.named(W.quote(), titled),
+      onclick: () => void board.quote?.({ text: [L.name, L.asin, marketName(L.market)].filter((one, k, all) => all.indexOf(one) === k).join(dot), title: titled })?.catch?.(() => {}) }, icon(...QUOTE)), W.quote());
+    if (opts.total) card.append(track, tip);
+    else card.append(...[h("div", { class: "bb-top" }, title, h("div", { class: "bb-end" }, dayTag, pct, quote)), L.gone ? h("p", { class: "bb-line" }, W.gone()) : undefined, h("div", { class: "bb-days" }, track), tip].filter(Boolean));
+    const spanNow = () => opts.span?.() ?? spanOf(track.clientWidth);
     self.start = () => {
-      span = spanOf(track.clientWidth);
+      span = spanNow();
       draw();
-      new ResizeObserver(() => { const next = spanOf(track.clientWidth); if (next !== span) { span = next; if (at === null) draw(); } }).observe(track);
+      new ResizeObserver(() => { const next = spanNow(); if (next !== span) { span = next; if (at === null) draw(); } }).observe(track);
     };
     return self;
   }
 
+  // ---- Rows that open in place ----
+  /** The lists whose 「查看其余 N 项」 was pressed, by name: each stays open through a redraw, and none folds again. */
+  const opened = new Set();
+  const SHOWN = 3;
+  /**
+   * Rows, three of them and then 「查看其余 N 项」, which opens the rest in place with the keyboard on the first row that was hidden, as the
+   * 指令 fold on the helper's card does.
+   */
+  function rowsInPlace(cls, items, row, name) {
+    const list = h("ul", { class: cls });
+    const fill = () => {
+      const all = opened.has(name) || items.length <= SHOWN;
+      list.replaceChildren(...(all ? items : items.slice(0, SHOWN)).map(row));
+      if (!all) list.append(h("li", {}, h("button", { type: "button", class: "bb-prob bb-more", onclick: () => {
+        opened.add(name);
+        fill();
+        list.children[SHOWN]?.querySelector("button")?.focus();
+      } }, h("span", { class: cls === "bb-lines" ? "bb-line-words" : undefined }, W.more(items.length - SHOWN)))));
+    };
+    fill();
+    return list;
+  }
+
+  // ---- Who settled a problem: cx's small head, the figure the board hands a page, standing still without its hands ----
+  let still, marks = 0;
+  function cxMark() {
+    const Cx = window.CxCharacter;
+    if (Cx === undefined || typeof Cx.mount !== "function") return undefined;
+    still ??= Cx.mount(document.createElement("div"), { size: Cx.MARK_W, state: "ready", motion: "still" }).element;
+    const drawn = still.cloneNode(true);
+    drawn.querySelector(".cx-hands")?.remove();
+    const own = `-who${++marks}`;
+    for (const named of drawn.querySelectorAll("[id]")) named.id += own;
+    for (const user of drawn.querySelectorAll("[mask], [clip-path]")) for (const key of ["mask", "clip-path"]) {
+      const ref = user.getAttribute(key);
+      if (ref !== null) user.setAttribute(key, ref.replace(/url\(#([^)]+)\)/, `url(#$1${own})`));
+    }
+    const box = Cx.BODY_BOX;
+    if (box) drawn.setAttribute("viewBox", `${box.x} ${box.y} ${box.w} ${box.h}`);
+    for (const one of ["width", "height", "style"]) drawn.removeAttribute(one);
+    drawn.setAttribute("aria-hidden", "true"); drawn.setAttribute("focusable", "false");
+    return h("span", { class: "bb-who", role: "img", "aria-label": "cx", title: "cx" }, drawn);
+  }
+
   // ---- The page ----
-  /** The head: the last check's time, yesterday's or an older day's where the computer was off since, and 编辑. */
+  /** The head: the last check's time, yesterday's or an older day's where the computer was off since. */
   function head() {
     const last = S.listings.flatMap((one) => one.checks.map((check) => check.at)).sort((a, b) => b - a)[0];
-    let line;
-    if (last !== undefined) {
-      const time = `${two(last.getHours())}:${two(last.getMinutes())}`;
-      const today = new Date(), yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
-      line = W.last(keyOf(last) === keyOf(today) ? time : keyOf(last) === keyOf(yesterday) ? W.yesterday(time) : `${md(last)} ${time}`);
-    }
+    if (last === undefined) return undefined;
+    const time = `${two(last.getHours())}:${two(last.getMinutes())}`;
+    const today = new Date(), yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+    const line = W.last(keyOf(last) === keyOf(today) ? time : keyOf(last) === keyOf(yesterday) ? W.yesterday(time) : `${md(last)} ${time}`);
     return h("div", { class: "bp-row bb-watch" }, h("span", { class: "bb-mark" }, icon(...CLOCK)),
-      h("div", { class: "bp-words" }, line === undefined ? undefined : h("p", { class: "bp-line" }, line)),
-      h("button", { type: "button", onclick: () => void board.draft(SAY.edit()).catch(() => {}) }, W.edit()));
+      h("div", { class: "bp-words" }, h("p", { class: "bp-line" }, line)));
   }
   function empty() {
     const cart = icon(...CART); cart.setAttribute("fill", "currentColor");
@@ -484,17 +637,60 @@
       h("button", { type: "button", class: "primary", onclick: () => void board.draft(SAY.start()).catch(() => {}) }, W.start()),
       h("p", { class: "bb-eg" }, W.example(SAY.rule())));
   }
-  /** The listings with a problem still open first, then the rest; past one marketplace, the rest under each marketplace's name. */
-  function listings(made) {
-    const waiting = (one) => one.problems.some((problem) => problem.done === undefined) && !one.gone;
-    const first = S.listings.filter(waiting), rest = S.listings.filter((one) => !waiting(one));
-    const markets = [...new Set(S.listings.map((one) => one.market))];
-    const list = (rows, apart) => h("ul", { class: "bb-rows" }, rows.map((one) => { const c = cardOf(one, apart ? marketName(one.market) : undefined); made.push(c); return h("li", {}, c.card); }));
-    if (markets.length < 2) return [list([...first, ...rest], false)];
-    const order = [...MARKETS.map(([key]) => key).filter((key) => markets.includes(key)), ...markets.filter((key) => !MARKETS.some(([one]) => one === key)).sort()];
-    return [first.length ? list(first, true) : undefined,
-      ...order.flatMap((key) => { const rows = rest.filter((one) => one.market === key); return rows.length ? [h("h2", { class: "bb-group" }, marketName(key)), list(rows, false)] : []; })].filter(Boolean);
+
+  // ---- Stores: one connected Amazon account each, as the skill keys them (`store`, and `stores.json` for Amazon's names) ----
+  /**
+   * The store a listing stands under: the one its file names (written only where a region holds two or more connections), else the one
+   * store whose Amazon names hold its marketplace (a region with one connection); none, or two such stores (a second connection in that
+   * region since its last check), and it stands under no store until its next check, so it is never drawn under a wrong one.
+   */
+  const storeOf = (L) => {
+    if (L.store !== undefined) return L.store;
+    const holding = [...S.stores].filter(([, one]) => one.names.has(L.market));
+    return holding.length === 1 ? holding[0][0] : undefined;
+  };
+  const marketsOf = (listings) => [...new Set(listings.map((one) => one.market))];
+  const byMarket = (a, b) => { const rank = (id) => { const k = MARKETS.findIndex(([key]) => key === id); return k < 0 ? MARKETS.length : k; }; return rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0); };
+  /** A store's name: Amazon's name in each of its marketplaces, side by side where they differ; before they are read, its marketplaces'. */
+  const storeName = (key, listings) => {
+    const markets = marketsOf(listings).sort(byMarket);
+    const names = S.stores.get(key)?.names;
+    const amazon = [...new Set(markets.map((one) => names?.get(one)).filter(Boolean))];
+    return (amazon.length > 0 ? amazon : markets.map(marketName)).join(w(", ", "、"));
+  };
+  const openOf = (L) => (L.gone ? [] : L.problems.filter((one) => one.done === undefined));
+  const worstOf = (listings) => listings.flatMap(openOf).map((one) => one.level).sort((a, b) => RANK[a] - RANK[b])[0];
+  const waitsFirst = (listings) => [...listings.filter((one) => openOf(one).length > 0), ...listings.filter((one) => openOf(one).length === 0)];
+
+  /** The days' figures of a set of listings: a day's figure is the mean of theirs that day, never 100 while one of them is under it. */
+  function totalOf(listings) {
+    const days = new Set(listings.flatMap((one) => [...one.shares.keys()]));
+    const shares = new Map([...days].map((key) => [key, meanOf(listings.map((one) => one.shares.get(key) ?? null)) ?? null]).filter(([, v]) => v !== null));
+    return { file: "all", asin: "", market: "", name: W.all(), gone: false, shares, problems: [], checks: [] };
   }
+  /** The mean of a set of listings over the last `span` days, never 100 while one figure in it is under it. */
+  function spanMean(listings, span) {
+    const today = new Date(); today.setHours(12, 0, 0, 0);
+    const keys = Array.from({ length: span }, (_, n) => { const d = new Date(today); d.setDate(d.getDate() - n); return keyOf(d); });
+    return meanOf(listings.flatMap((one) => keys.map((key) => one.shares.get(key) ?? null)));
+  }
+
+  /** A problem's row, open or handled: its mark, its name, cx's line where cx settled it, where it is and when; a press opens its card in the Inbox. */
+  function line(problem, where) {
+    const handled = problem.done !== undefined;
+    const how = !handled ? undefined : problem.done === "dismissed" ? W.dismissed() : W.how(problem.done);
+    const when = !handled ? undefined : problem.doneAt === undefined ? how : W.at(how, md(problem.doneAt));
+    const by = problem.byCx ? cxMark() : undefined;
+    const under = [where, when].filter(Boolean);
+    return h("li", {}, h("button", { type: "button", class: "bb-prob", onclick: () => showCard(problem) },
+      discOf(kindOf(problem)),
+      h("span", { class: "bb-line-words" },
+        h("span", { dir: "auto" }, problem.title),
+        problem.did ? h("span", { class: "bb-did", dir: "auto" }, problem.did) : undefined,
+        under.length ? h("span", { class: "bb-under" }, ...[where, when ? h("span", { class: "bb-when" }, by, when) : undefined].filter(Boolean).flatMap((part, n) => (n === 0 ? [part] : [dot, part]))) : undefined),
+      icon(ON)));
+  }
+
   function draw() {
     current?.hide(false);
     current = undefined;
@@ -502,7 +698,82 @@
     if (S.listings.length === 0) { page.classList.remove("bb-room"); page.replaceChildren(empty()); return; }
     const made = [];
     page.classList.add("bb-room");
-    page.replaceChildren(head(), ...listings(made));
+    const all = S.listings;
+    const keys = [...new Set(all.map(storeOf).filter(Boolean))];
+    const many = keys.length >= 2;
+    const nameOf = new Map(keys.map((key) => [key, storeName(key, all.filter((one) => storeOf(one) === key))]));
+    // Two stores whose names read the same (one brand in two regions): each adds the marketplaces of its own listings, as its cards name them.
+    const plain = new Map(nameOf);
+    for (const key of keys) if (keys.some((other) => other !== key && plain.get(other) === plain.get(key)))
+      nameOf.set(key, `${nameOf.get(key)}${dot}${marketsOf(all.filter((one) => storeOf(one) === key)).sort(byMarket).map(marketName).join(w(", ", "、"))}`);
+    const apart = (L) => marketsOf(all.filter((one) => (many ? storeOf(one) === storeOf(L) : true))).length > 1;
+    const whereOf = (L) => [many && storeOf(L) !== undefined ? nameOf.get(storeOf(L)) : undefined, apart(L) || (many && storeOf(L) === undefined) ? marketName(L.market) : undefined].filter(Boolean).join(dot) || undefined;
+
+    // The board's own card: the three figures, the strip of every listing together, and the problems still open.
+    const shareFigure = h("dd", {}, "—");
+    const figure = (name, value) => h("div", { class: "bp-figure" }, h("dt", {}, name), value);
+    const openOnes = all.flatMap((L) => openOf(L).map((problem) => ({ problem, L }))).sort((a, b) => RANK[a.problem.level] - RANK[b.problem.level] || b.problem.at - a.problem.at);
+    const pcts = [];
+    const total = cardOf(totalOf(all), undefined, { total: true, onMean: (mean, span) => {
+      shareFigure.textContent = mean === undefined ? "—" : `${mean}%`;
+      for (const [listings, pct, said] of pcts) { const v = spanMean(listings, span); pct.textContent = v === undefined ? "—" : `${v}%`; said?.(); }
+    } });
+    made.push(total);
+    const sum = h("section", { class: "entry bb-sum", "aria-label": "Buy Box" },
+      h("dl", { class: "bp-figures" }, figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, String(all.filter((one) => !one.gone).length))), figure(W.todo(), h("dd", {}, String(openOnes.length)))),
+      total.card,
+      openOnes.length ? rowsInPlace("bb-lines", openOnes, ({ problem, L }) => line(problem, whereOf(L)), "sum") : undefined);
+
+    // The listings: past one store, each store's under its head, folded; a file not yet under a store under its marketplace's name.
+    const cards = (listings, where, box) => { box.replaceChildren(...waitsFirst([...listings].sort((a, b) => byMarket(a.market, b.market))).map((one) => { const c = cardOf(one, where(one)); made.push(c); return h("li", {}, c.card); })); };
+    const market = (L) => (apart(L) ? marketName(L.market) : undefined);
+    const parts = [];
+    if (!many) {
+      const box = h("ul", { class: "bb-rows" });
+      cards(all, market, box);
+      parts.push(box);
+    } else {
+      const stores = keys.map((key) => ({ key, name: nameOf.get(key), listings: all.filter((one) => storeOf(one) === key) }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      const section = h("section", { class: "bb-stores", "aria-label": W.stores() });
+      for (const [k, store] of stores.entries()) {
+        const id = `bb-store-${k}`, isOpen = opened.has(`store:${store.key}`);
+        const box = h("ul", { class: "bb-rows", id, hidden: !isOpen });
+        const pct = h("span", { class: "bb-fold-pct" }, "—");
+        const worst = worstOf(store.listings);
+        const heard = () => [store.name, worst ? W.level(worst) : W.ok(), pct.textContent === "—" ? undefined : pct.textContent].filter(Boolean).join(w(", ", "，"));
+        const toggle = h("button", { type: "button", class: "bb-fold", "aria-expanded": String(isOpen), "aria-controls": id },
+          h("span", { class: "bb-fold-name" }, discOf(worst ?? "ok"), h("span", { dir: "auto" }, store.name)), pct);
+        const said = () => toggle.setAttribute("aria-label", heard());
+        said();
+        pcts.push([store.listings, pct, said]);
+        let filled = false;
+        const fill = () => { if (filled) return; filled = true; const before = made.length; cards(store.listings, market, box); for (const one of made.slice(before)) one.start(); };
+        toggle.addEventListener("click", () => {
+          const opening = box.hidden;
+          box.hidden = !opening;
+          toggle.setAttribute("aria-expanded", String(opening));
+          if (opening) { opened.add(`store:${store.key}`); fill(); } else opened.delete(`store:${store.key}`);
+        });
+        section.append(h("div", { class: "bb-store" }, h("h2", { class: "bb-fold-head" }, toggle), box));
+        if (isOpen) { filled = true; cards(store.listings, market, box); }
+      }
+      parts.push(section);
+      const loose = all.filter((one) => storeOf(one) === undefined);
+      for (const key of marketsOf(loose).sort(byMarket)) {
+        const box = h("ul", { class: "bb-rows" });
+        cards(loose.filter((one) => one.market === key), () => undefined, box);
+        parts.push(h("h2", { class: "bb-group" }, marketName(key)), box);
+      }
+    }
+
+    // What was handled, by cx or by the seller, the newest first.
+    const doneOnes = all.flatMap((L) => L.problems.filter((one) => one.done !== undefined).map((problem) => ({ problem, L })))
+      .sort((a, b) => (b.problem.doneAt ?? b.problem.at) - (a.problem.doneAt ?? a.problem.at));
+    const handled = h("section", { class: "bb-done", "aria-labelledby": "bb-done" }, h("h2", { class: "bp-head", id: "bb-done" }, W.done()),
+      doneOnes.length ? h("div", { class: "entry" }, rowsInPlace("bb-lines", doneOnes, ({ problem, L }) => line(problem, whereOf(L)), "done")) : h("p", { class: "board-empty" }, W.noneDone()));
+
+    page.replaceChildren(...[head(), sum, ...parts, handled].filter(Boolean));
     for (const one of made) one.start();
   }
   board.on("files", () => void load());
