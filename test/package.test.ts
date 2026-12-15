@@ -91,6 +91,33 @@ it("the skill says where a listing's standing instruction is kept, that it holds
   expect(text).toContain("the seller can read it and change it.");
 });
 
-it("declares its board page: the tab's folder buy-box, drawn by page/buybox.html, named Buy Box in both languages", () => {
-  expect(manifest()["comchatx"]["board"]).toEqual({ tab: "buy-box", page: "page/buybox.html", name: { zh: "Buy Box", en: "Buy Box" } });
+it("declares its board page: the tab's folder buy-box, drawn by page/buybox.html, named Buy Box in both languages, and the scheduler's cron as a command its keys send", () => {
+  expect(manifest()["comchatx"]["board"]).toEqual({ tab: "buy-box", page: "page/buybox.html", name: { zh: "Buy Box", en: "Buy Box" }, commands: ["cron"] });
+});
+
+/** What the page's region named `name` holds, between its marks as the owning package's fill script writes them. */
+function region(name: string): string | undefined {
+  const page = readFileSync(join(ROOT, "page", "buybox.html"), "utf8");
+  const start = `/* ${name}: from here to its end mark, written by scripts/fill-${name.replace(/\.js$/, "")}.mjs */`, end = `/* ${name}: end */`;
+  const from = page.indexOf(start), to = page.indexOf(end);
+  return from < 0 || to < from ? undefined : page.slice(from + start.length, to).replace(/^\n/, "").replace(/\n$/, "");
+}
+
+it("the page holds cx-schedule's task row and then cx Helpers' card, each byte for byte the pinned package's file, in that order, in its one script", () => {
+  const page = readFileSync(join(ROOT, "page", "buybox.html"), "utf8");
+  expect(page.match(/<script>/g)).toHaveLength(1);
+  expect(page.indexOf("/* task-row.js: end */")).toBeLessThan(page.indexOf("/* helper-card.js: from here"));
+  expect(region("task-row.js")).toBe(readFileSync(join(ROOT, "node_modules", "@comchatx", "cx-schedule", "page", "task-row.js"), "utf8").trimEnd());
+  expect(region("helper-card.js")).toBe(readFileSync(join(ROOT, "node_modules", "@comchatx", "cx-subagents", "page", "helper-card.js"), "utf8").trimEnd());
+});
+
+it("at each session's start the package says its helper's name on pi's bus, in both languages, and names it nowhere else", async () => {
+  const { default: extension, HELPER_NAME } = await import("../extensions/buy-box-folder.js");
+  const heard: unknown[] = [], starts: ((event: unknown, ctx: { cwd: string }) => void)[] = [];
+  extension({ on: (name: string, run: (event: unknown, ctx: { cwd: string }) => void) => { if (name === "session_start") starts.push(run); }, events: { emit: (name: string, data: unknown) => heard.push([name, data]) } } as never);
+  expect(heard).toEqual([]);
+  for (const run of starts) run({}, { cwd: join(ROOT, "no-such-folder") });
+  expect(heard).toEqual([["cx-subagents:helper-name:v1", { agent: "buy-box", title: { zh: "Buy Box 帮手", en: "Buy Box helper" } }]]);
+  expect(HELPER_NAME).toEqual({ agent: "buy-box", title: { zh: "Buy Box 帮手", en: "Buy Box helper" } });
+  expect(readFileSync(join(ROOT, "agents", "buy-box.md"), "utf8")).not.toMatch(/^title:/m);
 });

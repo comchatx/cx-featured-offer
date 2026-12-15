@@ -24,7 +24,11 @@ const copied = (): string[] => {
 const INBOX = "inbox-of-the-file";
 /** The proxy's bound on asks out at once (`pages-proxy.ts` `MOST_ASKS`): an ask past it is refused `busy`. */
 const CAP = 32;
-function open(own: Record<string, string>, inbox: Record<string, string> = {}, locale = "en", width = 400, refuse = 0) {
+/**
+ * `reach`: the board as one that lets the page reach the 帮手 tab, with that tab's files, as the platform's reach rule gives a page whose
+ * package requires cx Helpers; absent, a board that names no reached tab.
+ */
+function open(own: Record<string, string>, inbox: Record<string, string> = {}, locale = "en", width = 400, refuse = 0, reach?: { helpers: Record<string, string>; reaches?: unknown; wide?: boolean }) {
   document.documentElement.dataset["locale"] = locale;
   document.body.className = "kit";
   document.body.innerHTML = BODY;
@@ -37,19 +41,31 @@ function open(own: Record<string, string>, inbox: Record<string, string> = {}, l
     out += 1; most = Math.max(most, out);
     try { await new Promise((done) => setTimeout(done, 1)); return value(); } finally { out -= 1; }
   };
+  const helpers = new Map(Object.entries(reach?.helpers ?? {}));
   const board = {
+    // `reaches: null` is a board without the reach rule, which names no `reaches` at all.
+    context: { locale, ...(reach === undefined || reach.reaches === null ? {} : { reaches: "reaches" in reach ? reach.reaches : ["helpers"] }) },
     on: (name: string, listener: (value?: unknown) => void) => { (hearing[name] ??= []).push(listener); },
-    list: vi.fn(() => answer(() => { if (refuse > 0) { refuse -= 1; throw new Error("unreadable"); } return Object.keys(own).map((file) => ({ file, modified: 1, size: 1 })); })),
+    list: vi.fn((given?: { tab?: string }) => answer(() => {
+      if (given?.tab === "helpers") return [...helpers.keys()].map((file) => ({ file, modified: 1, size: 1 }));
+      if (refuse > 0) { refuse -= 1; throw new Error("unreadable"); }
+      return Object.keys(own).map((file) => ({ file, modified: 1, size: 1 }));
+    })),
     read: vi.fn((file: string | { tab: string; file: string }) => answer(() => {
-      const text = typeof file === "string" ? own[file] : file.tab === INBOX ? inbox[file.file] : undefined;
+      const text = typeof file === "string" ? own[file] : file.tab === INBOX ? inbox[file.file] : file.tab === "helpers" ? helpers.get(file.file) : undefined;
       if (text === undefined) throw new Error("no_file");
       return text;
     })),
     draft: vi.fn(async () => undefined),
     show: vi.fn(async () => undefined),
     quote: vi.fn(async () => "quoted"),
+    write: vi.fn(async (at: { tab: string; file: string }, text: string) => { helpers.set(at.file, text); return { file: at.file, modified: 2, size: text.length }; }),
+    send: vi.fn(async () => "sent"),
+    command: vi.fn(async (_name: string, _args: string) => "handled"),
   };
   Object.defineProperty(window, "cxBoard", { configurable: true, value: board });
+  // The board's frame as narrow as its first width, or 全屏 past 63rem where `wide`.
+  Object.defineProperty(window, "matchMedia", { configurable: true, value: (query: string) => ({ media: query, matches: reach?.wide === true, addEventListener: () => {}, removeEventListener: () => {} }) });
   new Function(KIT)();
   new Function(SCRIPT)();
   return { board, most: () => most, tell: (name: string) => { for (const one of hearing[name] ?? []) one(); } };
@@ -94,17 +110,13 @@ it("with no guarded listing, draws the start: 开始 puts the signed sentence in
   expect(document.querySelector(".bb-card")).toBeNull();
 });
 
-it("the head says when the last check ran, yesterday's where none ran since, and holds no key", async () => {
-  const at = day(1, 18);
-  open(Object.fromEntries([listing("B000000001", US, { checks: [[day(2, 9), true, "Me"], [at, true, "Me"]] })]), {}, "zh");
-  await settle();
-  expect(document.querySelector(".bb-watch .bp-line")!.textContent).toBe("上次检查：昨天 18:00");
-  expect(document.querySelector(".bb-watch button")).toBeNull();
-  expect(document.body.textContent).not.toContain("编辑");
-  const now = new Date(); now.setMinutes(0, 0, 0);
-  open(Object.fromEntries([listing("B000000001", US, { checks: [[now, true, "Me"]] })]), {}, "en");
-  await settle();
-  expect(document.querySelector(".bb-watch .bp-line")!.textContent).toBe(`Last checked: ${pad(now.getHours())}:00`);
+it("the page draws no head of its own: no last check's time and no 编辑, with the helper's card or without it", async () => {
+  const L = listing("B000000001", US, { checks: [[day(1, 18), true, "Me"]] });
+  for (const reach of [undefined, { helpers: Object.fromEntries([helperFile(["Check daily"])]) }]) {
+    open(Object.fromEntries([L]), {}, "zh", 400, 0, reach);
+    await settle();
+    expect([document.body.textContent!.includes("上次检查"), document.body.textContent!.includes("编辑"), document.querySelector("#page > .bp-row")]).toEqual([false, false, null]);
+  }
 });
 
 it("draws each day's foot from the listing's file alone: the worst kind still open decides, purple only where every problem is handled, and the Inbox is not read, at load or at a press", async () => {
@@ -422,4 +434,126 @@ it("引用 at the end of a listing's head quotes its SKU, ASIN and marketplace, 
   key.click();
   expect(board.quote).toHaveBeenCalledWith({ text: "SKU-ONE · B000000001 · 美国站", title: "SKU-ONE · 美国站" });
   expect(board.draft).not.toHaveBeenCalled();
+});
+
+/** The 帮手 tab's files for the Buy Box helper: its own file with its instructions, a task copy, a job, each as cx Helpers writes them. */
+const T0 = Date.now() - 3_600_000;
+const iso = (ms: number): string => new Date(ms).toISOString();
+function helperFile(rules: string[]): [string, string] {
+  return ["agent-buy-box.md", `---\nkind: "agent"\nagent: "buy-box"\ntitle: ${JSON.stringify({ zh: "Buy Box 帮手", en: "Buy Box helper" })}\nface: 3\nsince: ${JSON.stringify(iso(T0))}\n---\n${rules.map((one) => `${one}\n`).join("")}`];
+}
+function taskCopy(id: string, name: string, more: Record<string, unknown> = {}): [string, string] {
+  const facts = { kind: "task", type: "schedule", id, name, schedule: { type: "interval", every: "1h" }, enabled: true, runner: "buy-box", next: iso(Date.now() + 1_800_000), runs: [], ...more };
+  return [`task-${id}.md`, `---\n${Object.entries(facts).map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join("\n")}\n---\n`];
+}
+function job(run: string, title: string, state: string, at: number, ended?: number): [string, string] {
+  const facts: [string, unknown][] = [["kind", "helper"], ["agent", "buy-box"], ["title", title], ["face", 3], ["state", state], ["at", iso(at)], ...(ended === undefined ? [] : [["ended", iso(ended)], ["took", 60]] as [string, unknown][]), ["run", run]];
+  return [`20261215-0${run}-subagent-${run}.md`, `---\n${facts.map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join("\n")}\n---\n\nBuy Box check of every guarded listing\n`];
+}
+const GUARDED = Object.fromEntries([listing("B000000001", US, { sku: "ONE", problems: [{ at: day(0, 9), level: 2, title: "Open" }] }), listing("B000000002", US, { sku: "TWO" })]);
+const helperCard = (): HTMLElement | null => document.querySelector(".bb-helper .hc-helper");
+const order = (): string[] => [...document.getElementById("page")!.children].map((one) => one.className.split(" ")[0]!);
+
+it("the Buy Box helper's own card stands under the board's card, drawn by cx Helpers from the 帮手 tab it reaches, named for a screen reader as 帮手", async () => {
+  const { board } = open(GUARDED, {}, "zh", 400, 0, { helpers: Object.fromEntries([helperFile(["降价超过 10% 先问我", "Buy Box 丢了马上告诉我"]), taskCopy("t1", "每小时检查 Buy Box")]) });
+  await settle();
+  expect(order()).toEqual(["entry", "bb-helper", "bb-list", "bb-done"]);
+  expect(document.querySelector(".bb-helper")!.getAttribute("aria-label")).toBe("帮手");
+  expect(helperCard()!.querySelector(".hc-name")!.textContent).toBe("Buy Box 帮手");
+  expect([...document.querySelectorAll(".bb-helper .tk-row .tk-name")].map((one) => one.textContent)).toEqual(["每小时检查 Buy Box"]);
+  // Every ask of the card named the 帮手 tab; the page wrote nothing there of its own.
+  const named = board.list.mock.calls.filter(([given]) => given !== undefined).map(([given]) => given);
+  expect([named.length > 0, named.every((given) => given!.tab === "helpers")]).toEqual([true, true]);
+  expect(board.write).not.toHaveBeenCalled();
+});
+
+it("under 定时任务 the card prints the signed sentence, word for word, in each language", async () => {
+  for (const [locale, words] of [["zh", "定时任务只在 cx 的电脑开机时运行，即你正在使用 cx 时，或在「cx 的电脑」卡片里把「自动关机」设为「永不」之后。"], ["en", "Scheduled tasks run only while cx's computer is on, that is, while you use cx or after you set Switch off when idle to Never on cx's computer card."]] as const) {
+    open(GUARDED, {}, locale, 400, 0, { helpers: Object.fromEntries([helperFile([]), taskCopy("t1", "Hourly")]) });
+    await settle();
+    expect(document.querySelector(".bb-helper .hc-tasks .hc-note")!.textContent).toBe(words);
+  }
+});
+
+it("the card with no instructions, with three and with eight; a task running, one switched off and one not yet run", async () => {
+  for (const rules of [[], ["A", "B", "C"], ["1", "2", "3", "4", "5", "6", "7", "8"]]) {
+    open(GUARDED, {}, "en", 400, 0, { helpers: Object.fromEntries([helperFile(rules), taskCopy("t1", "Hourly")]) });
+    await settle();
+    const said = [...helperCard()!.querySelectorAll(".hc-rules [data-rule], .hc-rules li, .hc-rules p")].map((one) => one.textContent);
+    if (rules.length === 0) expect(helperCard()!.textContent).toContain("No instructions set.");
+    else expect(said.join("|")).toContain(rules[0]!);
+    if (rules.length === 8) expect(helperCard()!.textContent).toMatch(/View \d+ more/);
+  }
+  open(GUARDED, {}, "en", 400, 0, { helpers: Object.fromEntries([helperFile(["A"]),
+    taskCopy("run", "Running", { runs: [{ status: "running", at: iso(Date.now() - 60_000) }] }),
+    taskCopy("off", "Switched off", { enabled: false, next: undefined }),
+    taskCopy("new", "Not yet run"),
+    job("1", "Buy Box check", "working", Date.now() - 60_000)]) });
+  await settle();
+  const rows = [...document.querySelectorAll<HTMLElement>(".bb-helper .tk-row")];
+  expect(rows.map((one) => one.querySelector(".tk-name")!.textContent).sort()).toEqual(["Not yet run", "Running", "Switched off"]);
+  const off = rows.find((one) => one.querySelector(".tk-name")!.textContent === "Switched off")!;
+  expect(off.querySelector('[data-act="tk-switch"]')!.getAttribute("aria-checked")).toBe("false");
+});
+
+it("a task row's ▶, switch and × each send the scheduler's cron once, through the board", async () => {
+  const { board } = open(GUARDED, {}, "en", 400, 0, { helpers: Object.fromEntries([helperFile([]), taskCopy("t1", "Hourly")]) });
+  await settle();
+  const press = async (act: string) => { document.querySelector<HTMLButtonElement>(`.bb-helper [data-act="${act}"]`)!.click(); await settle(); };
+  await press("tk-run");
+  await press("tk-switch");
+  await press("tk-delete");
+  await press("tk-delete-yes");
+  expect(board.command.mock.calls.filter(([name]) => name === "cron").map(([, args]) => args)).toEqual(["run t1", "disable t1", "delete t1"]);
+});
+
+it("where the board lets the page reach no 帮手 tab, the page draws as it does without the card: no place kept, no words, nothing asked of 帮手", async () => {
+  for (const reaches of [[], ["inbox"], "helpers", null]) {
+    const { board } = open(GUARDED, {}, "zh", 400, 0, { helpers: Object.fromEntries([helperFile(["A"])]), reaches });
+    await settle();
+    expect([order(), document.querySelector(".bb-helper"), document.getElementById("page")!.classList.contains("bb-cols")]).toEqual([["entry", "bb-list", "bb-done"], null, false]);
+    expect(board.list.mock.calls.some(([given]) => given !== undefined)).toBe(false);
+  }
+  open(GUARDED, {}, "zh");
+  await settle();
+  expect(document.querySelector(".bb-helper")).toBeNull();
+});
+
+it("「已完成 N 项」 and a finished job open inside the card on this page, nothing asks the board to turn, and Escape brings the keyboard back to the press", async () => {
+  const { board } = open(GUARDED, {}, "en", 400, 0, { helpers: Object.fromEntries([helperFile([]), job("1", "Morning check", "done", T0, T0 + 60_000), job("2", "Noon check", "done", T0 + 120_000, T0 + 180_000)]) });
+  await settle();
+  const jobs = document.querySelector<HTMLButtonElement>('.bb-helper [data-act="jobs"]')!;
+  jobs.focus();
+  jobs.click();
+  await settle();
+  expect(document.querySelector(".bb-helper")!.textContent).toContain("Noon check");
+  const row = document.querySelector<HTMLButtonElement>(".bb-helper .hc-runs button")!;
+  row.focus();
+  row.click();
+  await settle();
+  expect(board.show).not.toHaveBeenCalled();
+  // Where the keyboard is at each step: the job opened, then each Escape, which the card's module takes back a view at a time.
+  const at = (): string => `${document.activeElement?.closest(".hc-all")?.id.split("-")[0] ?? "card"} ${document.activeElement?.getAttribute("data-act") ?? document.activeElement?.id ?? document.activeElement?.tagName}`;
+  const trail = [at()];
+  for (let n = 0; n < 2; n++) {
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await settle();
+    trail.push(at());
+  }
+  expect(trail).toEqual([trail[0], "list open", "card jobs"]);
+  expect(board.show).not.toHaveBeenCalled();
+});
+
+it("the page's ids take none the card's module keeps for itself", async () => {
+  open(GUARDED, {}, "en", 400, 0, { helpers: Object.fromEntries([helperFile([])]) });
+  await settle();
+  const own = [...document.querySelectorAll("[id]")].filter((one) => !one.closest(".bb-helper")).map((one) => one.id);
+  expect(own.length).toBeGreaterThan(0);
+  expect(own.filter((id) => id === "said" || id === "whole-name" || /^(helper|tasks|rules|list|view|part|whole|ended|schedule)-/.test(id) || id.endsWith(".md"))).toEqual([]);
+});
+
+it("from 63rem the card is the right column, last in the page, so the keyboard reads the board's card, the listings and 已处理 before it", async () => {
+  open(GUARDED, {}, "en", 400, 0, { helpers: Object.fromEntries([helperFile([])]), wide: true });
+  await settle();
+  expect([order(), document.getElementById("page")!.classList.contains("bb-cols")]).toEqual([["entry", "bb-list", "bb-done", "bb-helper"], true]);
 });

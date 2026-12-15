@@ -1,6 +1,6 @@
 {
   "name": "@comchatx/cx-featured-offer",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Has cx guard your Buy Box and fix what you allow when it's lost.",
   "license": "MIT",
   "author": "ComChatX",
@@ -58,7 +58,10 @@
       "name": {
         "zh": "Buy Box",
         "en": "Buy Box"
-      }
+      },
+      "commands": [
+        "cron"
+      ]
     },
     "skills": {
       "guard-instruction": {
@@ -107,6 +110,7 @@
     "README.zh-CN.md"
   ],
   "scripts": {
+    "fill": "node node_modules/@comchatx/cx-schedule/scripts/fill-task-row.mjs page/buybox.html --from node_modules/@comchatx/cx-schedule/page/task-row.js && node node_modules/@comchatx/cx-subagents/scripts/fill-helper-card.mjs page/buybox.html --from node_modules/@comchatx/cx-subagents/page/helper-card.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
