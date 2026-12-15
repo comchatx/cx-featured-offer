@@ -6,7 +6,7 @@
 - The `guard-instruction` skill's "A check" says the check is the helper's, not a turn of cx's: a guard is a scheduled task cx makes with `scheduler_create`, its prompt's first line `helper: buy-box` and the guard's scope after it, named in the seller's words and timed as the seller said; its time starts the helper with no turn of cx's, and the check's end gives cx one turn. A time that meets the helper on another check waits and runs in turn; a time missed while cx's computer or the conversation was closed is not run later. cx passes the seller's needs by writing each `featured-offer.md`, answers the helper's ask, and changes a guard with `scheduler_update`. A guard made before, a task whose prompt is a turn of cx's, is moved by `scheduler_update` of its prompt. Without the 帮手 plugin, a task naming the helper comes to cx as a turn.
 - `comchatx.builds` names `@comchatx/cx-subagents`.
 - The README says a check runs only while cx's computer is on and the conversation the guard was set up in is open, and that a check missed while either was closed is not run later.
-- The package is tested on pi 1.8.0, pi-subagents 0.90.0 and pi-task-scheduler 0.1.45, the box's.
+- The package is tested on pi 1.8.0, pi-subagents 0.90.0 and pi-task-scheduler 0.1.45, the box's, with `@comchatx/cx-schedule` 0.10.4 and `@comchatx/cx-subagents` 0.16.4 as dev dependencies, the two the pi test hands a guard's run through.
 
 ## 0.3.3
 
