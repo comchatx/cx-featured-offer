@@ -99,7 +99,10 @@ const stores = (given: Record<string, [string, Record<string, string>]>): [strin
   ["stores.json", JSON.stringify(Object.fromEntries(Object.entries(given).map(([key, [region, names]]) => [key, { region, names }])))];
 const blocks = (card: HTMLElement): HTMLButtonElement[] => [...card.querySelectorAll<HTMLButtonElement>(".bb-block")];
 const feet = (card: HTMLElement): (string | null)[] => blocks(card).map((one) => one.getAttribute("data-p"));
-const rows = (card: HTMLElement): string[] => [...card.querySelectorAll(".bb-asks > li")].map((one) => `${one.querySelector(".bb-foot")?.getAttribute("data-p") ?? "-"} ${one.textContent}`);
+/** The listing's head as drawn and heard: the state's mark before the SKU, and the heading's name for a screen reader. */
+const head = (card: HTMLElement): string[] => [card.querySelector(".bb-top .bs-name > .bs-icon")!.getAttribute("data-k")!, card.querySelector(".bb-name")!.getAttribute("aria-label") ?? card.querySelector(".bb-name")!.textContent!];
+/** The day card as drawn: its date, whether a rule stands under it, and a row a problem, its mark, title and, once over, the Inbox's word. */
+const dayCard = (): (string | boolean)[] => { const tip = document.querySelector<HTMLElement>(".bb-tip2:not([hidden])")!; return [tip.querySelector(".bs-tip-date")!.textContent!, tip.querySelector(".bs-tip-rule") !== null, ...[...tip.querySelectorAll(".bs-tip-row, .bs-tip-state")].map((one) => [one.querySelector(".bs-icon")!.getAttribute("data-k"), ...[...one.querySelectorAll(".bs-tip-name, .bs-tip-end, .bs-tip-state > span")].map((part) => part.textContent)].join(" "))]; };
 
 it("with no guarded listing, draws the start: 开始 puts the signed sentence in the message box and sends nothing, the seller's own example under it", async () => {
   const { board } = open({}, {}, "zh");
@@ -130,7 +133,8 @@ it("draws each day's foot from the listing's file alone: the worst kind still op
   const [card] = cards();
   expect(card!.querySelector(".bb-name")!.textContent).toBe("SKU-ONE");
   expect(feet(card!).slice(-4)).toEqual(["done", "warn", "now", null]);
-  expect(rows(card!)).toEqual(["now Urgent yesterday", "warn Warning yesterday", "warn Warning two days ago"]);
+  // No problem lines under the strip: the worst open kind is the mark before the SKU, and the heading says it.
+  expect([head(card!), card!.querySelectorAll(".bb-days ~ ul, .bb-asks, .bb-ask").length]).toEqual([["now", "SKU-ONE, Very urgent"], 0]);
   expect(board.read.mock.calls.filter(([file]) => typeof file !== "string")).toEqual([]);
   // The share of a day is its block's shade; a day with none is no data; the figure is the days' mean, never 100% with a day under it.
   expect(blocks(card!).slice(-4).map((one) => one.getAttribute("data-v"))).toEqual(["part", "full", "part", "none"]);
@@ -142,18 +146,25 @@ it("draws each day's foot from the listing's file alone: the worst kind still op
   expect(board.read.mock.calls.filter(([file]) => typeof file !== "string")).toEqual([]);
 });
 
-it("a problem's line opens its card in 收件箱; past three, 查看其余 opens the rest in place, the keyboard on the first, and does not fold again", async () => {
-  const problems = [1, 2, 3, 4, 5].map((n) => ({ at: day(n, 9), level: 2, title: `Warning ${n}` }));
-  const { board } = open(Object.fromEntries([listing("B000000001", US, { problems })]));
+it("a day's card: its date over a rule, a row a problem with its mark, the Inbox's word at the right once it is over; a row opens its card in 收件箱; a quiet day says ✓ 正常; no arrow and no ×", async () => {
+  const { board } = open(Object.fromEntries([listing("B000000001", US, { shares: { 1: 80, 2: 100 }, problems: [
+    { at: day(1, 9), level: 2, title: "Lost at nine" }, { at: day(1, 10), level: 3, title: "Lost at ten" }, { at: day(1, 11), level: 2, title: "Read at eleven", done: "read" },
+  ] })]), {}, "en");
+  const md = (d: Date): string => `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]} ${d.getDate()}`;
   await settle();
   const card = cards()[0]!;
-  const lines = () => [...card.querySelectorAll<HTMLButtonElement>(".bb-ask")];
-  expect(lines().map((one) => one.textContent)).toEqual(["Warning 1", "Warning 2", "Warning 3", "View 2 more"]);
-  lines()[1]!.click();
-  lines()[3]!.click();
-  expect(board.show.mock.calls).toEqual([[INBOX, { file: cardName(day(2, 9), US, "B000000001") }]]);
-  expect(lines().map((one) => one.textContent)).toEqual(["Warning 1", "Warning 2", "Warning 3", "Warning 4", "Warning 5"]);
-  expect(document.activeElement).toBe(lines()[3]);
+  const [quiet, busy] = blocks(card).slice(-3, -1);
+  busy!.focus();
+  expect(dayCard()).toEqual([`${md(day(1))} · 80%`, true, "now Lost at ten", "warn Lost at nine", "done Read at eleven Done"]);
+  expect([document.querySelector(".bb-tip2:not([hidden])")!.hasAttribute("data-side"), document.querySelector(".bb-tip2 .bb-icon")]).toEqual([false, null]);
+  document.querySelectorAll<HTMLButtonElement>(".bs-tip-row")[1]!.click();
+  expect(board.show.mock.calls).toEqual([[INBOX, { file: cardName(day(1, 9), US, "B000000001") }]]);
+  quiet!.focus();
+  expect(dayCard()).toEqual([`${md(day(2))} · 100%`, true, "ok Operational"]);
+  // By touch the card opens with no ×: a tap elsewhere closes it.
+  document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+  busy!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+  expect(document.querySelector(".bb-tip2 .bb-icon, .bb-tip-x")).toBeNull();
 });
 
 it("a day pressed shows it by the hour in the seller's own time, each check's holder in its label and an hour with no check no data; ‹ goes back", async () => {
@@ -186,7 +197,7 @@ it("a listing no longer in the store says so and lists no problem; past one mark
   await settle();
   const page = document.getElementById("page")!;
   expect([...page.querySelectorAll(".bb-group, article .bb-name, article .bb-where, article .bb-line")].map((one) => one.textContent)).toEqual(["CA-ONE", "加拿大站", "US-ONE", "美国站", "US-GONE", "美国站", "已不在店铺中"]);
-  expect(rows(cards().find((one) => one.textContent!.includes("US-GONE"))!)).toEqual([]);
+  expect(head(cards().find((one) => one.textContent!.includes("US-GONE"))!)).toEqual(["ok", "US-GONE，美国站"]);
 });
 
 it("draws every one of 300 listings in three marketplaces with the board's bound on asks out at once enforced, and keeps fewer out than it", async () => {
@@ -204,7 +215,7 @@ it("a level the seller changed in 收件箱 reaches the card here at the next ch
   const [file, before] = listing("B000000001", US, { problems: [{ at, level: 3, title: "Lost at nine" }], checks: [[day(0, 11), true, "Me"]] });
   open({ [file]: before });
   await settle();
-  expect([feet(cards()[0]!).at(-2), rows(cards()[0]!)]).toEqual(["now", ["now Lost at nine"]]);
+  expect([feet(cards()[0]!).at(-2), head(cards()[0]!)]).toEqual(["now", ["now", "B000000001, Very urgent"]]);
   // The seller set the card to 加急 in 收件箱; the next check copies, from each open card, the fields the skill names.
   const inbox = { level: 2, title: "Lost at nine", done: undefined } as Record<string, unknown>;
   const next = JSON.parse(before) as { cards: Record<string, Record<string, unknown>>; checks: Record<string, unknown> };
@@ -213,7 +224,7 @@ it("a level the seller changed in 收件箱 reaches the card here at the next ch
   expect(copied().sort()).toEqual(["done", "doneAt", "level", "title"]);
   open({ [file]: JSON.stringify(next) });
   await settle();
-  expect([feet(cards()[0]!).at(-2), rows(cards()[0]!)]).toEqual(["warn", ["warn Lost at nine"]]);
+  expect([feet(cards()[0]!).at(-2), head(cards()[0]!)]).toEqual(["warn", ["warn", "B000000001, Urgent"]]);
 });
 
 it("a day or an hour with a problem and no percentage is headed by its date or hour alone; one with neither says no data", async () => {
