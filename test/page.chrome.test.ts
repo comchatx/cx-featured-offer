@@ -192,6 +192,11 @@ it.skipIf(at === undefined)("every state at the board's widths, zh and en, light
             expect(opened.cards).toBeGreaterThan(0);
             expect(opened.wide, `${world} opened ${width} ${lang} ${theme}`).toBe(false);
             if (dir) await browser.shot(join(dir, `${world}-opened-${width}-${lang}-${theme}.png`));
+            // A pressed day: the first card with a problem, its last day with one, the day card open under it, inside the frame.
+            const day = await browser.evaluate<{ left: number; right: number } | null>(`(() => { const one = [...document.querySelectorAll("article.bb-card .bb-block[data-p]")].at(-1); if (!one) return null; one.scrollIntoView({ block: "center" }); one.focus(); const tip = document.querySelector(".bb-tip2:not([hidden])"); if (!tip) return null; const r = tip.getBoundingClientRect(); return { left: r.left, right: r.right }; })()`);
+            expect(day, `${width} ${lang} ${theme}`).not.toBeNull();
+            expect(day!.left >= 0 && day!.right <= width, `${width} ${lang} ${theme}`).toBe(true);
+            if (dir) await browser.shot(join(dir, `${world}-day-${width}-${lang}-${theme}.png`));
           }
         }
       } finally { await browser.close(); }
