@@ -6,14 +6,16 @@ import { TAB } from "./buy-box-folder.js";
 /** The package's own name, which its cards in the Inbox carry as `from`, the Inbox's word for where a card came from. */
 export const FROM: string = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { name: string }).name;
 
-const head = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+/** A card's head as the Inbox reads it (cx-board-tasks' `HEAD`, `extensions/sources.ts`): past a byte-order mark, to a fence with spaces after it. */
+const head = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 
-/** The card's text with `from` in its head; none where the head already names one. */
+/** The card's text with `from` in its head, the byte-order mark dropped as the Inbox drops it; none where the head already names one. */
 export function stamped(text: string): string | undefined {
   const at = head.exec(text);
-  if (at === null) return `---\nfrom: ${JSON.stringify(FROM)}\n---\n${text}`;
+  const body = text.replace(/^\uFEFF/, "");
+  if (at === null) return `---\nfrom: ${JSON.stringify(FROM)}\n---\n${body}`;
   if (/^from:/m.test(at[1]!)) return undefined;
-  return `---\nfrom: ${JSON.stringify(FROM)}\n${text.slice(text.indexOf("\n") + 1)}`;
+  return `---\nfrom: ${JSON.stringify(FROM)}\n${body.slice(body.indexOf("\n") + 1)}`;
 }
 
 /**
