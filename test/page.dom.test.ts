@@ -680,6 +680,40 @@ it("an hour of a day pressed is the share of its checks held, naming who held it
   expect([hours[10]!.getAttribute("aria-label"), hours[10]!.dataset["v"]]).toEqual(["10:00 · My Store", "full"]);
 });
 
+/** A listing's file without checks, and its checks in day files as the package's script writes them, one a UTC day. */
+const withDayFiles = (checks: [Date, boolean, string][]): Record<string, string> => {
+  const [file, held] = listing("B000000001", US);
+  const { checks: _none, ...one } = JSON.parse(held) as Record<string, unknown>;
+  const raw = JSON.stringify(one);
+  const days: Record<string, Record<string, unknown>> = {};
+  for (const [at, won, by] of checks) (days[checkKey(at).slice(0, 10)] ??= {})[checkKey(at)] = { won, by };
+  return Object.fromEntries([[file, raw], ...Object.entries(days).map(([date, held]) => [`checks/${file.replace(/\.json$/, "")}/${date}.json`, JSON.stringify(held)])]);
+};
+
+it("today's count is of the checks in today's day files, the listing's file holding none", async () => {
+  const own = withDayFiles([[atMinute(0, 9, 5), true, "Me"], [atMinute(0, 9, 25), false, "Example Outlet"], [atMinute(0, 11, 0), true, "Me"]]);
+  expect(JSON.parse(own[`${US}-B000000001.json`]!)).not.toHaveProperty("checks");
+  open(own, {}, "en");
+  await settle();
+  expect(blocks(cards()[0]!).at(-1)!.getAttribute("aria-label")).toContain("2 of 3 checks won");
+});
+
+it("a day's files are read when the day is opened and not before; days not drawn are never read", async () => {
+  const own = withDayFiles([[atMinute(3, 9, 5), true, "My Store"], [atMinute(3, 9, 45), false, "Example Outlet"], [atMinute(40, 9, 0), true, "My Store"]]);
+  const dayOf = (at: Date): string => `checks/${US}-B000000001/${checkKey(at).slice(0, 10)}.json`;
+  const { board } = open(own);
+  await settle();
+  const read = (): string[] => board.read.mock.calls.map(([file]) => String(file)).filter((file) => file.startsWith("checks/"));
+  expect(read()).toEqual([]);
+  const card = cards()[0]!;
+  blocks(card).at(-4)!.click();
+  await settle();
+  const hours = blocks(card);
+  expect([hours[9]!.getAttribute("aria-label"), hours[9]!.dataset["v"]]).toEqual(["09:00 · Example Outlet", "part"]);
+  expect(read()).toContain(dayOf(atMinute(3, 9, 5)));
+  expect(read()).not.toContain(dayOf(atMinute(40, 9, 0)));
+});
+
 it("where the board's window has no message box, the start is drawn without 开始; a board that does not say so keeps it", async () => {
   for (const [draft, keys] of [[false, 0], [true, 1], [undefined, 1]] as const) {
     open({}, {}, "zh");

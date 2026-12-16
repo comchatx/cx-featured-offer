@@ -51,7 +51,7 @@ The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
   - This file is `ATVPDKIKX0DER-B000000000.json`:
 
     ```json
-    {"asin":"B000000000","marketplace":"ATVPDKIKX0DER","sku":"SKU-ZERO","shares":{"2026-12-05":96.4,"2026-12-06":71.2},"problems":["20261207-091500-buybox-atvpdkikx0der-b000000000.md"],"cards":{"20261207-091500-buybox-atvpdkikx0der-b000000000.md":{"level":3,"title":"Another seller holds B000000000's Buy Box on Amazon.com"}},"checks":{"2026-12-07T09":{"won":false,"by":"Example Outlet"}}}
+    {"asin":"B000000000","marketplace":"ATVPDKIKX0DER","sku":"SKU-ZERO","shares":{"2026-12-05":96.4,"2026-12-06":71.2},"problems":["20261207-091500-buybox-atvpdkikx0der-b000000000.md"],"cards":{"20261207-091500-buybox-atvpdkikx0der-b000000000.md":{"level":3,"title":"Another seller holds B000000000's Buy Box on Amazon.com"}}}
     ```
 
   - `shares` maps a date to the listing's `buyBoxPercentage` for that one day in that marketplace, from Amazon's Sales and Traffic report.
@@ -60,11 +60,11 @@ The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
   - `cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, written in the same step as the card, and its `done` and `doneAt` once the card has them.
   - At each check, for each open card, its `level`, `title`, `done` and `doneAt` as the card in the Inbox's directory holds them are copied into `cards`.
   - A problem the helper settled itself is one where a change it made has the seller's own offer holding the Buy Box again, at the check that made the change or a later one. In the same step the helper writes `done: read` and `doneAt` into its Inbox card, and into its entry in `cards` `done`, `doneAt`, `by: "cx"` and `did`, one line in the seller's language of what it changed and when the Buy Box came back. The Inbox card gets no `by`: there `by` is the id of the person who marked it. A `done` in `cards` with no `by` is the seller's.
-  - `checks` maps the UTC time of each check, as `YYYY-MM-DDTHH:MM:SSZ`, to what it found: `won`, whether the seller's own offer held the Buy Box, and `by`, the name of the seller whose offer held it. Every check is kept under its own time, however many an hour; a key of an earlier version, `YYYY-MM-DDTHH`, is that hour's one check and is left as it is.
-  - `checks` keeps the same days as `shares` and no older ones.
+  - **A check's finding is not in this file.** It is added by this skill's script, before the listing's file is read, with the Bash tool: `node <this skill's directory>/add-check.mjs <the listing's file> won|lost "<the name of the seller whose offer holds the Buy Box>"`, `won` where the seller's own offer holds it; with no offer holding it, the name is left out. The script prints `done`; nothing of the checks is read to add one.
+  - The script keeps each UTC day's checks in that day's own file, `checks/<the listing's file's name without .json>/<YYYY-MM-DD>.json` beside the listing's file, each check under its own time, `YYYY-MM-DDTHH:MM:SSZ`, with `won` and `by`. A listing's file of an earlier version that holds `checks` has them moved into the day files by the script, and only that field leaves it. Days older than the 90 the tab draws go. The day files are the script's and the tab's: the helper does not read or write them.
   - `sku` is the seller's SKU for the listing, where it is known; `gone: true` is written once the listing is no longer in the seller's store.
-  - A check adds to the file: `inbox`, a date's share, its own time in `checks`, and the name of each card it writes for the listing, with that card's entry in `cards`.
-  - The board's Buy Box tab draws each listing from its file alone: the share by day, the hours, and each problem's level, title, `done`, `doneAt`, `by` and `did`; and each listing under its store, from `store` and `stores.json`.
+  - A check adds to the file: `inbox`, a date's share, and the name of each card it writes for the listing, with that card's entry in `cards`.
+  - The board's Buy Box tab draws each listing from its file and its day files: the share by day, the hours, and each problem's level, title, `done`, `doneAt`, `by` and `did`; and each listing under its store, from `store` and `stores.json`.
 - **A store is one connected Amazon account.**
   - The gate carries a call to a region's origin on that region's one connection. Where the region holds two or more, a call that names none is refused `key_required`, and the refusal names each connection by its word, with Amazon's store names and countries; a call names one in the `x-cx-store` header, as `cx-amazon-sp-api`'s skill says.
   - Where the helper named a connection, the listing's file is `<word>~<marketplaceId>-<ASIN>.json` and holds `"store": "<word>"`. So two stores selling one ASIN in one marketplace are two files.

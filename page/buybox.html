@@ -1804,8 +1804,24 @@
     const cards = one.cards !== null && typeof one.cards === "object" ? one.cards : {};
     const inbox = typeof one.inbox === "string" ? one.inbox : undefined;
     const problems = (Array.isArray(one.problems) ? one.problems : []).filter((name) => typeof name === "string").map((name) => problemOf(name, cards[name], inbox)).filter(Boolean);
-    const checks = Object.entries(one.checks !== null && typeof one.checks === "object" ? one.checks : {}).map(([key, found]) => ({ at: checkOf(key), won: found?.won, by: text(found?.by) })).sort((a, b) => (a.at ?? 0) - (b.at ?? 0)).filter((one) => one.at !== undefined);
-    return { file, asin: one.asin, market: one.marketplace, name: text(one.sku) ?? one.asin, gone: one.gone === true, store: text(one.store), shares, problems, checks };
+    const checks = checksIn(one.checks);
+    return { file, asin: one.asin, market: one.marketplace, name: text(one.sku) ?? one.asin, gone: one.gone === true, store: text(one.store), shares, problems, checks, days: new Map(), read: new Set() };
+  }
+  /** Checks as a listing's file of before or a day's file holds them, each under its time, oldest first. */
+  const checksIn = (held) => Object.entries(held !== null && typeof held === "object" ? held : {}).map(([key, found]) => ({ key, at: checkOf(key), won: found?.won, by: text(found?.by) })).filter((one) => one.at !== undefined).sort((a, b) => a.at - b.at);
+  /** A listing's day files, `checks/<its file's name>/<YYYY-MM-DD>.json`, a UTC day's checks each. */
+  const dayFile = /^checks\/([^/]+)\/(\d{4}-\d{2}-\d{2})\.json$/;
+  /** The UTC dates a local day touches: the one of its start and the one of its end. */
+  const utcDates = (d) => { const start = new Date(d); start.setHours(0, 0, 0, 0); const end = new Date(start); end.setDate(end.getDate() + 1); end.setTime(end.getTime() - 1); return [...new Set([start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)])]; };
+  /** A local day's checks read into its listing, each day's file once; a file that cannot be read is false, to be read at the next load. */
+  async function dayChecks(L, d) {
+    const wanted = utcDates(d).filter((date) => L.days.has(date) && !L.read.has(date));
+    const got = await Promise.all(wanted.map(async (date) => { try { return [date, JSON.parse(await ask(() => board.read(L.days.get(date))))]; } catch { return undefined; } }));
+    if (got.includes(undefined)) return false;
+    const known = new Set(L.checks.map((one) => one.key));
+    for (const [date, held] of got) { L.read.add(date); L.checks.push(...checksIn(held).filter((one) => !known.has(one.key))); }
+    L.checks.sort((a, b) => a.at - b.at);
+    return true;
   }
   /** The stores the skill has read Amazon's names for, `stores.json`: each store's key, its region, and its name in each marketplace. */
   const STORES_FILE = "stores.json";
@@ -1851,6 +1867,12 @@
         const got = await Promise.all(files.map(async (file) => {
           try { return listingOf(file, await ask(() => board.read(file))); } catch { whole = false; return undefined; }
         }));
+        for (const row of rows) {
+          const m = dayFile.exec(row.file);
+          const L = m && got.find((one) => one !== undefined && one.file === `${m[1]}.json`);
+          if (L) L.days.set(m[2], row.file);
+        }
+        for (const ok of await Promise.all(got.filter(Boolean).map((L) => dayChecks(L, new Date())))) if (!ok) whole = false;
         let stores = new Map();
         if (rows.some((row) => row.file === STORES_FILE)) {
           try { stores = storesOf(await ask(() => board.read(STORES_FILE))); } catch { whole = false; }
@@ -2116,6 +2138,7 @@
       // A day by the hour, in the seller's own time: an hour's block is the share of its checks that found the seller holding the Buy Box,
       // on the ramp, and names who held it at the hour's last check; an hour with no check is no data.
       const d = days[at], problems = problemsOf(d);
+      if (utcDates(d).some((date) => L.days.has(date) && !L.read.has(date))) void dayChecks(L, d).then((ok) => { if (ok && at !== null && keyOf(days[at]) === keyOf(d)) draw(); });
       const backButton = labelled(h("button", { type: "button", class: "bb-icon", "aria-label": W.back(), onclick: (event) => close(event.detail === 0) }, icon(BACK)), W.back());
       dayTag.replaceChildren(backButton, h("span", {}, md(d)));
       const checks = L.checks.filter((one) => keyOf(one.at) === keyOf(d));

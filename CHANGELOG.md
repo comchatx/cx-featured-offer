@@ -3,6 +3,8 @@
 ## 0.6.2
 
 - The day's count is of every check made, also when the guard checks more than once an hour: each check is kept under its own time, `YYYY-MM-DDTHH:MM:SSZ`. A day opened by the hour shows each hour as the share of its checks that found you holding the Buy Box, and who held it at the hour's last check. Checks kept by the hour before this version are read as that hour's one check.
+- A check costs the same on the guard's first day and its ninetieth. Its finding is added by the package's script to that day's own file, `checks/<listing>/<YYYY-MM-DD>.json`, and the helper reads nothing of the checks to add one; before, it read the listing's whole file at each check, and past 50 KB, about six weeks of hourly checks, pi showed it the file cut, without its newest checks. The page reads today's day files, and a day's when it is opened.
+- A listing's file of an earlier version has its checks moved into the day files at its next check, nothing lost, and keeps everything else. Day files older than the 90 days the page shows go.
 - Where the board's window has no message box, the empty page shows no 「开始」 / "Start", which would do nothing there.
 
 ## 0.6.1

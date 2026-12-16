@@ -51,14 +51,14 @@ it("ships one helper for pi-subagents, buy-box, named to cx, in the background, 
   for (const said of ["`/tenant/listings/<ASIN>/featured-offer.md`", "`guard-instruction`", "Your board directory, where the seller's Inbox is, is said in the environment variable `CX_PERSON_FACTS`.", "one card in the seller's Inbox, and the listing's Buy Box file updated", "`contact_supervisor`, `reason: \"need_decision\"`", "Check those listings and no other, though other listings hold a `featured-offer.md`", "Otherwise the check ends"]) expect(words).toContain(said);
 });
 
-it("the tarball holds the helper, the template, the skill, the board page, the README and the licence alone", () => {
+it("the tarball holds the helper, the template, the skill and its script, the board page, the README and the licence alone", () => {
   const out = scratch();
   // npm 11 answers an array of packs and npm 12 an object keyed by the package's name.
   const answer = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts", "--pack-destination", out], { cwd: ROOT, encoding: "utf8" })) as
     { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>;
   const packs = Array.isArray(answer) ? answer : Object.values(answer);
   expect(packs).toHaveLength(1);
-  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/buy-box-folder.ts", "extensions/card-from.ts", "extensions/take-in.ts", "package.json", "page/buybox.html", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
+  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/buy-box-folder.ts", "extensions/card-from.ts", "extensions/take-in.ts", "package.json", "page/buybox.html", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md", "skills/guard-instruction/add-check.mjs"]);
 }, 60_000);
 
 it("the comchatx field carries no description, which the Plugins page never draws: the card's Chinese line is about", () => {
