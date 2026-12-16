@@ -40,6 +40,7 @@ The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
 - **A problem is one card in the seller's Inbox**, in `cx-board-tasks`' format, at `/tenant/board/<person>/<inbox>/<time>-buybox-<marketplaceid>-<asin>.md`.
   - `<inbox>` is the Inbox's directory under the board, as the `cx-board-tasks` skill names it.
   - `<time>` is when it was written, as `YYYYMMDD-HHMMSS` in UTC; `<marketplaceid>` and `<asin>` are the listing's marketplace identifier and ASIN in lowercase. So the same ASIN in two marketplaces, met in the same second, is two cards.
+  - Its head carries `from: "@comchatx/cx-featured-offer"`, which the Inbox shows as where the card came from.
   - `level: 3` is drawn 特急 / Very urgent, and `level: 2` 加急 / Urgent.
   - The level a card carries is a judgement of what that listing's `featured-offer.md` says. This package sets no threshold.
   - The Inbox writes into the card `done` and `doneAt`, and `level` where the seller changed it.

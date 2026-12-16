@@ -28,12 +28,14 @@ npm test
 ```
 
 `test/package.test.ts` loads the package on the pinned pi (1.8.0, the box's):
-- one template shown as `/featured-offer-guard`, one skill, `guard-instruction`, and one extension, `extensions/buy-box-folder.ts`;
+- one template shown as `/featured-offer-guard`, one skill, `guard-instruction`, and two extensions, `extensions/buy-box-folder.ts` and `extensions/card-from.ts`;
 - the template expanded with an ASIN and the seller's words, no placeholder left;
 - the manifest's `builds` and `needs`, and the helper's field, front matter and the places its prompt names;
 - a tarball holding the helper, the extension, the template, the skill, the board page, the README and the licence alone, read from `npm pack --json` as npm 11 answers it (an array) and as npm 12 does (an object by name).
 
 `test/folder.test.ts` holds the tab's folder: the manifest's `comchatx.board.tab` is an address part of `[a-z0-9-]` alone, and the skill names the listings' files in it. It also holds the move off the folder's name before 0.3.3, `Buy Box`: on every board under cx's folder, the old folder is taken into `buy-box/` at each session start, each file linked in under its own name before it leaves, nothing written over (other bytes come in as `-2`), the old folder gone once empty, with no marker. It holds this on the pinned pi too: the old folder laid after the start, then a reload. A listing's file written under the old name after the move is taken in at the next start; where the new folder holds that name already with other bytes, it comes in as `<marketplaceId>-<ASIN>-2.json`. A check writes `<marketplaceId>-<ASIN>.json` alone, never the `-2`, and nothing removes the copy: the tab draws the listing twice, once from each file, the `-2` as it stood when it came in, until the seller or cx removes it (a card fact).
+
+`test/card-from.test.ts` holds the cards' `from`: the skill's form names it; at a session start, on every board, each card a listing's file names under its `inbox` gets it where its head has none, a head that has one is left byte for byte, a card no listing names is not touched, a card with no head gets one, and a listing with no `inbox` yet or a card not there is passed over.
 
 `test/skill.test.ts` holds each fact the skill states about a source against the source itself, offline:
 - `test/evidence/sources.json` holds what each source says: Amazon's Sales and Traffic schema at a pinned commit with its hash (the marketplace, the widened dates, the ASIN row's required and conditional fields and the examples that show them), and the scheduler's own words for its schedule expressions and its update, `@amaster.ai/pi-task-scheduler` 0.1.45's `dist/tools.js` with its hash, each named in its `from`.
@@ -68,6 +70,7 @@ The scripted helper reads what its task names, so the test holds that each task 
 - A time that comes while the helper is on another check waits in cx-subagents' line, and runs once the checks before it have ended, in the order they came due. What waits is not kept at a reload: that guard's next time runs it. A time missed while cx's computer is off or the conversation is closed is not run later.
 - Each check's end gives cx one turn. Where cx writes a line, it is drawn in the conversation; where it writes nothing, pi-subagents asks again and its two notices are drawn.
 - The helper has no board to write to where `CX_PERSON_FACTS` is absent; the product always sets it.
+- The stamp of `from` at a session start reads a card and writes it again whole; a seller's mark written by the Inbox between the two would be lost. It needs a card without `from` marked in the same instant as cx's session starts, and the card is drawn again from what stands; not measured.
 
 ## Release
 

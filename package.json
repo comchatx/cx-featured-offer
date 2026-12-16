@@ -1,6 +1,6 @@
 {
   "name": "@comchatx/cx-featured-offer",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Has cx guard your Buy Box and fix what you allow when it's lost.",
   "license": "MIT",
   "author": "ComChatX",
@@ -84,7 +84,8 @@
   "type": "module",
   "pi": {
     "extensions": [
-      "./extensions/buy-box-folder.ts"
+      "./extensions/buy-box-folder.ts",
+      "./extensions/card-from.ts"
     ],
     "skills": [
       "./skills"
