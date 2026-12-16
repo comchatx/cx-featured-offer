@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- A problem's card in the Inbox says where it came from: the skill's form puts `from: "@comchatx/cx-featured-offer"` in its head, and at each session start a new extension, `extensions/card-from.ts`, writes it into each card a listing's file names in `problems` that has none, in the folder that file names as `inbox`: cards written before this version, and one the helper wrote without it. A card's other lines and words are kept as they were.
+- A Buy Box page shorter than its frame is its own ground to the frame's foot: the page's container moved from the body onto its wrapper (`#page`), since on the body it kept the body's ground from reaching the canvas, and the browser's white showed below the page, in the dark theme a white band.
+
 ## 0.5.0
 
 - The Buy Box page opens with the board's card: three figures (Buy Box 百分比 / Buy Box percentage, 守护中的 listing / Guarded listings, 待处理 / To do), the strip of every listing together (a day's figure is the mean of that day's figures, never 100 while one of them is under it), and the problems still open, three and then 查看其余 N 项 / View N more.
