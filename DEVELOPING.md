@@ -72,6 +72,7 @@ The scripted helper reads what its task names, so the test holds that each task 
 - Each check's end gives cx one turn. Where cx writes a line, it is drawn in the conversation; where it writes nothing, pi-subagents asks again and its two notices are drawn.
 - The helper has no board to write to where `CX_PERSON_FACTS` is absent; the product always sets it.
 - The stamp of `from` at a session start reads a card and writes it again whole; a seller's mark written by the Inbox between the two would be lost. It needs a card without `from` marked in the same instant as cx's session starts, and the card is drawn again from what stands; not measured.
+- Amazon's Sales and Traffic report names its days by the marketplace's clock, while the page reckons 「今天」 and the checks' hours in the reader's own day; so a past day's share and that date's checks need not cover the same 24 hours.
 
 ## Release
 
