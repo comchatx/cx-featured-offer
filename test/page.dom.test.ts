@@ -687,9 +687,9 @@ const withDayFiles = (checks: [Date, boolean, string][]): Record<string, string>
   const [file, held] = listing("B000000001", US);
   const { checks: _none, ...one } = JSON.parse(held) as Record<string, unknown>;
   const raw = JSON.stringify(one);
-  const days: Record<string, Record<string, unknown>> = {};
-  for (const [at, won, by] of checks) (days[checkKey(at).slice(0, 10)] ??= {})[checkKey(at)] = { won, by };
-  return Object.fromEntries([[file, raw], ...Object.entries(days).map(([date, held]) => [`checks/${file.replace(/\.json$/, "")}/${date}.json`, JSON.stringify(held)])]);
+  const days: Record<string, Record<string, Record<string, unknown>>> = {};
+  for (const [at, won, by] of checks) ((days[checkKey(at).slice(0, 10)] ??= {})[file.replace(/\.json$/, "")] ??= {})[checkKey(at)] = { won, by };
+  return Object.fromEntries([[file, raw], ...Object.entries(days).map(([date, held]) => [`checks/${date}.json`, JSON.stringify(held)])]);
 };
 
 it("today's count is of the checks in today's day files, the listing's file holding none", async () => {
@@ -700,9 +700,26 @@ it("today's count is of the checks in today's day files, the listing's file hold
   expect(blocks(cards()[0]!).at(-1)!.getAttribute("aria-label")).toContain("2 of 3 checks won");
 });
 
+it("ten listings open with one read of today's day file for them all, beside the list and their own files", async () => {
+  const own: Record<string, string> = {};
+  const today: Record<string, Record<string, unknown>> = {};
+  const at = atMinute(0, 12, 0);
+  for (let n = 0; n < 10; n += 1) {
+    const [file, raw] = listing(`B00000001${n}`, US);
+    own[file] = raw;
+    today[file.replace(/\.json$/, "")] = { [checkKey(at)]: { won: n % 2 === 0, by: "Me" } };
+  }
+  own[`checks/${checkKey(at).slice(0, 10)}.json`] = JSON.stringify(today);
+  const { board } = open(own, {}, "en");
+  await settle();
+  const reads = board.read.mock.calls.map(([file]) => String(file));
+  expect([reads.filter((file) => file.startsWith("checks/")).length, reads.filter((file) => !file.startsWith("checks/")).length, board.list.mock.calls.length]).toEqual([1, 10, 1]);
+  expect(cards().map((card) => blocks(card).at(-1)!.getAttribute("aria-label")!.includes("1 of 1 check won")).filter(Boolean)).toHaveLength(5);
+});
+
 it("a day's files are read when the day is opened and not before; days not drawn are never read", async () => {
   const own = withDayFiles([[atMinute(3, 9, 5), true, "My Store"], [atMinute(3, 9, 45), false, "Example Outlet"], [atMinute(40, 9, 0), true, "My Store"]]);
-  const dayOf = (at: Date): string => `checks/${US}-B000000001/${checkKey(at).slice(0, 10)}.json`;
+  const dayOf = (at: Date): string => `checks/${checkKey(at).slice(0, 10)}.json`;
   const { board } = open(own);
   await settle();
   const read = (): string[] => board.read.mock.calls.map(([file]) => String(file)).filter((file) => file.startsWith("checks/"));
@@ -730,8 +747,8 @@ it("an account of 0.6.1 updated: after the first check by the package's script, 
   const before = await drawn({ [file]: raw });
   const dir = mkdtempSync(join(tmpdir(), "bb-update-"));
   writeFileSync(join(dir, file), raw);
-  mkdirSync(join(dir, "checks", file.replace(/\.json$/, "")), { recursive: true });
-  writeFileSync(join(dir, "checks", file.replace(/\.json$/, ""), "holder.txt"), "Example Outlet");
+  mkdirSync(join(dir, "checks"), { recursive: true });
+  writeFileSync(join(dir, "checks", "holder.txt"), "Example Outlet");
   expect(execFileSync(process.execPath, [join(ROOT, "skills", "guard-instruction", "add-check.mjs"), join(dir, file), "lost"], { encoding: "utf8" })).toBe("done\n");
   const after = Object.fromEntries((readdirSync(dir, { recursive: true }) as string[]).filter((one) => one.endsWith(".json")).map((one) => [one.split("\\").join("/"), readFileSync(join(dir, one), "utf8")]));
   expect(JSON.parse(after[file]!)).not.toHaveProperty("checks");

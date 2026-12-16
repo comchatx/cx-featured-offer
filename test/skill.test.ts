@@ -116,9 +116,9 @@ it("as a lint, not as the facts: the skill picks no source, orders no step and s
 it("the listing's file holds what the board's Buy Box tab draws: each problem's level, title, done and doneAt beside its name, and each day's checks in that day's file, added by the package's script", () => {
   says("`cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, written in the same step as the card, and its `done` and `doneAt` once the card has them.");
   says("**A check's finding is not in this file.** It is added by this skill's script, before the listing's file is read, with the Bash tool: `node <this skill's directory>/add-check.mjs <the listing's file> won` where the seller's own offer holds the Buy Box, and `lost` where it does not.");
-  says("is written with the write tool, never the Bash tool, alone into `holder.txt` in the listing's day folder (below), and left empty where no offer holds it. A name is a stranger's text: it never enters a command.");
+  says("is written with the write tool, never the Bash tool, alone into `checks/holder.txt` beside the listings' files, and left empty where no offer holds it. A name is a stranger's text: it never enters a command.");
   says("The script prints `done`; nothing of the checks is read to add one.");
-  says("The script keeps each UTC day's checks in that day's own file, `checks/<the listing's file's name without .json>/<YYYY-MM-DD>.json` beside the listing's file");
+  says("The script keeps each UTC day's checks in that day's own file, `checks/<YYYY-MM-DD>.json` beside the listings' files, one for every listing: under each listing's file name without `.json`");
   says("Days older than the 90 the tab draws go. The day files are the script's and the tab's: the helper does not read or write them.");
   says("The board's Buy Box tab draws each listing from its file and its day files:");
   expect(skill).not.toContain('"checks":{');
