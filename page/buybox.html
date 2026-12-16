@@ -18,7 +18,6 @@
   已处理: what was settled, by cx (its line of what it did, cx's mark) or by the seller. Every 查看其余 opens its rows in place.
 -->
 <style>
-  body.kit { container-type: inline-size; }
   .bb-watch { align-items: center; flex-wrap: wrap; }
   .bb-watch > .bb-mark { flex: none; display: inline-flex; color: var(--quiet); }
   .bb-watch > .bb-mark > svg { width: var(--space-6); height: var(--space-6); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -39,7 +38,9 @@
 
   /* The board sizes a page's frame to the page, so the label under the last card's strip needs room inside it. */
   /* The page no wider than the sheet's, 66rem, centred in a wider frame. */
-  #page.kit-page { max-width: 66rem; margin-inline: auto; }
+  /* The page's container, on its wrapper: on the body it would stop the body's ground from reaching the canvas, so a page shorter than
+     its frame would show the browser's white below it. */
+  #page.kit-page { max-width: 66rem; margin-inline: auto; container-type: inline-size; }
   .kit-page.bb-room { padding-bottom: calc(var(--space-7) + 3 * var(--space-8)); }
   .bb-card { --bb-full: var(--act); --bb-low: var(--line); display: flex; flex-direction: column; gap: 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
   .bb-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); min-width: 0; min-height: var(--space-7); }
