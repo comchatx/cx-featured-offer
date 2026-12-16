@@ -167,6 +167,22 @@ it.skipIf(at === undefined)("a page shorter than the frame is its ground to the 
   } finally { await browser.close(); }
 }, 60_000);
 
+it.skipIf(at === undefined || !process.env["STILLS_DIR"])("today's bar, a still: one listing's strip and today's day card, zh, light, at the board's first width", async () => {
+  const dir = process.env["STILLS_DIR"]!;
+  mkdirSync(dir, { recursive: true });
+  box.listMs = 0; box.readMs = 0; box.listFails = false;
+  box.files = WORLDS["one"]!();
+  const browser = await chrome(at!, 384, 900);
+  try {
+    await browser.open(`${address}?lang=zh&theme=light`);
+    expect((await settled(browser)).cards).toBeGreaterThan(0);
+    await browser.shot(join(dir, "today-strip-zh-light.png"));
+    await browser.evaluate<void>(`(() => { const last = [...document.querySelectorAll("article.bb-card")][0].querySelectorAll(".bb-block"); last[last.length - 1].focus(); })()`);
+    await pause(300);
+    await browser.shot(join(dir, "today-card-zh-light.png"));
+  } finally { await browser.close(); }
+}, 60_000);
+
 /** The board's widths: its first, the narrowest it is dragged to, a phone, and 全屏. */
 const WIDTHS = [384, 288, 390, 1031] as const;
 
