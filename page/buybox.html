@@ -1950,16 +1950,16 @@
    * pressed into hours, its mean handed to `opts.onMean` in place of a figure of its own; `opts.span` keeps its days to the listings'.
    */
   function cardOf(L, where, opts = {}) {
-    const days = [];
-    const today = new Date(); today.setHours(12, 0, 0, 0);
-    for (let n = 89; n >= 0; n -= 1) { const d = new Date(today); d.setDate(d.getDate() - n); days.push(d); }
+    // The 90 days to today, reckoned at each draw: a card drawn before midnight and drawn again after it ends on the new day.
+    const daysNow = () => Array.from({ length: 90 }, (_, n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (89 - n)); return d; });
+    let days = daysNow();
     const shareOf = (d) => L.shares.get(keyOf(d)) ?? null;
     /**
      * Today, which Amazon's report has no figure for yet: how many of today's checks found the seller holding the Buy Box, of those made;
      * none before the first. A count of checks, not a share of page views, so no figure of the card's counts it.
      */
     const checksOf = (d) => {
-      if (opts.total || keyOf(d) !== keyOf(today) || shareOf(d) !== null) return null;
+      if (opts.total || keyOf(d) !== keyOf(days.at(-1)) || shareOf(d) !== null) return null;
       const made = L.checks.filter((one) => keyOf(one.at) === keyOf(d) && typeof one.won === "boolean");
       return made.length === 0 ? null : { won: made.filter((one) => one.won).length, made: made.length };
     };
@@ -2089,6 +2089,9 @@
     function draw(focus) {
       hide(false);
       track.replaceChildren();
+      const shown = at === null ? null : keyOf(days[at]);
+      days = daysNow();
+      if (shown !== null) { at = days.findIndex((d) => keyOf(d) === shown); if (at < 0) at = null; }
       if (at === null) {
         dayTag.replaceChildren();
         const first = days.length - span;

@@ -630,3 +630,25 @@ it("from 63rem the card is the right column, last in the page, so the keyboard r
   await settle();
   expect([order(), document.getElementById("page")!.classList.contains("bb-cols")]).toEqual([["entry", "bb-list", "bb-done", "bb-helper"], true]);
 });
+
+it("reckons today again at each draw of a card: after midnight yesterday's checks are no longer today's count, once the strip is drawn again", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const late = new Date(); late.setHours(23, 30, 0, 0);
+  vi.setSystemTime(late);
+  try {
+    const at = (hour: number): Date => { const d = new Date(late); d.setHours(hour, 0, 0, 0); return d; };
+    open(Object.fromEntries([listing("B000000001", US, { checks: [[at(9), true, "Me"], [at(10), false, "Example Outlet"], [at(11), true, "Me"]] })]), {}, "zh");
+    await settle();
+    expect(blocks(cards()[0]!).at(-1)!.getAttribute("aria-label")).toContain("3 次检查中赢得 2 次");
+    // An hour on, past midnight: a day is opened and closed, and the strip is drawn again.
+    vi.setSystemTime(new Date(late.getTime() + 3_600_000));
+    blocks(cards()[0]!).at(-2)!.click();
+    await settle();
+    cards()[0]!.querySelector<HTMLButtonElement>(".bb-at button")!.click();
+    await settle();
+    const strip = blocks(cards()[0]!);
+    expect([strip.at(-1)!.getAttribute("data-v"), strip.at(-1)!.getAttribute("aria-label")!.includes("次检查中"), strip.at(-2)!.getAttribute("aria-label")!.includes("次检查中")]).toEqual(["none", false, false]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
