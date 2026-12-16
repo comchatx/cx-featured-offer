@@ -82,6 +82,16 @@ const dateKey = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)
 const cardName = (d: Date, market: string, asin: string): string =>
   `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}-${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00-buybox-${market.toLowerCase()}-${asin.toLowerCase()}.md`;
 const hourKey = (d: Date): string => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}`;
+/** A check's own time as the skill now keys it: `YYYY-MM-DDTHH:MM:SSZ` in UTC. */
+const checkKey = (d: Date): string => `${hourKey(d)}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}Z`;
+/** A listing's file with its checks keyed by each check's own time, and any keys of before as given. */
+const timedListing = (checks: [Date, boolean, string][], before: [Date, boolean, string][] = []): [string, string] => {
+  const [file, raw] = listing("B000000001", US);
+  const one = JSON.parse(raw) as Record<string, unknown>;
+  one["checks"] = Object.fromEntries([...before.map(([at, won, by]) => [hourKey(at), { won, by }]), ...checks.map(([at, won, by]) => [checkKey(at), { won, by }])]);
+  return [file, JSON.stringify(one)];
+};
+const atMinute = (n: number, hour: number, minute: number): Date => { const d = day(n, hour); d.setMinutes(minute); return d; };
 type Problem = { at: Date; level: number; title: string; done?: string; doneAt?: Date; by?: string; did?: string };
 function listing(asin: string, market: string, given: { sku?: string; store?: string; shares?: Record<number, number>; problems?: Problem[]; checks?: [Date, boolean, string][]; gone?: boolean } = {}): [string, string] {
   const problems = given.problems ?? [];
@@ -650,5 +660,32 @@ it("reckons today again at each draw of a card: after midnight yesterday's check
     expect([strip.at(-1)!.getAttribute("data-v"), strip.at(-1)!.getAttribute("aria-label")!.includes("次检查中"), strip.at(-2)!.getAttribute("aria-label")!.includes("次检查中")]).toEqual(["none", false, false]);
   } finally {
     vi.useRealTimers();
+  }
+});
+
+it("counts every check of today, several in one hour, beside a check of before kept under its hour", async () => {
+  open(Object.fromEntries([timedListing([[atMinute(0, 9, 5), true, "Me"], [atMinute(0, 9, 25), false, "Example Outlet"], [atMinute(0, 9, 45), true, "Me"]], [[day(0, 8), true, "Me"]])]), {}, "en");
+  await settle();
+  expect(blocks(cards()[0]!).at(-1)!.getAttribute("aria-label")).toContain("3 of 4 checks won");
+});
+
+it("an hour of a day pressed is the share of its checks held, naming who held it at the hour's last check; an hour of before is its one check", async () => {
+  open(Object.fromEntries([timedListing([[atMinute(1, 9, 5), true, "My Store"], [atMinute(1, 9, 25), false, "Example Outlet"], [atMinute(1, 9, 45), false, "Example Outlet"]], [[day(1, 10), true, "My Store"]])]));
+  await settle();
+  const card = cards()[0]!;
+  blocks(card).at(-2)!.click();
+  const hours = blocks(card);
+  expect([hours[9]!.getAttribute("aria-label"), hours[9]!.dataset["v"]]).toEqual(["09:00 · Example Outlet", "part"]);
+  expect(hours[9]!.getAttribute("style")).toMatch(/--t:/);
+  expect([hours[10]!.getAttribute("aria-label"), hours[10]!.dataset["v"]]).toEqual(["10:00 · My Store", "full"]);
+});
+
+it("where the board's window has no message box, the start is drawn without 开始; a board that does not say so keeps it", async () => {
+  for (const [draft, keys] of [[false, 0], [true, 1], [undefined, 1]] as const) {
+    open({}, {}, "zh");
+    const context = (window as unknown as { cxBoard: { context: Record<string, unknown> } }).cxBoard.context;
+    if (draft !== undefined) context["draft"] = draft;
+    await settle();
+    expect([document.querySelector(".bb-empty h2")!.textContent, document.querySelectorAll(".bb-empty button").length], String(draft)).toEqual(["还没有守护中的 listing", keys]);
   }
 });

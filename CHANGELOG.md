@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2
+
+- The day's count is of every check made, also when the guard checks more than once an hour: each check is kept under its own time, `YYYY-MM-DDTHH:MM:SSZ`. A day opened by the hour shows each hour as the share of its checks that found you holding the Buy Box, and who held it at the hour's last check. Checks kept by the hour before this version are read as that hour's one check.
+- Where the board's window has no message box, the empty page shows no 「开始」 / "Start", which would do nothing there.
+
 ## 0.6.1
 
 - A listing's strip ends on today drawn from today's own checks, since Amazon's Sales and Traffic report has no figure for today: how many of today's checks found the seller holding the Buy Box, of those made, on the ramp; before the first check of the day it stays no data. Its day card says 「{made} 次检查中赢得 {won} 次」 / "{won} of {made} checks won" ("1 of 1 check won"). A count of checks is not a share of page views, so the card's figure and the board's stay the report's days, and the board's strip of every listing together is as it was.

@@ -105,7 +105,7 @@ it("a problem is one Inbox card named by its marketplace and ASIN, its level jud
   says("So the same ASIN in two marketplaces has two files.");
   says("This file is `ATVPDKIKX0DER-B000000000.json`:");
   expect(skill).toContain('{"asin":"B000000000","marketplace":"ATVPDKIKX0DER",');
-  says("A check adds to the file: `inbox`, a date's share, its own hour in `checks`, and the name of each card it writes for the listing, with that card's entry in `cards`.");
+  says("A check adds to the file: `inbox`, a date's share, its own time in `checks`, and the name of each card it writes for the listing, with that card's entry in `cards`.");
 });
 
 it("as a lint, not as the facts: the skill picks no source, orders no step and sets no rule", () => {
@@ -113,9 +113,10 @@ it("as a lint, not as the facts: the skill picks no source, orders no step and s
   expect(skill.replace(/"[^"]*"/g, "")).not.toMatch(/\b(must|should|prefer|recommend|first check|then ask|ask the seller|every \d+ (minutes|hours))\b/i);
 });
 
-it("the listing's file holds what the board's Buy Box tab draws: each problem's level, title, done and doneAt beside its name, and the checks by hour for the days of the shares", () => {
+it("the listing's file holds what the board's Buy Box tab draws: each problem's level, title, done and doneAt beside its name, and every check under its own time for the days of the shares", () => {
   says("`cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, written in the same step as the card, and its `done` and `doneAt` once the card has them.");
-  says("`checks` maps the UTC hour of each check, as `YYYY-MM-DDTHH`, to what it found:");
+  says("`checks` maps the UTC time of each check, as `YYYY-MM-DDTHH:MM:SSZ`, to what it found:");
+  says("Every check is kept under its own time, however many an hour; a key of an earlier version, `YYYY-MM-DDTHH`, is that hour's one check and is left as it is.");
   says("`checks` keeps the same days as `shares` and no older ones.");
   says("The board's Buy Box tab draws each listing from its file alone:");
 });

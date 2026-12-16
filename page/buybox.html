@@ -1778,8 +1778,11 @@
   const keyOf = (date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
   /** A card's time from its name, `YYYYMMDD-HHMMSS` in UTC. */
   const timeOf = (name) => { const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(name); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6])) : undefined; };
-  /** A check's hour, `YYYY-MM-DDTHH` in UTC. */
-  const hourOf = (key) => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})$/.exec(key); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4])) : undefined; };
+  /** A check's time, `YYYY-MM-DDTHH:MM:SSZ` in UTC; a key of before, `YYYY-MM-DDTHH`, is that hour's one check. */
+  const checkOf = (key) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})(?::(\d{2}):(\d{2})Z)?$/.exec(key);
+    return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +(m[5] ?? 0), +(m[6] ?? 0))) : undefined;
+  };
   const DONE = new Set(["read", "answered", "dismissed"]);
   const text = (value) => (typeof value === "string" && value.trim() !== "" ? value.replace(/\s+/g, " ").trim() : undefined);
   /** A problem as the listing's file holds it, by its card's name in the Inbox's folder, `inbox`. */
@@ -1801,7 +1804,7 @@
     const cards = one.cards !== null && typeof one.cards === "object" ? one.cards : {};
     const inbox = typeof one.inbox === "string" ? one.inbox : undefined;
     const problems = (Array.isArray(one.problems) ? one.problems : []).filter((name) => typeof name === "string").map((name) => problemOf(name, cards[name], inbox)).filter(Boolean);
-    const checks = Object.entries(one.checks !== null && typeof one.checks === "object" ? one.checks : {}).map(([key, found]) => ({ at: hourOf(key), won: found?.won, by: text(found?.by) })).filter((one) => one.at !== undefined);
+    const checks = Object.entries(one.checks !== null && typeof one.checks === "object" ? one.checks : {}).map(([key, found]) => ({ at: checkOf(key), won: found?.won, by: text(found?.by) })).sort((a, b) => (a.at ?? 0) - (b.at ?? 0)).filter((one) => one.at !== undefined);
     return { file, asin: one.asin, market: one.marketplace, name: text(one.sku) ?? one.asin, gone: one.gone === true, store: text(one.store), shares, problems, checks };
   }
   /** The stores the skill has read Amazon's names for, `stores.json`: each store's key, its region, and its name in each marketplace. */
@@ -2110,15 +2113,16 @@
         if (focus !== undefined) blocks[start].focus();
         return;
       }
-      // A day by the hour, in the seller's own time: an hour's block is its check, full where the seller held the Buy Box and the
-      // ramp's 0% where another did; an hour with no check is no data.
+      // A day by the hour, in the seller's own time: an hour's block is the share of its checks that found the seller holding the Buy Box,
+      // on the ramp, and names who held it at the hour's last check; an hour with no check is no data.
       const d = days[at], problems = problemsOf(d);
       const backButton = labelled(h("button", { type: "button", class: "bb-icon", "aria-label": W.back(), onclick: (event) => close(event.detail === 0) }, icon(BACK)), W.back());
       dayTag.replaceChildren(backButton, h("span", {}, md(d)));
       const checks = L.checks.filter((one) => keyOf(one.at) === keyOf(d));
       const blocks = Array.from({ length: 24 }, (_, hour) => {
-        const found = checks.find((one) => one.at.getHours() === hour);
-        const v = found === undefined || typeof found.won !== "boolean" ? null : found.won ? 100 : 0;
+        const made = checks.filter((one) => one.at.getHours() === hour && typeof one.won === "boolean");
+        const found = made.at(-1);
+        const v = found === undefined ? null : Math.round((made.filter((one) => one.won).length / made.length) * 100);
         const here = problems.filter((problem) => problem.hour === hour);
         const head = v === null && here.length > 0 ? clock(hour) : `${clock(hour)}${dot}${v === null ? W.noData() : found.by ?? W.noData()}`;
         const one = block(v, here.length ? dayKind(here) : undefined, `${head}${here.map(told).join("")}`);
@@ -2227,7 +2231,8 @@
   function empty() {
     const cart = icon(...CART); cart.setAttribute("fill", "currentColor");
     return h("div", { class: "bb-empty" }, cart, h("h2", {}, W.firstTitle()),
-      h("button", { type: "button", class: "primary", onclick: () => void board.draft(SAY.start()).catch(() => {}) }, W.start()),
+      // Where the board's window has no message box to put the sentence in, 开始 would do nothing, so it is not drawn.
+      board?.context?.draft === false ? null : h("button", { type: "button", class: "primary", onclick: () => void board.draft(SAY.start()).catch(() => {}) }, W.start()),
       h("p", { class: "bb-eg" }, W.example(SAY.rule())));
   }
 
