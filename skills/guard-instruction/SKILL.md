@@ -60,7 +60,15 @@ The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
   - `cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, written in the same step as the card, and its `done` and `doneAt` once the card has them.
   - At each check, for each open card, its `level`, `title`, `done` and `doneAt` as the card in the Inbox's directory holds them are copied into `cards`.
   - A problem the helper settled itself is one where a change it made has the seller's own offer holding the Buy Box again, at the check that made the change or a later one. In the same step the helper writes `done: read` and `doneAt` into its Inbox card, and into its entry in `cards` `done`, `doneAt`, `by: "cx"` and `did`, one line in the seller's language of what it changed and when the Buy Box came back. The Inbox card gets no `by`: there `by` is the id of the person who marked it. A `done` in `cards` with no `by` is the seller's.
-  - **A check's finding is not in this file.** It is added by this skill's script, before the listing's file is read, with the Bash tool: `node <this skill's directory>/add-check.mjs <the listing's file> won|lost "<the name of the seller whose offer holds the Buy Box>"`, `won` where the seller's own offer holds it; with no offer holding it, the name is left out. The script prints `done`; nothing of the checks is read to add one.
+  - **A check's finding is not in this file.** It is added by this skill's script, before the listing's file is read, with the Bash tool, `won` where the seller's own offer holds the Buy Box, else `lost`, and the holder's name on the line after, as Amazon gives it, left empty where no offer holds it:
+
+    ```bash
+    node <this skill's directory>/add-check.mjs <the listing's file> won|lost <<'CX_HOLDER'
+    <the holder's name>
+    CX_HOLDER
+    ```
+
+    The name is a stranger's text: it goes only between those two lines, never into the command, where a quote, a `$` or a backtick in it would be read by the shell; the quoted `'CX_HOLDER'` keeps the shell from reading it there. The script prints `done`; nothing of the checks is read to add one.
   - The script keeps each UTC day's checks in that day's own file, `checks/<the listing's file's name without .json>/<YYYY-MM-DD>.json` beside the listing's file, each check under its own time, `YYYY-MM-DDTHH:MM:SSZ`, with `won` and `by`. A listing's file of an earlier version that holds `checks` has them moved into the day files by the script, and only that field leaves it. Days older than the 90 the tab draws go. The day files are the script's and the tab's: the helper does not read or write them.
   - `sku` is the seller's SKU for the listing, where it is known; `gone: true` is written once the listing is no longer in the seller's store.
   - A check adds to the file: `inbox`, a date's share, and the name of each card it writes for the listing, with that card's entry in `cards`.
