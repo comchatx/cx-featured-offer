@@ -471,3 +471,17 @@ it("引用 at the end of a listing's head quotes its SKU, ASIN and marketplace, 
   expect(board.quote).toHaveBeenCalledWith({ text: "SKU-ONE · B000000001 · 美国站", title: "SKU-ONE · 美国站" });
   expect(board.draft).not.toHaveBeenCalled();
 });
+
+it("draws today from today's own checks, which Amazon's report does not have yet: held at each, at some or at none, and nothing before the first; the figure stays the report's", async () => {
+  const today = (won: boolean[]) => listing("B000000001", US, { shares: { 1: 80, 2: 100 }, checks: won.map((one, k): [Date, boolean, string] => [day(0, 9 + k), one, one ? "Me" : "Example Outlet"]) });
+  for (const [won, v] of [[[true, true, true], "full"], [[true, false, true], "part"], [[false, false], "part"], [[], "none"]] as const) {
+    open(Object.fromEntries([today([...won])]), {}, "zh");
+    await settle();
+    const [card] = cards();
+    const last = blocks(card!).at(-1)!;
+    expect([won.length, last.getAttribute("data-v")], JSON.stringify(won)).toEqual([won.length, v]);
+    if (v === "part") expect(last.getAttribute("style")).toMatch(/--t:/);
+    // Today is the checks' count, not a share: the card's figure is the report's days alone.
+    expect(card!.querySelector(".bb-pct")!.textContent).toBe("90%");
+  }
+});
