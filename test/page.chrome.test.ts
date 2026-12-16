@@ -167,19 +167,33 @@ it.skipIf(at === undefined)("a page shorter than the frame is its ground to the 
   } finally { await browser.close(); }
 }, 60_000);
 
-it.skipIf(at === undefined || !process.env["STILLS_DIR"])("today's bar, a still: one listing's strip and today's day card, zh, light, at the board's first width", async () => {
+/**
+ * The page as a file of its own, the board's calls answered from `files` written into it: a page anyone can open from a folder served on
+ * loopback, with no box behind it.
+ */
+const standalone = (html: string, files: Files, locale: string, theme: "light" | "dark"): string => html.replace('<body class="kit">', `<body class="kit">${bridge(locale, theme)
+  .replace(/const asked = async[\s\S]*?return answer;\n  \};/, `const FILES = ${JSON.stringify(Object.fromEntries(files)).replace(/</g, "\\u003c")};`)
+  .replace('list: () => asked("/box/list").then((one) => one.json()),', "list: async () => Object.keys(FILES).map((file) => ({ file, modified: 1, size: 1 })),")
+  .replace('read: (file) => asked("/box/read?file=" + encodeURIComponent(file)).then((one) => one.text()),', "read: async (file) => { if (!(file in FILES)) throw new Error(\"no_file\"); return FILES[file]; },")}`);
+
+it.skipIf(at === undefined || !process.env["STILLS_DIR"])("today's bar, a still: one listing's strip with today's day card open, zh and en, light and dark, at the board's first width", async () => {
   const dir = process.env["STILLS_DIR"]!;
   mkdirSync(dir, { recursive: true });
   box.listMs = 0; box.readMs = 0; box.listFails = false;
   box.files = WORLDS["one"]!();
+  const html = readFileSync(join(ROOT, "page", "buybox.html"), "utf8");
   const browser = await chrome(at!, 384, 900);
   try {
-    await browser.open(`${address}?lang=zh&theme=light`);
-    expect((await settled(browser)).cards).toBeGreaterThan(0);
-    await browser.shot(join(dir, "today-strip-zh-light.png"));
-    await browser.evaluate<void>(`(() => { const last = [...document.querySelectorAll("article.bb-card")][0].querySelectorAll(".bb-block"); last[last.length - 1].focus(); })()`);
-    await pause(300);
-    await browser.shot(join(dir, "today-card-zh-light.png"));
+    for (const lang of ["zh", "en"]) for (const theme of ["light", "dark"] as const) {
+      writeFileSync(join(dir, `buybox-${lang}-${theme}.html`), standalone(html, box.files, lang, theme));
+      await browser.open(`${address}?lang=${lang}&theme=${theme}`);
+      expect((await settled(browser)).cards).toBeGreaterThan(0);
+      const at = await browser.evaluate<{ x: number; y: number }>(`(() => { const blocks = document.querySelectorAll("article.bb-card")[0].querySelectorAll(".bb-block"); const r = blocks[blocks.length - 1].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+      await browser.hover(at.x, at.y);
+      await pause(300);
+      expect(await browser.evaluate<boolean>(`document.querySelector(".bb-tip2:not([hidden])") !== null`), `${lang} ${theme}`).toBe(true);
+      await browser.shot(join(dir, `today-${lang}-${theme}.png`));
+    }
   } finally { await browser.close(); }
 }, 60_000);
 

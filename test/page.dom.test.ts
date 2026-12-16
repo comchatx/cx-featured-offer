@@ -485,3 +485,12 @@ it("draws today from today's own checks, which Amazon's report does not have yet
     expect(card!.querySelector(".bb-pct")!.textContent).toBe("90%");
   }
 });
+
+it("says today's count on the copy seat's line: checks won of checks made, one check in the singular", async () => {
+  const one = (won: boolean[], locale: "zh" | "en") => { open(Object.fromEntries([listing("B000000001", US, { checks: won.map((each, k): [Date, boolean, string] => [day(0, 9 + k), each, "Me"]) })]), {}, locale); };
+  for (const [won, locale, line] of [[[true, false, true], "zh", "3 次检查中赢得 2 次"], [[true, false, true], "en", "2 of 3 checks won"], [[true], "en", "1 of 1 check won"], [[false], "en", "0 of 1 check won"], [[false], "zh", "1 次检查中赢得 0 次"]] as const) {
+    one([...won], locale);
+    await settle();
+    expect(blocks(cards()[0]!).at(-1)!.getAttribute("aria-label"), line).toContain(line);
+  }
+});
