@@ -175,6 +175,7 @@
     today: () => w("Today", "今天"),                                                  // main sw.today
     back: () => w("Back", "返回"),                                                    // main menu.back
     noData: () => w("No data", "暂无数据"),                                           // Claude UG5qoSmoqf
+    checksToday: (won, made) => w(`Held at ${won} of ${made} checks`, `${made} 次检查中 ${won} 次持有`),   // PLACEHOLDER: the copy seat writes this line
     open: () => w("to do", "待处理"),                                                 // cx-board-tasks, heard only
     how: (how) => (how === "answered" ? w("Answered", "已回答") : how === "read" ? w("Done", "已完成") : undefined),   // cx-board-tasks W.how
     dismissed: () => w("Dismissed", "已忽略"),                                        // cx-board-tasks W.how.dismissed
@@ -388,6 +389,17 @@
     const today = new Date(); today.setHours(12, 0, 0, 0);
     for (let n = 89; n >= 0; n -= 1) { const d = new Date(today); d.setDate(d.getDate() - n); days.push(d); }
     const shareOf = (d) => L.shares.get(keyOf(d)) ?? null;
+    /**
+     * Today, which Amazon's report has no figure for yet: how many of today's checks found the seller holding the Buy Box, of those made;
+     * none before the first. A count of checks, not a share of page views, so no figure of the card's counts it.
+     */
+    const checksOf = (d) => {
+      if (opts.total || keyOf(d) !== keyOf(today) || shareOf(d) !== null) return null;
+      const made = L.checks.filter((one) => keyOf(one.at) === keyOf(d) && typeof one.won === "boolean");
+      return made.length === 0 ? null : { won: made.filter((one) => one.won).length, made: made.length };
+    };
+    /** A day's block: the report's share, else today's checks held of those made. */
+    const drawnOf = (d) => { const c = checksOf(d); return c === null ? shareOf(d) : Math.round((c.won / c.made) * 100); };
     const problemsOf = (d) => order(L.problems.filter((one) => keyOf(one.at) === keyOf(d)));
     let span = 30, at = null, openFor = null, touchMode = false, hideTimer;
     const wired = new WeakMap();
@@ -516,9 +528,10 @@
         dayTag.replaceChildren();
         const first = days.length - span;
         const blocks = days.slice(first).map((d, k) => {
-          const v = shareOf(d), problems = problemsOf(d);
-          const one = block(v, problems.length ? dayKind(problems) : undefined, `${dayLine(d, v, problems)}${problems.map(told).join("")}`);
-          wire(one, () => ({ head: dayLine(d, v, problems), problems, v }), opts.total ? null : (keys) => { at = first + k; draw(keys ? first + k : undefined); });
+          const v = drawnOf(d), problems = problemsOf(d), c = checksOf(d);
+          const line = c === null ? dayLine(d, v, problems) : `${md(d)}${dot}${W.checksToday(c.won, c.made)}`;
+          const one = block(v, problems.length ? dayKind(problems) : undefined, `${line}${problems.map(told).join("")}`);
+          wire(one, () => ({ head: line, problems, v }), opts.total ? null : (keys) => { at = first + k; draw(keys ? first + k : undefined); });
           return one;
         });
         const mean = meanOf(days.slice(first).map(shareOf));
