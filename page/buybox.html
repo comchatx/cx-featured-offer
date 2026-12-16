@@ -175,7 +175,7 @@
     today: () => w("Today", "今天"),                                                  // main sw.today
     back: () => w("Back", "返回"),                                                    // main menu.back
     noData: () => w("No data", "暂无数据"),                                           // Claude UG5qoSmoqf
-    checksToday: (won, made) => w(`Held at ${won} of ${made} checks`, `${made} 次检查中 ${won} 次持有`),   // PLACEHOLDER: the copy seat writes this line
+    checksToday: (won, made) => w(`${won} of ${made} ${made === 1 ? "check" : "checks"} won`, `${made} 次检查中赢得 ${won} 次`),   // copy seat, 12-16
     open: () => w("to do", "待处理"),                                                 // cx-board-tasks, heard only
     how: (how) => (how === "answered" ? w("Answered", "已回答") : how === "read" ? w("Done", "已完成") : undefined),   // cx-board-tasks W.how
     dismissed: () => w("Dismissed", "已忽略"),                                        // cx-board-tasks W.how.dismissed
