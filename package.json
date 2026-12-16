@@ -58,17 +58,20 @@
       "name": {
         "zh": "Buy Box",
         "en": "Buy Box"
-      }
+      },
+      "commands": [
+        "cron"
+      ]
     },
     "skills": {
       "guard-instruction": {
-        "zh": "说明每个 listing 守住 Buy Box 的要求存在哪里，你可以查看和修改。",
-        "en": "Where each listing's Buy Box instructions are kept, for you to read and change."
+        "zh": "说明 Buy Box 守护怎么设置，指令和检查结果各在哪里。",
+        "en": "How a Buy Box guard is set up, and where its instructions and findings are kept."
       }
     },
     "prompts": {
       "featured-offer-guard": {
-        "zh": "守住【ASIN】的 Buy Box，可以改什么、最低价多少：【要求】"
+        "zh": "守住【ASIN】的 Buy Box，可以改什么、最低价多少：【指令】"
       }
     }
   },
@@ -108,6 +111,7 @@
     "README.zh-CN.md"
   ],
   "scripts": {
+    "fill": "node node_modules/@comchatx/cx-schedule/scripts/fill-task-row.mjs page/buybox.html --from node_modules/@comchatx/cx-schedule/page/task-row.js && node node_modules/@comchatx/cx-subagents/scripts/fill-helper-card.mjs page/buybox.html --from node_modules/@comchatx/cx-subagents/page/helper-card.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -118,8 +122,8 @@
     "@amaster.ai/pi-task-scheduler": "0.1.45",
     "@comchatx/cx-board": "0.7.1",
     "@comchatx/cx-board-tasks": "0.6.3",
-    "@comchatx/cx-schedule": "0.10.4",
-    "@comchatx/cx-subagents": "0.16.4",
+    "@comchatx/cx-schedule": "0.10.6",
+    "@comchatx/cx-subagents": "0.17.1",
     "@earendil-works/pi-ai": "1.8.0",
     "@earendil-works/pi-coding-agent": "1.8.0",
     "@types/node": "26.2.0",

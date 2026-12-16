@@ -4,6 +4,17 @@
 
 - A listing's strip ends on today drawn from today's own checks, since Amazon's Sales and Traffic report has no figure for today: how many of today's checks found the seller holding the Buy Box, of those made, on the ramp; before the first check of the day it stays no data. Its day card says 「{made} 次检查中赢得 {won} 次」 / "{won} of {made} checks won" ("1 of 1 check won"). A count of checks is not a share of page views, so the card's figure and the board's stay the report's days, and the board's strip of every listing together is as it was.
 
+## 0.6.0
+
+- The Buy Box page shows the `buy-box` helper's own card, which cx Helpers (`@comchatx/cx-subagents` 0.17.1) draws from the 帮手 tab: its instructions, its scheduled tasks with their ▶, switch and × (each sends the scheduler's `cron` once through the board), and its finished jobs, which open inside the card. It stands under the board's card; from a frame 63rem wide it is a column of 24rem at the right, after the listings and 已处理 for the keyboard.
+- On a platform older than the reach rule the page shows no helper card. Where the board lets the page reach no 帮手 tab, the page draws as before, with nothing in the card's place.
+- `comchatx.board.commands` names `cron`. The page holds cx-schedule's task row and cx Helpers' card byte for byte, filled into its one script by `npm run fill`.
+- At each session start the extension names the helper 「Buy Box 帮手」 / "Buy Box helper" on `cx-subagents:helper-name:v1`.
+- The head's 上次检查 / Last checked line is gone.
+- The guard skill's line in the "/" list reads 「说明 Buy Box 守护怎么设置，指令和检查结果各在哪里。」 / "How a Buy Box guard is set up, and where its instructions and findings are kept."; the try-it sentence's last slot is 【指令】.
+- The dev dependencies are `@comchatx/cx-subagents` 0.17.1 and `@comchatx/cx-schedule` 0.10.6, the two whose page files the page holds.
+- A listing's card is the sheet's: the mark of its worst open problem before the SKU, the heading heard with its marketplace and level, no problem lines under the strip, and a pressed day's card with the date over a rule and a row a problem, 正常 / Operational on a quiet day.
+
 ## 0.5.1
 
 - A problem's card in the Inbox says where it came from: the skill's form puts `from: "@comchatx/cx-featured-offer"` in its head, and at each session start a new extension, `extensions/card-from.ts`, writes it into each card a listing's file names in `problems` that has none, in the folder that file names as `inbox`: cards written before this version, and one the helper wrote without it. A card's other lines and words are kept as they were.
