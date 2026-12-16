@@ -29,6 +29,12 @@ it("puts from first in a card's head, gives a card with no head one, and leaves 
   expect(stamped('---\ntitle: "A"\nfrom: "@comchatx/cx-schedule"\n---\n')).toBeUndefined();
 });
 
+it("reads a head as the Inbox reads it: past a byte-order mark, and to a closing fence with spaces after it, so a card keeps one head", () => {
+  expect(stamped('\uFEFF---\ntitle: "A"\n---\nWords\n')).toBe(`---\nfrom: "${FROM}"\ntitle: "A"\n---\nWords\n`);
+  expect(stamped('---\ntitle: "A"\n---  \nWords\n')).toBe(`---\nfrom: "${FROM}"\ntitle: "A"\n---  \nWords\n`);
+  expect(stamped('\uFEFF---\ntitle: "A"\nfrom: "@comchatx/cx-schedule"\n---\t\n')).toBeUndefined();
+});
+
 it("on every board, stamps each card a listing names in its inbox, and touches nothing else", () => {
   const cwd = scratch();
   const one = join(cwd, "board", "p1"), org = join(cwd, "board", "o1");
