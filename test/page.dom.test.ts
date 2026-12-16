@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -712,6 +714,31 @@ it("a day's files are read when the day is opened and not before; days not drawn
   expect([hours[9]!.getAttribute("aria-label"), hours[9]!.dataset["v"]]).toEqual(["09:00 · Example Outlet", "part"]);
   expect(read()).toContain(dayOf(atMinute(3, 9, 5)));
   expect(read()).not.toContain(dayOf(atMinute(40, 9, 0)));
+});
+
+it("an account of 0.6.1 updated: after the first check by the package's script, yesterday's hours and today's checks stand as before, with the new one", async () => {
+  const [file, raw] = timedListing([], [[day(1, 9), true, "My Store"], [day(1, 10), false, "Example Outlet"], [day(0, 0), true, "My Store"]]);
+  const drawn = async (own: Record<string, string>): Promise<{ yesterday: string[]; today: string }> => {
+    open(own);
+    await settle();
+    const card = cards()[0]!;
+    const today = blocks(card).at(-1)!.getAttribute("aria-label")!;
+    blocks(card).at(-2)!.click();
+    await settle();
+    return { yesterday: blocks(card).slice(9, 11).map((one) => one.getAttribute("aria-label")!), today };
+  };
+  const before = await drawn({ [file]: raw });
+  const dir = mkdtempSync(join(tmpdir(), "bb-update-"));
+  writeFileSync(join(dir, file), raw);
+  mkdirSync(join(dir, "checks", file.replace(/\.json$/, "")), { recursive: true });
+  writeFileSync(join(dir, "checks", file.replace(/\.json$/, ""), "holder.txt"), "Example Outlet");
+  expect(execFileSync(process.execPath, [join(ROOT, "skills", "guard-instruction", "add-check.mjs"), join(dir, file), "lost"], { encoding: "utf8" })).toBe("done\n");
+  const after = Object.fromEntries((readdirSync(dir, { recursive: true }) as string[]).filter((one) => one.endsWith(".json")).map((one) => [one.split("\\").join("/"), readFileSync(join(dir, one), "utf8")]));
+  expect(JSON.parse(after[file]!)).not.toHaveProperty("checks");
+  const now = await drawn(after);
+  expect(before.yesterday).toEqual(["09:00 · My Store", "10:00 · Example Outlet"]);
+  expect(now.yesterday).toEqual(before.yesterday);
+  expect([before.today.includes("1 of 1 check won"), now.today.includes("1 of 2 checks won")]).toEqual([true, true]);
 });
 
 it("where the board's window has no message box, the start is drawn without 开始; a board that does not say so keeps it", async () => {

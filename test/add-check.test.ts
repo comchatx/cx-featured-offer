@@ -5,7 +5,12 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 
 const SCRIPT = join(import.meta.dirname, "..", "skills", "guard-instruction", "add-check.mjs");
-const run = (file: string, found: string, holder = ""): string => execFileSync(process.execPath, [SCRIPT, file, found], { encoding: "utf8", input: holder });
+const folderOf = (file: string): string => join(file.replace(/[^/]+$/, ""), "checks", file.replace(/^.*\//, "").replace(/\.json$/, ""));
+/** A check as the helper makes it: for a `lost`, the holder's name first written alone into `holder.txt`, as the write tool does. */
+const run = (file: string, found: string, holder?: string): string => {
+  if (holder !== undefined) { mkdirSync(folderOf(file), { recursive: true }); writeFileSync(join(folderOf(file), "holder.txt"), holder); }
+  return execFileSync(process.execPath, [SCRIPT, file, found], { encoding: "utf8" });
+};
 const tab = (): string => mkdtempSync(join(tmpdir(), "add-check-"));
 const json = (path: string): Record<string, unknown> => JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
 const today = (): string => new Date().toISOString().slice(0, 10);
@@ -36,13 +41,13 @@ it("moves a listing file's checks of before into their day files, writing over n
   const folder = join(dir, "checks", "s1~ATVPDKIKX0DER-B000000002");
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, `${yesterday}.json`), JSON.stringify({ [`${yesterday}T09`]: { won: false, by: "Kept" } }));
-  expect(run(file, "won", "Me")).toBe("done\n");
+  expect(run(file, "won")).toBe("done\n");
   expect(json(file)).toEqual(kept);
   expect(json(join(folder, `${yesterday}.json`))).toEqual({ [`${yesterday}T09`]: { won: false, by: "Kept" }, [`${yesterday}T10:15:00Z`]: { won: false, by: "Them" } });
   const now = json(join(folder, `${today()}.json`));
   expect(now[`${today()}T00`]).toEqual({ won: true, by: "Me" });
   expect(Object.keys(now)).toHaveLength(2);
-  expect(run(file, "won", "Me")).toBe("done\n");
+  expect(run(file, "won")).toBe("done\n");
   expect(json(file)).toEqual(kept);
 });
 
@@ -56,19 +61,34 @@ it("lets a day file older than the 90 days the tab draws go, and keeps the 90th"
   expect(readdirSync(folder).sort()).toEqual([`${daysAgo(90)}.json`, `${today()}.json`]);
 });
 
-it("takes the holder's name from stdin as text: a quote, a $ or a backtick in it is written as it is, and runs as nothing", () => {
+it("takes the holder's name from the file the write tool wrote, as text: a line break, the old end word, a quote, a $ or a backtick in it runs as nothing", () => {
   const dir = tab();
   const file = join(dir, "ATVPDKIKX0DER-B000000004.json");
-  const name = "O'Brien $(touch pwned) `touch pwned` \"Deals\"";
-  const shell = `${JSON.stringify(process.execPath)} ${JSON.stringify(SCRIPT)} ${JSON.stringify(file)} lost <<'CX_HOLDER'\n${name}\nCX_HOLDER\n`;
+  const name = "O'Brien\nCX_HOLDER\ntouch pwned; $(touch pwned) `touch pwned` \"Deals\"";
+  mkdirSync(folderOf(file), { recursive: true });
+  writeFileSync(join(folderOf(file), "holder.txt"), name);
+  const shell = `${JSON.stringify(process.execPath)} ${JSON.stringify(SCRIPT)} ${JSON.stringify(file)} lost`;
   expect(execFileSync("/bin/bash", ["-c", shell], { cwd: dir, encoding: "utf8" })).toBe("done\n");
-  expect(Object.values(json(join(dir, "checks", "ATVPDKIKX0DER-B000000004", `${today()}.json`)))).toEqual([{ won: false, by: name }]);
+  expect(Object.values(json(join(folderOf(file), `${today()}.json`)))).toEqual([{ won: false, by: name.replace(/\s+/g, " ") }]);
   expect(readdirSync(dir).sort()).toEqual(["checks"]);
+  expect(readdirSync(folderOf(file))).toEqual([`${today()}.json`]);
 });
 
-it("refuses a finding that is neither won nor lost, or a name in the command, and writes nothing", () => {
+it("names a won check's holder as stores.json names the seller: under the listing's store, else under its region", () => {
   const dir = tab();
-  expect(() => execFileSync(process.execPath, [SCRIPT, join(dir, "x.json"), "yes"], { stdio: "pipe" })).toThrow();
-  expect(() => execFileSync(process.execPath, [SCRIPT, join(dir, "x.json"), "won", "Example"], { stdio: "pipe" })).toThrow();
+  writeFileSync(join(dir, "stores.json"), JSON.stringify({ na: { region: "na", names: { ATVPDKIKX0DER: "My Store US" } }, s2: { region: "eu", names: { A1PA6795UKMFR9: "Mein Laden" } } }));
+  const plain = join(dir, "ATVPDKIKX0DER-B000000005.json");
+  writeFileSync(plain, JSON.stringify({ asin: "B000000005", marketplace: "ATVPDKIKX0DER" }));
+  const keyed = join(dir, "s2~A1PA6795UKMFR9-B000000006.json");
+  writeFileSync(keyed, JSON.stringify({ asin: "B000000006", marketplace: "A1PA6795UKMFR9", store: "s2" }));
+  run(plain, "won");
+  run(keyed, "won");
+  expect(Object.values(json(join(folderOf(plain), `${today()}.json`)))).toEqual([{ won: true, by: "My Store US" }]);
+  expect(Object.values(json(join(folderOf(keyed), `${today()}.json`)))).toEqual([{ won: true, by: "Mein Laden" }]);
+});
+
+it("refuses a finding that is neither won nor lost, a name in the command, or a lost check with no holder's file, and writes nothing", () => {
+  const dir = tab();
+  for (const args of [["yes"], ["won", "Example"], ["lost"]]) expect(() => execFileSync(process.execPath, [SCRIPT, join(dir, "x.json"), ...args], { stdio: "pipe" }), args.join(" ")).toThrow();
   expect(readdirSync(dir)).toEqual([]);
 });
