@@ -18,7 +18,7 @@ it("the pinned pi loads one template, /featured-offer-guard, one skill, guard-in
   const skills = loader.getSkills();
   expect(skills.diagnostics).toEqual([]);
   expect(skills.skills.map((skill) => [skill.name, skill.filePath])).toEqual([["guard-instruction", join(ROOT, "skills", "guard-instruction", "SKILL.md")]]);
-  expect(manifest()["comchatx"]["skills"]).toEqual({ "guard-instruction": { zh: "说明每个 listing 守住 Buy Box 的要求存在哪里，你可以查看和修改。", en: "Where each listing's Buy Box instructions are kept, for you to read and change." } });
+  expect(manifest()["comchatx"]["skills"]).toEqual({ "guard-instruction": { zh: "说明 Buy Box 守护怎么设置，指令和检查结果各在哪里。", en: "How a Buy Box guard is set up, and where its instructions and findings are kept." } });
   expect(loader.getExtensions().extensions.map((one) => one.path)).toEqual([join(ROOT, "extensions", "buy-box-folder.ts")]);
 });
 
@@ -70,7 +70,7 @@ it("the comchatx field carries no description, which the Plugins page never draw
 it("the template's line is the signed words: English in its description, Chinese in comchatx.prompts, and no Try it example of its own", async () => {
   const { loader } = await loadPackage(ROOT);
   expect(loader.getPrompts().prompts.map((prompt) => prompt.description)).toEqual(["Guard the Buy Box of [ASINs]. What you may change, and the lowest price: [instructions]"]);
-  expect(manifest()["comchatx"]["prompts"]).toEqual({ "featured-offer-guard": { zh: "守住【ASIN】的 Buy Box，可以改什么、最低价多少：【要求】" } });
+  expect(manifest()["comchatx"]["prompts"]).toEqual({ "featured-offer-guard": { zh: "守住【ASIN】的 Buy Box，可以改什么、最低价多少：【指令】" } });
   expect(manifest()["comchatx"]).not.toHaveProperty("tryIt");
 });
 

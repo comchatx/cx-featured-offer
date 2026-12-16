@@ -65,13 +65,13 @@
     },
     "skills": {
       "guard-instruction": {
-        "zh": "说明每个 listing 守住 Buy Box 的要求存在哪里，你可以查看和修改。",
-        "en": "Where each listing's Buy Box instructions are kept, for you to read and change."
+        "zh": "说明 Buy Box 守护怎么设置，指令和检查结果各在哪里。",
+        "en": "How a Buy Box guard is set up, and where its instructions and findings are kept."
       }
     },
     "prompts": {
       "featured-offer-guard": {
-        "zh": "守住【ASIN】的 Buy Box，可以改什么、最低价多少：【要求】"
+        "zh": "守住【ASIN】的 Buy Box，可以改什么、最低价多少：【指令】"
       }
     }
   },
