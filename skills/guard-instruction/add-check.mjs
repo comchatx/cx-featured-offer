@@ -1,18 +1,27 @@
 #!/usr/bin/env node
 // One check of a listing, added to that UTC day's file without the helper reading anything:
 //   node add-check.mjs <listing's file> won|lost
+//   node add-check.mjs move <listing's file with no store> <its file under the store's word, <word>~<name>.json>
 // A day's file is `checks/<YYYY-MM-DD>.json` beside the listings' files, one for all of them: under each listing's file name without
 // `.json`, its checks of that day by their times. With `lost`, the name of the seller whose offer holds the Buy Box is read from
 // `checks/holder.txt`, which the helper writes with pi's write tool just before, and which is then taken away: a name is Amazon's, a
 // stranger's text, and never enters a shell. `lost` without that file is refused. With `won`, the name is the seller's own, as
 // `stores.json` holds it for the listing's store. A listing's file of before that holds `checks` has them moved into the day files first,
-// nothing written over, and then loses that one field. A day file older than the 90 days the page shows goes. It prints `done`.
+// nothing written over, and then loses that one field. A day file older than the 90 days the page shows goes. `move` is a listing's
+// going to its store's name, done once by the helper, who knows whose it is: the file is written under the new name with `store`, its
+// checks in every day file joined to the new name's, and the old file goes; it is refused where the new file stands already. Both print `done`.
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-const [file, found, ...more] = process.argv.slice(2);
-const refuse = (why) => { process.stderr.write(`${why}\nnode add-check.mjs <listing's file> won|lost\n`); process.exit(2); };
-if (file === undefined || (found !== "won" && found !== "lost") || more.length > 0) refuse("A check is won or lost.");
+const args = process.argv.slice(2);
+const refuse = (why) => { process.stderr.write(`${why}\nnode add-check.mjs <listing's file> won|lost\nnode add-check.mjs move <old file> <word>~<name>.json\n`); process.exit(2); };
+const moving = args[0] === "move";
+const [file, found, ...more] = moving ? [args[2], "move", ...args.slice(3)] : args;
+if (moving) {
+  const from = args[1];
+  if (from === undefined || file === undefined || more.length > 0) refuse("A move names the old file and the new one.");
+  if (dirname(from) !== dirname(file) || basename(file, ".json") !== `${basename(file, ".json").split("~")[0]}~${basename(from, ".json")}` || basename(from).includes("~")) refuse("A move is from <name>.json to <word>~<name>.json in the same folder.");
+} else if (file === undefined || (found !== "won" && found !== "lost") || more.length > 0) refuse("A check is won or lost.");
 const tab = dirname(file);
 const name = basename(file, ".json");
 const folder = join(tab, "checks");
@@ -67,25 +76,31 @@ function ownName(listing) {
   return named(entry?.names?.[market]);
 }
 
-const listing = moveOld(file, name);
-// A store that took a word: the file of the name before it (`<marketplaceId>-<ASIN>`) has its checks moved, and once that file is gone,
-// its keys in the day files go to the new name.
-const before = name.includes("~") ? name.slice(name.indexOf("~") + 1) : undefined;
-if (before !== undefined) {
-  const old = join(tab, `${before}.json`);
-  moveOld(old, before);
-  if (read(old) === undefined) {
-    let days = [];
-    try { days = readdirSync(folder).filter((one) => DAY.test(one)); } catch { /* no day files yet */ }
-    for (const one of days) {
-      const path = join(folder, one);
-      const day = dayOf(path);
-      if (!isObject(day[before])) continue;
-      const { [before]: moving, ...rest } = day;
-      write(path, { ...rest, [name]: { ...moving, ...(isObject(rest[name]) ? rest[name] : {}) } });
-    }
+if (moving) {
+  const from = args[1];
+  const before = basename(from, ".json");
+  const held = read(from);
+  if (!isObject(held)) refuse(`${from} is not a listing's file to move.`);
+  let free = false;
+  try { readFileSync(file); } catch { free = true; }
+  if (!free) refuse(`${file} stands already.`);
+  // Its own checks of before go under the new name, then every day's keys of the old name join the new name's, over none.
+  if (isObject(held.checks)) { add(name, held.checks); delete held.checks; }
+  let days = [];
+  try { days = readdirSync(folder).filter((one) => DAY.test(one)); } catch { /* no day files yet */ }
+  for (const one of days) {
+    const path = join(folder, one);
+    const day = dayOf(path);
+    if (!isObject(day[before])) continue;
+    const { [before]: theirs, ...rest } = day;
+    write(path, { ...rest, [name]: { ...theirs, ...(isObject(rest[name]) ? rest[name] : {}) } });
   }
+  write(file, { ...held, store: name.split("~")[0] });
+  rmSync(from);
+  process.stdout.write("done\n");
+  process.exit(0);
 }
+const listing = moveOld(file, name);
 const now = new Date();
 const by = found === "lost" ? named(lostTo) : ownName(listing);
 add(name, { [`${now.toISOString().slice(0, 19)}Z`]: by !== undefined ? { won: found === "won", by } : { won: found === "won" } });

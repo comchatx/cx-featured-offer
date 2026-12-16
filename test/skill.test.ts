@@ -121,6 +121,7 @@ it("the listing's file holds what the board's Buy Box tab draws: each problem's 
   says("The script keeps each UTC day's checks in that day's own file, `checks/<YYYY-MM-DD>.json` beside the listings' files, one for every listing: under each listing's file name without `.json`");
   says("Days older than the 90 the tab draws go. The day files are the script's and the tab's: the helper does not read or write them.");
   says("The board's Buy Box tab draws each listing from its file and its day files:");
+  says("by the script alone: `node <this skill's directory>/add-check.mjs move <the file with no store> <word>~<the same name>.json`, for the store whose listing it is.");
   expect(skill).not.toContain('"checks":{');
 });
 

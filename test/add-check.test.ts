@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -50,20 +50,58 @@ it("moves a listing file's checks of before into the day files, writing over non
   expect(json(file)).toEqual(kept);
 });
 
-it("where a store took a word, the checks of the name without it go to the keyed name once the file without it is gone", () => {
+const move = (dir: string, from: string, to: string): string => execFileSync(process.execPath, [SCRIPT, "move", join(dir, from), join(dir, to)], { encoding: "utf8" });
+/** A tab whose listing of before, with no store, is red's: yesterday's checks in its own file, and the stores' names. */
+function storesTab(): { dir: string; bare: string; yesterday: string } {
   const dir = tab();
-  const before = "ATVPDKIKX0DER-B000000007", after = "s1~ATVPDKIKX0DER-B000000007";
   const yesterday = daysAgo(1);
-  writeFileSync(join(dir, `${before}.json`), JSON.stringify({ asin: "B000000007", marketplace: "ATVPDKIKX0DER", checks: { [`${yesterday}T09`]: { won: true, by: "Me" } } }));
-  // The check that writes the keyed file: the file without the word still stands, and its checks move under its own name.
-  expect(run(join(dir, `${after}.json`), "won")).toBe("done\n");
-  expect(json(dayPath(dir, yesterday))).toEqual({ [before]: { [`${yesterday}T09`]: { won: true, by: "Me" } } });
-  expect(json(join(dir, `${before}.json`))).not.toHaveProperty("checks");
-  // The helper takes the file without the word away; the next check moves its keys to the keyed name.
-  renameSync(join(dir, `${before}.json`), join(dir, "gone.txt"));
-  expect(run(join(dir, `${after}.json`), "won")).toBe("done\n");
-  expect(json(dayPath(dir, yesterday))).toEqual({ [after]: { [`${yesterday}T09`]: { won: true, by: "Me" } } });
-  expect(Object.keys(json(dayPath(dir, today())))).toEqual([after]);
+  writeFileSync(join(dir, "stores.json"), JSON.stringify({ red: { region: "na", names: { ATVPDKIKX0DER: "Red Store" } }, blue: { region: "na", names: { ATVPDKIKX0DER: "Blue Store" } } }));
+  writeFileSync(join(dir, "ATVPDKIKX0DER-B000000007.json"), JSON.stringify({ asin: "B000000007", marketplace: "ATVPDKIKX0DER", shares: { [yesterday]: 91 }, checks: { [`${yesterday}T09`]: { won: true, by: "Red Store" } } }));
+  return { dir, bare: "ATVPDKIKX0DER-B000000007", yesterday };
+}
+const RED = "red~ATVPDKIKX0DER-B000000007", BLUE = "blue~ATVPDKIKX0DER-B000000007";
+
+it("the reader's sequence: red's listing moves to red by one act, and blue's later checks take nothing of it", () => {
+  const { dir, bare, yesterday } = storesTab();
+  expect(move(dir, `${bare}.json`, `${RED}.json`)).toBe("done\n");
+  expect(run(join(dir, `${RED}.json`), "won")).toBe("done\n");
+  expect(run(join(dir, `${BLUE}.json`), "lost", "Red Store")).toBe("done\n");
+  expect(run(join(dir, `${RED}.json`), "won")).toBe("done\n");
+  expect(json(dayPath(dir, yesterday))).toEqual({ [RED]: { [`${yesterday}T09`]: { won: true, by: "Red Store" } } });
+  expect(Object.keys(json(dayPath(dir, today()))).sort()).toEqual([BLUE, RED]);
+  expect(Object.values(json(dayPath(dir, today()))[RED]!)[0]).toEqual({ won: true, by: "Red Store" });
+  expect(json(join(dir, `${RED}.json`))).toEqual({ asin: "B000000007", marketplace: "ATVPDKIKX0DER", shares: { [yesterday]: 91 }, store: "red" });
+  expect(existsSync(join(dir, `${bare}.json`))).toBe(false);
+});
+
+it("red then blue, and blue then red: whichever store is checked first, the days of before go to the one the move names", () => {
+  for (const blueFirst of [false, true]) {
+    const { dir, bare, yesterday } = storesTab();
+    if (blueFirst) expect(run(join(dir, `${BLUE}.json`), "won")).toBe("done\n");
+    expect(move(dir, `${bare}.json`, `${RED}.json`)).toBe("done\n");
+    if (!blueFirst) expect(run(join(dir, `${BLUE}.json`), "won")).toBe("done\n");
+    expect(json(dayPath(dir, yesterday)), String(blueFirst)).toEqual({ [RED]: { [`${yesterday}T09`]: { won: true, by: "Red Store" } } });
+    expect(Object.keys(json(dayPath(dir, today()))), String(blueFirst)).toEqual([BLUE]);
+  }
+});
+
+it("a check under the store's name before the move stands, and the move joins the days of before to it, over none", () => {
+  const { dir, bare, yesterday } = storesTab();
+  mkdirSync(join(dir, "checks"));
+  writeFileSync(dayPath(dir, yesterday), JSON.stringify({ [bare]: { [`${yesterday}T10:00:00Z`]: { won: false, by: "Other" } }, [RED]: { [`${yesterday}T09`]: { won: false, by: "Kept" }, [`${yesterday}T11:00:00Z`]: { won: true, by: "Red Store" } } }));
+  expect(move(dir, `${bare}.json`, `${RED}.json`)).toBe("done\n");
+  expect(json(dayPath(dir, yesterday))).toEqual({ [RED]: { [`${yesterday}T09`]: { won: false, by: "Kept" }, [`${yesterday}T10:00:00Z`]: { won: false, by: "Other" }, [`${yesterday}T11:00:00Z`]: { won: true, by: "Red Store" } } });
+});
+
+it("refuses a move where the store's file stands already, from a file that is not a listing's, or to a name that is not the same listing's under a word", () => {
+  const { dir, bare } = storesTab();
+  writeFileSync(join(dir, `${RED}.json`), "{}");
+  const refused = (from: string, to: string): void => expect(() => execFileSync(process.execPath, [SCRIPT, "move", join(dir, from), join(dir, to)], { stdio: "pipe" }), `${from} ${to}`).toThrow();
+  refused(`${bare}.json`, `${RED}.json`);
+  refused("nothing.json", "red~nothing.json");
+  refused(`${bare}.json`, "red~ATVPDKIKX0DER-B000000008.json");
+  refused(`${bare}.json`, `${bare}.json`);
+  expect(readdirSync(dir).sort()).toEqual([`${bare}.json`, `${RED}.json`, "stores.json"]);
 });
 
 it("moves aside a day's file that is not JSON, never writing over it", () => {

@@ -1871,11 +1871,13 @@
         // yet and a warm one keeps what it drew until the retry reads them all.
         let whole = true;
         const files = rows.map((row) => row.file).filter((file) => /^[^/]+\.json$/.test(file) && file !== STORES_FILE).sort();
+        dayFiles = new Map(rows.map((row) => [dayFile.exec(row.file)?.[1], row.file]).filter(([date]) => date !== undefined));
+        dayReads = new Map();
+        // Today's day file asked beside the listings' files, not after them.
+        for (const date of utcDates(new Date())) if (dayFiles.has(date)) readDay(date).catch(() => {});
         const got = await Promise.all(files.map(async (file) => {
           try { return listingOf(file, await ask(() => board.read(file))); } catch { whole = false; return undefined; }
         }));
-        dayFiles = new Map(rows.map((row) => [dayFile.exec(row.file)?.[1], row.file]).filter(([date]) => date !== undefined));
-        dayReads = new Map();
         for (const ok of await Promise.all(got.filter(Boolean).map((L) => dayChecks(L, new Date())))) if (!ok) whole = false;
         let stores = new Map();
         if (rows.some((row) => row.file === STORES_FILE)) {
