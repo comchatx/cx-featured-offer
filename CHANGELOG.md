@@ -10,6 +10,7 @@
 - The guard skill's line in the "/" list reads 「说明 Buy Box 守护怎么设置，指令和检查结果各在哪里。」 / "How a Buy Box guard is set up, and where its instructions and findings are kept."; the try-it sentence's last slot is 【指令】.
 - The dev dependencies are `@comchatx/cx-subagents` 0.17.0 and `@comchatx/cx-schedule` 0.10.5, the two whose page files the page holds.
 - A listing's card is the sheet's: the mark of its worst open problem before the SKU, the heading heard with its marketplace and level, no problem lines under the strip, and a pressed day's card with the date over a rule and a row a problem, 正常 / Operational on a quiet day.
+- A Buy Box page shorter than its frame is its own ground to the frame's foot: the page's container moved from the body onto its wrapper (`#page`), since on the body it kept the body's ground from reaching the canvas, and the browser's white showed below the page, in the dark theme a white band.
 
 ## 0.5.0
 
