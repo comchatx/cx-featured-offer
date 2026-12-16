@@ -179,6 +179,22 @@ async function settled(browser: Browser): Promise<Drawn> {
   return browser.evaluate<Drawn>(DRAWN);
 }
 
+it.skipIf(at === undefined)("a page shorter than the frame is its ground to the frame's foot, light and dark", async () => {
+  box.listMs = 0; box.readMs = 0; box.listFails = false;
+  box.files = WORLDS["empty"]!();
+  const browser = await chrome(at!, 384, 900);
+  try {
+    for (const theme of ["light", "dark"] as const) {
+      await browser.open(`${address}?lang=zh&theme=${theme}`);
+      expect((await settled(browser)).empty).toBe(true);
+      const foot = await browser.evaluate<number>("document.body.getBoundingClientRect().bottom");
+      expect(foot, theme).toBeLessThan(800);
+      // Below the page's content: the browser's own white wherever the body's ground stops at the body.
+      expect([theme, await browser.pixel(192, 880)]).toEqual([theme, THEME[theme]["--ground"]!.toLowerCase()]);
+    }
+  } finally { await browser.close(); }
+}, 60_000);
+
 /** The board's widths: its first, the narrowest it is dragged to, a phone, and 全屏. */
 const WIDTHS = [384, 288, 390, 1031] as const;
 

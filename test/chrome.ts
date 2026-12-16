@@ -1,9 +1,10 @@
-// cx-subagents' `test/chrome.ts` at its `fix/read-again-while-unsettled` head, with `shot` added for the page's stills.
+// cx-subagents' `test/chrome.ts` at its `fix/read-again-while-unsettled` head, with `shot` added for the page's stills and `pixel` for a colour.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
+import { inflateSync } from "node:zlib";
 
 /** Where Chrome is, `CHROME_PATH` first: the places macOS and Linux put it. */
 export function chromeAt(): string | undefined {
@@ -77,6 +78,20 @@ export async function chrome(path: string, width = 800, height = 600) {
     shot: async (file: string): Promise<void> => {
       const { data } = await on("Page.captureScreenshot", { format: "png", captureBeyondViewport: true }) as { data: string };
       writeFileSync(file, Buffer.from(data, "base64"));
+    },
+    /** The colour drawn at one point of the viewport, as `#rrggbb`, from a picture of that one pixel. */
+    pixel: async (x: number, y: number): Promise<string> => {
+      const { data } = await on("Page.captureScreenshot", { format: "png", clip: { x, y, width: 1, height: 1, scale: 1 } }) as { data: string };
+      const png = Buffer.from(data, "base64");
+      const parts: Buffer[] = [];
+      for (let at = 8; at < png.length;) {
+        const size = png.readUInt32BE(at);
+        if (png.toString("latin1", at + 4, at + 8) === "IDAT") parts.push(png.subarray(at + 8, at + 8 + size));
+        at += 12 + size;
+      }
+      // One pixel of one row: whatever its filter, with nothing before or above it the bytes after the filter's are the colour itself.
+      const row = inflateSync(Buffer.concat(parts));
+      return `#${[...row.subarray(1, 4)].map((one) => one.toString(16).padStart(2, "0")).join("")}`;
     },
     close: async (): Promise<void> => {
       await send("Browser.close").catch(() => {});
