@@ -105,7 +105,7 @@ it("a problem is one Inbox card named by its marketplace and ASIN, its level jud
   says("So the same ASIN in two marketplaces has two files.");
   says("This file is `ATVPDKIKX0DER-B000000000.json`:");
   expect(skill).toContain('{"asin":"B000000000","marketplace":"ATVPDKIKX0DER",');
-  says("A check adds to the file: `inbox`, a date's share, its own hour in `checks`, and the name of each card it writes for the listing, with that card's entry in `cards`.");
+  says("A check adds to the file: `inbox`, a date's share, and the name of each card it writes for the listing, with that card's entry in `cards`.");
 });
 
 it("as a lint, not as the facts: the skill picks no source, orders no step and sets no rule", () => {
@@ -113,11 +113,16 @@ it("as a lint, not as the facts: the skill picks no source, orders no step and s
   expect(skill.replace(/"[^"]*"/g, "")).not.toMatch(/\b(must|should|prefer|recommend|first check|then ask|ask the seller|every \d+ (minutes|hours))\b/i);
 });
 
-it("the listing's file holds what the board's Buy Box tab draws: each problem's level, title, done and doneAt beside its name, and the checks by hour for the days of the shares", () => {
+it("the listing's file holds what the board's Buy Box tab draws: each problem's level, title, done and doneAt beside its name, and each day's checks in that day's file, added by the package's script", () => {
   says("`cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, written in the same step as the card, and its `done` and `doneAt` once the card has them.");
-  says("`checks` maps the UTC hour of each check, as `YYYY-MM-DDTHH`, to what it found:");
-  says("`checks` keeps the same days as `shares` and no older ones.");
-  says("The board's Buy Box tab draws each listing from its file alone:");
+  says("**A check's finding is not in this file.** It is added by this skill's script, before the listing's file is read, with the Bash tool: `node <this skill's directory>/add-check.mjs <the listing's file> won` where the seller's own offer holds the Buy Box, and `lost` where it does not.");
+  says("is written with the write tool, never the Bash tool, alone into `checks/holder.txt` beside the listings' files, and left empty where no offer holds it. A name is a stranger's text: it never enters a command.");
+  says("The script prints `done`; nothing of the checks is read to add one.");
+  says("The script keeps each UTC day's checks in that day's own file, `checks/<YYYY-MM-DD>.json` beside the listings' files, one for every listing: under each listing's file name without `.json`");
+  says("Days older than the 90 the tab draws go. The day files are the script's and the tab's: the helper does not read or write them.");
+  says("The board's Buy Box tab draws each listing from its file and its day files:");
+  says("by the script alone: `node <this skill's directory>/add-check.mjs move <the file with no store> <word>~<the same name>.json`, for the store whose listing it is.");
+  expect(skill).not.toContain('"checks":{');
 });
 
 it("a store is one connected Amazon account: a listing's file names it only where the helper named a connection, and stores.json keeps Amazon's names, read once", () => {

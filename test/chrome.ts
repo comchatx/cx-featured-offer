@@ -93,6 +93,8 @@ export async function chrome(path: string, width = 800, height = 600) {
       const row = inflateSync(Buffer.concat(parts));
       return `#${[...row.subarray(1, 4)].map((one) => one.toString(16).padStart(2, "0")).join("")}`;
     },
+    /** The mouse moved over a point, as a hover. */
+    hover: async (x: number, y: number): Promise<void> => { await on("Input.dispatchMouseEvent", { type: "mouseMoved", x, y }); },
     close: async (): Promise<void> => {
       await send("Browser.close").catch(() => {});
       await new Promise((done) => { if (child.exitCode !== null) done(undefined); else child.once("exit", done); });
