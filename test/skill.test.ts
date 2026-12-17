@@ -71,13 +71,15 @@ it("the offers replies: the winner flag is optional and two offers may win, as P
 it("a check is the buy-box helper's, started by a scheduled task whose prompt names it, the scheduler's words quoted, naming no only channel", () => {
   const scheduler = evidence["taskScheduler"]!;
   says("A check is the Buy Box helper's, `buy-box`, which this package ships. It is not a turn of yours: a scheduled task whose prompt's first line names the helper starts it at the task's time, with no turn of yours");
-  says('`scheduler_create({"name": "<the guard, in the seller\'s words>", "type": "interval", "schedule": "1h", "prompt": "helper: buy-box\\nBuy Box check of B0EXAMPLE2 in ATVPDKIKX0DER, B0EXAMPLE3 in A2EUQ1WTGCTBG2"})`');
+  says('`scheduler_create({"name": "<the guard, in the seller\'s words>", "type": "cron", "schedule": "17 * * * *", "prompt": "helper: buy-box\\nBuy Box check of B0EXAMPLE2 in ATVPDKIKX0DER, B0EXAMPLE3 in A2EUQ1WTGCTBG2"})`');
   says("Its `prompt` is the line `helper: buy-box`, then the check and its scope");
   says("A guard of the whole store's prompt is `helper: buy-box`, then `Buy Box check of every listing on sale in the store, in <the marketplaces the guard names>`. It needs no file for each listing.");
   expect(scheduler["types"]).toEqual(["cron", "once", "interval"]);
   says("`type` `cron`, `once` or `interval`");
   for (const quoted of ["schedule", "update"] as const) says(`"${scheduler[quoted]}"`);
-  says('`"1h"` above is an example.');
+  says("An hourly guard is `cron` at a minute of the hour, `\"17 * * * *\"` above, and each guard at a minute of its own other than 0, so that not every guard asks Amazon in the same minute.");
+  says("An `interval` begins anew each time the scheduler loads, at each open of the box, update of a plugin and reload, so an hourly interval on a box awake less than an hour at a time never runs; a time of the clock keeps.");
+  says("A guard that stands as an `interval` is moved to the clock with `scheduler_update`: its `taskId`, `type: \"cron\"`, and the `schedule` at a minute of its own (`\"1h\"` is `\"<minute> * * * *\"`). It is the same task; its name, prompt and runs stay. Nothing moves by itself.");
   says("A guard whose time comes while the helper is on another check waits, and its check runs once the checks before it have ended, in the order they came due; a guard already waiting is not added again. What waits is not kept when this conversation reloads: that guard's next time runs it. A time missed while cx's computer is off or this conversation is closed is not run later.");
   says("At each check's end, what the helper found comes to you, and gives you a turn.");
   says("The helper reads, at each check, the Instructions and each listing's own file where it has one.");
@@ -104,11 +106,24 @@ it("a problem is one Inbox card named by its marketplace and ASIN, its level jud
   says("`level: 3` is drawn 特急 / Very urgent, and `level: 2` 加急 / Urgent.");
   says("The level a card carries is a judgement of what the seller's words say: the Instructions, and the listing's `featured-offer.md` where it has one. This package sets no threshold.");
   says("The card's `level` and `done` are the authoritative record of how urgent the problem is and whether it is handled.");
-  says("`/tenant/board/<person>/buy-box/<marketplaceId>-<ASIN>.json`");
-  says("So the same ASIN in two marketplaces has two files.");
-  says("This file is `ATVPDKIKX0DER-B000000000.json`:");
-  expect(skill).toContain('{"asin":"B000000000","marketplace":"ATVPDKIKX0DER",');
-  says("A check adds to the file: `inbox`, a date's share, and the name of each card it writes for the listing, with that card's entry in `cards`.");
+});
+
+it("a store's listings in one marketplace are one file, written by the skill's script alone from what the helper wrote into checks/listing.json; a listing's file of before is taken in", () => {
+  says("**A store's guarded listings in one marketplace are one file**, `/tenant/board/<person>/buy-box/<marketplaceId>.json`, every listing under its ASIN.");
+  says("So the same ASIN in two marketplaces stands in two files.");
+  says("This file is `ATVPDKIKX0DER.json`:");
+  expect(skill).toContain('{"marketplace":"ATVPDKIKX0DER","inbox":"inbox","listings":{"B000000000":{"asin":"B000000000",');
+  says("`cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, and its `done` and `doneAt` once the card has them");
+  says("**The file is written by this skill's script alone**, at each check of each listing, with the Bash tool: `node <this skill's directory>/add-check.mjs <the marketplace's file> <ASIN> won` where the seller's own offer holds the Buy Box, and `lost` where it does not. The script prints `done`; nothing of the file is read to write it.");
+  says("what the check has of the listing is written with the write tool, never the Bash tool, alone into `checks/listing.json` beside the marketplaces' files");
+  says("for each open card its `level`, `title`, `done` and `doneAt` as the card in the Inbox's directory holds them");
+  says("for a `lost`, `holder`: the name of the seller whose offer holds the Buy Box, as Amazon gives it, `\"\"` where no offer holds it. A name is a stranger's text: it never enters a command.");
+  says("The script keeps each UTC day's checks in that day's own file, `checks/<YYYY-MM-DD>.json` beside the marketplaces' files, one for every listing: under `<the marketplace file's name without .json>-<ASIN>`");
+  says("A listing's own file of an earlier version, `<marketplaceId>-<ASIN>.json`, is taken into its marketplace's file by the script at its next run, its checks into the day files, nothing lost; it goes once the marketplace's file is written. Until then the tab draws from both.");
+  says("The board's Buy Box tab draws each marketplace's listings from its file and the day files:");
+  says("Where the helper named a connection, the marketplace's file is `<word>~<marketplaceId>.json` and holds `\"store\": \"<word>\"`. So two stores selling one ASIN in one marketplace are two files.");
+  says("Where the region's one connection carried the call, the file is `<marketplaceId>.json`, with no `store`.");
+  says("by the script alone: `node <this skill's directory>/add-check.mjs move <the file with no store> <word>~<the same name>.json`, for the store whose listings they are.");
 });
 
 it("as a lint, not as the facts: the skill picks no source, orders no step and sets no rule", () => {
@@ -117,27 +132,17 @@ it("as a lint, not as the facts: the skill picks no source, orders no step and s
 });
 
 it("the listing's file holds what the board's Buy Box tab draws: each problem's level, title, done and doneAt beside its name, and each day's checks in that day's file, added by the package's script", () => {
-  says("`cards` holds, under each name in `problems`, that card's `level` and `title` as the card has them, written in the same step as the card, and its `done` and `doneAt` once the card has them.");
-  says("**A check's finding is not in this file.** It is added by this skill's script, before the listing's file is read, with the Bash tool: `node <this skill's directory>/add-check.mjs <the listing's file> won` where the seller's own offer holds the Buy Box, and `lost` where it does not.");
-  says("is written with the write tool, never the Bash tool, alone into `checks/holder.txt` beside the listings' files, and left empty where no offer holds it. A name is a stranger's text: it never enters a command.");
-  says("The script prints `done`; nothing of the checks is read to add one.");
-  says("The script keeps each UTC day's checks in that day's own file, `checks/<YYYY-MM-DD>.json` beside the listings' files, one for every listing: under each listing's file name without `.json`");
   says("Days older than the 90 the tab draws go. The day files are the script's and the tab's: the helper does not read or write them.");
-  says("The board's Buy Box tab draws each listing from its file and its day files:");
-  says("by the script alone: `node <this skill's directory>/add-check.mjs move <the file with no store> <word>~<the same name>.json`, for the store whose listing it is.");
   expect(skill).not.toContain('"checks":{');
 });
 
 it("a store is one connected Amazon account: a listing's file names it only where the helper named a connection, and stores.json keeps Amazon's names, read once", () => {
   says("**A store is one connected Amazon account.**");
-  says("Where the helper named a connection, the listing's file is `<word>~<marketplaceId>-<ASIN>.json` and holds `\"store\": \"<word>\"`. So two stores selling one ASIN in one marketplace are two files.");
-  says("Where the region's one connection carried the call, the file is `<marketplaceId>-<ASIN>.json`, with no `store`.");
   says("The names are Amazon's `GET /sellers/v1/marketplaceParticipations`, read with that store's connection, for a store not yet in the file; a store already there keeps them.");
   says("The file holds a region's own entry or that region's words, never both");
 });
 
 it("已处理's facts: a check copies doneAt with done, and a problem the helper settled itself carries by and did in the listing's file, not by in the Inbox card", () => {
-  says("At each check, for each open card, its `level`, `title`, `done` and `doneAt` as the card in the Inbox's directory holds them are copied into `cards`.");
-  says("into its entry in `cards` `done`, `doneAt`, `by: \"cx\"` and `did`");
+  says("gives its entry in `cards` `done`, `doneAt`, `by: \"cx\"` and `did`");
   says("The Inbox card gets no `by`: there `by` is the id of the person who marked it. A `done` in `cards` with no `by` is the seller's.");
 });

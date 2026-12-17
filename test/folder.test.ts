@@ -20,7 +20,7 @@ const names = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir).sor
 it("the tab's folder, as the manifest declares it, is an address part of lowercase letters, digits and hyphens; the name shown stays Buy Box", () => {
   expect(declared.tab).toMatch(/^[a-z0-9-]+$/);
   expect([TAB, declared.name]).toEqual([declared.tab, { zh: "Buy Box", en: "Buy Box" }]);
-  expect(readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8")).toContain(`\`/tenant/board/<person>/${declared.tab}/<marketplaceId>-<ASIN>.json\``);
+  expect(readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8")).toContain(`\`/tenant/board/<person>/${declared.tab}/<marketplaceId>.json\``);
 });
 
 it("names a file's second copy before its extension", () => {
