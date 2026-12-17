@@ -81,6 +81,7 @@ it("a check is the buy-box helper's, started by a scheduled task whose prompt na
   says("A guard whose time comes while the helper is on another check waits, and its check runs once the checks before it have ended, in the order they came due; a guard already waiting is not added again. What waits is not kept when this conversation reloads: that guard's next time runs it. A time missed while cx's computer is off or this conversation is closed is not run later.");
   says("At each check's end, what the helper found comes to you, and gives you a turn.");
   says("The helper reads, at each check, the Instructions and each listing's own file where it has one.");
+  says("A rule the seller gave for some marketplaces or some listings is written with them in its line, in the seller's words (「美国站：跟价可以低到 20 美元」); a line that names none holds for every guard of the seller's.");
   expect(skill).not.toContain("You pass the seller's Buy Box needs");
   says("which `subagent_supervisor` with `action: \"reply\"` answers.");
   says("from the version that takes a scheduled task's run, 0.15.0. Where it is not installed, or an earlier version is, a task naming the helper comes to you as a turn, its whole prompt, and the check is yours, as that prompt asks.");

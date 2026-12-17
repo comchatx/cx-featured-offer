@@ -5,7 +5,7 @@ description: "Guarding a listing's Buy Box (the Featured Offer): where the selle
 
 # The seller's words for the guard
 
-- What holds for the guard, its Instructions (指令), is the body of the Buy Box helper's own file, `/tenant/board/<person>/helpers/agent-buy-box.md`: one rule a line, in the seller's words. You write a rule there with the write or edit tool when the seller says it, and change or take away its line when they do. The head, between the `---` lines, is cx Helpers' and stays as it stands. The board's Buy Box page shows the Instructions on the helper's card.
+- What holds for the guard, its Instructions (指令), is the body of the Buy Box helper's own file, `/tenant/board/<person>/helpers/agent-buy-box.md`: one rule a line, in the seller's words. A rule the seller gave for some marketplaces or some listings is written with them in its line, in the seller's words (「美国站：跟价可以低到 20 美元」); a line that names none holds for every guard of the seller's. You write a rule there with the write or edit tool when the seller says it, and change or take away its line when they do. The head, between the `---` lines, is cx Helpers' and stays as it stands. The board's Buy Box page shows the Instructions on the helper's card.
 - What the seller said of one listing alone is the file `/tenant/listings/<ASIN>/featured-offer.md`, under the listing's ASIN. The file holds the seller's own words for that listing.
 - Both files are in the seller's files: the seller can read each and change it.
 - How Amazon picks the Featured Offer, and which causes a change can reach, is in `cx-listing-playbook`'s `featured-offer` skill.
