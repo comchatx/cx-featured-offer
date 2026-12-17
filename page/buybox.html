@@ -1910,7 +1910,7 @@
   // four times the last draw's time between draws:
   // a draw of hundreds of rows on a slow computer would otherwise keep the reads waiting behind it.
   let drawTimer, drawCost = 0, drawnAt = -Infinity;
-  const drawTimed = () => { const started = performance.now(); assemble(); draw(); drawnAt = performance.now(); drawCost = drawnAt - started; };
+  const drawTimed = () => { const started = Date.now(); assemble(); draw(); drawnAt = Date.now(); drawCost = drawnAt - started; };
   const drawSoon = () => { if (drawTimer === undefined) drawTimer = setTimeout(() => { drawTimer = undefined; drawTimed(); }, drawnAt === -Infinity ? 150 : Math.max(1000, 4 * drawCost)); };
   /** How long after a load the board refused part of it the page loads again, one timer at a time. */
   const AGAIN_MS = 3000;
@@ -1940,13 +1940,19 @@
         await Promise.all([...today, ...rows.filter((row) => row.file === STORES_FILE).map((row) => take(row.file, storesOf)),
           ...rows.filter((row) => isListing(row.file)).map((row) => take(row.file, (raw) => listingsOf(row.file, raw)))]);
         // A past day's file, where a listing read has a day it touches without the report's figure.
-        const past = new Set([...kept].filter(([file]) => isListing(file))
-          .flatMap(([, one]) => one.value.flatMap((L) => unfigured(L).flatMap(utcDates))).filter((date) => dayFiles.has(date)));
+        // Each file's UTC dates of the 90 days with no figure are worked out once, when it is read, not at each load.
+        const past = new Set();
+        for (const [file, one] of kept) {
+          if (!isListing(file)) continue;
+          one.past ??= [...new Set(one.value.flatMap((L) => Array.from({ length: 90 }, (_, n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; })
+            .filter((d) => !L.shares.has(keyOf(d))).flatMap(utcDates)))];
+          for (const date of one.past) if (dayFiles.has(date)) past.add(date);
+        }
         await Promise.all([...past].map((date) => take(dayFiles.get(date), dayOf)));
         if (refused) readAgain(); else { clearTimeout(againTimer); againTimer = undefined; }
-        // A load's end draws at once where no notice waits behind it or the last draw is far enough behind, else at the spaced time:
-        // notices that come one after another do not each cost a whole draw.
-        if (!again || performance.now() - drawnAt >= Math.max(1000, 4 * drawCost)) { clearTimeout(drawTimer); drawTimer = undefined; drawTimed(); } else drawSoon();
+        // A load's end draws at once where the last draw is far enough behind, else at the spaced time: notices that come one after
+        // another do not each cost a whole draw.
+        if (Date.now() - drawnAt >= Math.max(1000, 4 * drawCost)) { clearTimeout(drawTimer); drawTimer = undefined; drawTimed(); } else drawSoon();
       } while (again);
       loading = null;
     })();
