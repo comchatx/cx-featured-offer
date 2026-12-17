@@ -1,21 +1,20 @@
 #!/usr/bin/env node
-// One check of a listing, with what the helper has of the listing at that check, written into its marketplace's file:
-//   node add-check.mjs <the marketplace's file> <ASIN> won|lost
+// A whole check written into the board at once:
+//   node add-check.mjs <the check's file>
 //   node add-check.mjs move <a marketplace's file with no store> <its file under the store's word, <word>~<name>.json>
-// A marketplace's file is `<marketplaceId>.json`, or `<word>~<marketplaceId>.json` for a named store, holding every guarded listing of
-// that store in that marketplace under its ASIN. What the helper has of the listing this check (`sku`, `inbox`, `shares`, `problems`,
-// `cards`, `gone`, and with `lost` the holder's name as `holder`) it writes first with pi's write tool alone into `checks/listing.json`;
-// the script takes it in and takes the file away: a holder's name is a stranger's text and never enters a shell. `lost` without that
-// file or its `holder` is refused. With `won`, the name is the seller's own, as `stores.json` holds it for the store. The check goes into
-// its UTC day's file, `checks/<YYYY-MM-DD>.json`, under `<the marketplace file's name>-<ASIN>` and its time; a day file older than the
-// 90 days the page shows goes. A listing's own file of before, `<marketplaceId>-<ASIN>.json` or `<word>~<marketplaceId>-<ASIN>.json`,
-// is taken into its marketplace's file at any run, its checks into the day files, and goes once the marketplace's file is written.
-// `move` is a marketplace's file going to its store's word, done once by the helper, who knows whose it is: its listings' checks in every
-// day file join the new names', and the old file goes; it is refused where the new file stands already. Both print `done`.
+// The check's file stands in `checks/` beside the marketplaces' files, written by the write tool or by a program, and is taken away. It has
+// the marketplaces' files' shape: under each marketplace file's name, `<marketplaceId>.json` or `<word>~<marketplaceId>.json`, its
+// `inbox` and its `listings`, and under each ASIN what the check has of it (`sku`, `shares`, `problems`, `cards`, `gone`), `won`, and
+// with `won: false` the holder's name as `holder`. Each marketplace's file and each day's file is written once. A listing with no `won`
+// is one whose offer was not read: no check is written for it. What cannot be taken is named in what the script prints; the rest is
+// written. A listing's own file of before is taken into its marketplace's file, its checks into the day files, and goes after.
+// `move` is a marketplace's file going to its store's word: its listings' checks in every day file join the new names', its listings
+// join the store's file where that stands, what the store's file holds winning, and the old file goes. A file that stands but does not
+// parse is moved aside, `.bad`, and named; a listing's file of before that does not parse stays, and is named.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-const USAGE = "node add-check.mjs <the marketplace's file> <ASIN> won|lost\nnode add-check.mjs move <old file> <word>~<name>.json\n";
+const USAGE = "node add-check.mjs <the check's file, in checks/ beside the marketplaces' files>\nnode add-check.mjs move <old file> <word>~<name>.json\n";
 const refuse = (why) => { process.stderr.write(`${why}\n${USAGE}`); process.exit(2); };
 const MARKET_FILE = /^(?:([^~/]+)~)?(A[A-Z0-9]{8,13})\.json$/;
 const OLD_FILE = /^(?:([^~/]+)~)?(A[A-Z0-9]{8,13})-([A-Z0-9]{10})\.json$/;
@@ -24,13 +23,11 @@ const DAY = /^\d{4}-\d{2}-\d{2}\.json$/;
 
 const args = process.argv.slice(2);
 const moving = args[0] === "move";
-const file = moving ? args[2] : args[0];
-if (file === undefined || !MARKET_FILE.test(basename(file))) refuse("A marketplace's file is <marketplaceId>.json or <word>~<marketplaceId>.json.");
 if (moving) {
-  if (args.length !== 3) refuse("A move names the old file and the new one.");
-  if (dirname(args[1]) !== dirname(file) || basename(args[1]).includes("~") || basename(file) !== `${basename(file).split("~")[0]}~${basename(args[1])}`) refuse("A move is from <name>.json to <word>~<name>.json in the same folder.");
-} else if (args.length !== 3 || !ASIN.test(args[1]) || (args[2] !== "won" && args[2] !== "lost")) refuse("A check names the listing's ASIN and is won or lost.");
-const tab = dirname(file);
+  if (args.length !== 3 || !MARKET_FILE.test(basename(args[2]))) refuse("A move names the old file and the new one.");
+  if (dirname(args[1]) !== dirname(args[2]) || basename(args[1]).includes("~") || basename(args[2]) !== `${basename(args[2]).split("~")[0]}~${basename(args[1])}`) refuse("A move is from <name>.json to <word>~<name>.json in the same folder.");
+} else if (args.length !== 1 || basename(dirname(args[0])) !== "checks") refuse("A check is one file in checks/.");
+const tab = moving ? dirname(args[2]) : dirname(dirname(args[0]));
 const folder = join(tab, "checks");
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const read = (path) => { try { const held = JSON.parse(readFileSync(path, "utf8")); return isObject(held) ? held : undefined; } catch { return undefined; } };
@@ -45,19 +42,23 @@ function dayOf(path) {
   renameSync(path, `${path}.${Date.now()}.bad`);
   return {};
 }
+/** The day files as they will be written, by date: each read once, written once at the end. */
+const dayFiles = new Map();
+const dayAt = (date) => { if (!dayFiles.has(date)) dayFiles.set(date, dayOf(join(folder, `${date}.json`))); return dayFiles.get(date); };
 /** Checks under their keys, each into its UTC day's file under `key`; a time the day holds for it already is left as it is. */
 function add(key, checks) {
-  const byDay = new Map();
   for (const [at, value] of Object.entries(checks)) {
     const date = at.slice(0, 10);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) byDay.set(date, { ...byDay.get(date), [at]: value });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const day = dayAt(date);
+    const held = isObject(day[key]) ? day[key] : (day[key] = {});
+    if (held[at] === undefined) held[at] = value;
   }
-  if (byDay.size > 0) mkdirSync(folder, { recursive: true });
-  for (const [date, adding] of byDay) {
-    const path = join(folder, `${date}.json`);
-    const day = dayOf(path);
-    write(path, { ...day, [key]: { ...adding, ...(isObject(day[key]) ? day[key] : {}) } });
-  }
+}
+function writeDays() {
+  if (dayFiles.size > 0) mkdirSync(folder, { recursive: true });
+  for (const [date, day] of dayFiles) write(join(folder, `${date}.json`), day);
+  dayFiles.clear();
 }
 const days = () => { try { return readdirSync(folder).filter((one) => DAY.test(one)); } catch { return []; } };
 /** One listing's entry with `given` taken in: each date's share and each card's fields over what stood, the problems' names joined, oldest first. */
@@ -76,10 +77,13 @@ function merged(entry, given) {
   }
   return next;
 }
-/** A marketplace's file as it stands, or a new one for the name. */
+/** What the script names in what it prints, beside what it wrote. */
+const notes = [];
+/** A marketplace's file as it stands, or a new one for the name; one that stands but does not parse is moved aside, `.bad`, as a day's file is. */
 function marketOf(path) {
   const [, store, market] = MARKET_FILE.exec(basename(path));
   const held = read(path);
+  if (held === undefined && existsSync(path)) { const aside = `${path}.${Date.now()}.bad`; renameSync(path, aside); notes.push(`moved aside: ${basename(path)}, not JSON, as ${basename(aside)}`); }
   return { marketplace: market, ...(store !== undefined ? { store } : {}), ...held, listings: isObject(held?.listings) ? held.listings : {} };
 }
 /** Every listing's own file of before, taken into its marketplace's file, its checks into the day files; each goes once that is written. */
@@ -94,9 +98,11 @@ function takeIn() {
   for (const [target, files] of old) {
     const path = join(tab, target);
     const market = marketOf(path);
+    const taken = [];
     for (const one of files) {
       const held = read(join(tab, one));
-      if (held === undefined) continue;
+      if (held === undefined) { notes.push(`not taken: ${one}, not JSON; it stays`); continue; }
+      taken.push(one);
       const asin = OLD_FILE.exec(one)[3];
       if (isObject(held.checks)) add(one.replace(/\.json$/, ""), held.checks);
       if (typeof held.inbox === "string" && market.inbox === undefined) market.inbox = held.inbox;
@@ -104,13 +110,15 @@ function takeIn() {
       // What the marketplace's file holds already is newer than a file of before.
       market.listings[asin] = merged(merged({}, rest), market.listings[asin] ?? {});
     }
+    writeDays();
     write(path, market);
-    for (const one of files) rmSync(join(tab, one));
+    for (const one of taken) rmSync(join(tab, one));
   }
 }
 /** The seller's own name in the marketplace, as `stores.json` holds it under the file's store, else under its region. */
+let storesRead;
 function ownName(market) {
-  const stores = read(join(tab, "stores.json"));
+  const stores = (storesRead ??= { held: read(join(tab, "stores.json")) }).held;
   if (stores === undefined) return undefined;
   const id = market.marketplace;
   const entry = typeof market.store === "string" ? stores[market.store] : Object.values(stores).find((one) => isObject(one) && stores[one.region] === one && isObject(one.names) && one.names[id] !== undefined);
@@ -119,41 +127,52 @@ function ownName(market) {
 
 takeIn();
 if (moving) {
-  const from = args[1];
+  const [, from, file] = args;
   if (!existsSync(from)) refuse(`${from} is not a marketplace's file to move.`);
-  if (existsSync(file)) refuse(`${file} stands already.`);
-  const market = marketOf(from);
+  // Where the store's file stands already, the old file's listings join it, what the store's file holds winning.
+  const market = marketOf(from), there = marketOf(file);
+  for (const [asin, one] of Object.entries(there.listings)) market.listings[asin] = merged(market.listings[asin], one);
+  if (there.inbox !== undefined) market.inbox = there.inbox;
   const before = basename(from, ".json"), after = basename(file, ".json");
   for (const one of days()) {
-    const path = join(folder, one);
-    const day = dayOf(path);
-    let changed = false;
+    const day = dayAt(one.slice(0, 10));
     for (const asin of Object.keys(market.listings)) {
       const was = `${before}-${asin}`, now = `${after}-${asin}`;
       if (!isObject(day[was])) continue;
       day[now] = { ...day[was], ...(isObject(day[now]) ? day[now] : {}) };
       delete day[was];
-      changed = true;
     }
-    if (changed) write(path, day);
   }
+  writeDays();
   write(file, { ...market, store: after.split("~")[0] });
   rmSync(from);
-  process.stdout.write("done\n");
+  process.stdout.write([...notes, "done", ""].join("\n"));
   process.exit(0);
 }
-const [, asin, found] = args;
-const givenFile = join(folder, "listing.json");
-const given = read(givenFile) ?? {};
-if (found === "lost" && typeof given.holder !== "string") refuse(`A lost check needs the holder's name as "holder" in ${givenFile}, written with the write tool.`);
-const market = marketOf(file);
-if (typeof given.inbox === "string") market.inbox = given.inbox;
-market.listings[asin] = merged(market.listings[asin], { ...given, asin });
-write(file, market);
-const now = new Date();
-const by = found === "lost" ? named(given.holder) : ownName(market);
-add(`${basename(file, ".json")}-${asin}`, { [`${now.toISOString().slice(0, 19)}Z`]: by !== undefined ? { won: found === "won", by } : { won: found === "won" } });
-if (existsSync(givenFile)) rmSync(givenFile);
-const oldest = new Date(now.getTime() - 90 * 86_400_000).toISOString().slice(0, 10);
+const found = read(args[0]);
+if (found === undefined) refuse(`${args[0]} is not a check's file.`);
+const at = `${new Date().toISOString().slice(0, 19)}Z`;
+const lines = [], skipped = [];
+for (const [name, given] of Object.entries(found)) {
+  if (!MARKET_FILE.test(name) || !isObject(given)) { skipped.push(`${name}: not a marketplace's file`); continue; }
+  const path = join(tab, name);
+  const market = marketOf(path);
+  if (typeof given.inbox === "string") market.inbox = given.inbox;
+  let listings = 0, checks = 0;
+  for (const [asin, one] of Object.entries(isObject(given.listings) ? given.listings : {})) {
+    if (!ASIN.test(asin) || !isObject(one)) { skipped.push(`${name} ${asin}: not a listing`); continue; }
+    market.listings[asin] = merged(market.listings[asin], { ...one, asin });
+    listings += 1;
+    if (typeof one.won !== "boolean") continue;
+    const by = one.won ? ownName(market) : named(one.holder);
+    add(`${name.replace(/\.json$/, "")}-${asin}`, { [at]: by !== undefined ? { won: one.won, by } : { won: one.won } });
+    checks += 1;
+  }
+  write(path, market);
+  lines.push(`${name}: ${listings} listings, ${checks} checks`);
+}
+writeDays();
+rmSync(args[0]);
+const oldest = new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10);
 for (const one of days()) if (one.slice(0, 10) < oldest) rmSync(join(folder, one));
-process.stdout.write("done\n");
+process.stdout.write([...lines, ...notes, ...skipped.map((one) => `not taken: ${one}`), "done", ""].join("\n"));
