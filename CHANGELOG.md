@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.5
+
+- The script that writes a check names each listing given to it with no result and ends with an error, so the helper gives those again; a request that did not come back is written as failed and counted for each marketplace.
+
 ## 0.7.4
 
 - The Buy Box helper reads a reply as the skill says now, also where its scheduled task was written with older words, so a listing nobody holds counts as not held in every guard.

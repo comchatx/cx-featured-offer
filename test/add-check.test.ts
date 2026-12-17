@@ -125,13 +125,34 @@ it("names a won check's holder as stores.json names the seller: under the file's
   expect([Object.values(day[`red~${US}-B000000001`]), Object.values(day[`${DE}-B000000002`])]).toEqual([[{ won: true, by: "Red Store" }], [{ won: true, by: "EU Store" }]]);
 });
 
-it("a wrong line does not lose the rest: what cannot be taken is named and the rest written; a listing with no won gets no check; it prints each marketplace's count", () => {
+it("a wrong line does not lose the rest: what cannot be taken is named and the rest written; a listing that failed gets no check; it prints each marketplace's count", () => {
   const dir = tab();
-  const out = check(dir, { [`${US}.json`]: { listings: { B000000001: { won: true }, B000000002: { sku: "UNREAD" }, b1: { won: true } } }, "notes.json": { listings: {} }, [`${DE}.json`]: { listings: { B000000009: { won: false, holder: "X" } } } });
-  expect(out).toBe(`${US}.json: 2 listings, 1 checks\n${DE}.json: 1 listings, 1 checks\nnot taken: ${US}.json b1: not a listing\nnot taken: notes.json: not a marketplace's file\ndone\n`);
+  const out = check(dir, { [`${US}.json`]: { listings: { B000000001: { won: true }, B000000002: { sku: "UNREAD", failed: "timed out" }, b1: { won: true } } }, "notes.json": { listings: {} }, [`${DE}.json`]: { listings: { B000000009: { won: false, holder: "X" } } } });
+  expect(out).toBe(`${US}.json: 2 listings, 1 checks, 1 failed\n${DE}.json: 1 listings, 1 checks\nnot taken: ${US}.json b1: not a listing\nnot taken: notes.json: not a marketplace's file\ndone\n`);
   expect(Object.keys(json(join(dir, `${US}.json`))["listings"])).toEqual(["B000000001", "B000000002"]);
+  expect(json(join(dir, `${US}.json`))["listings"]["B000000002"]).toEqual({ asin: "B000000002", sku: "UNREAD" });
   expect(Object.keys(json(dayPath(dir, today()))).sort()).toEqual([`${DE}-B000000009`, `${US}-B000000001`]);
   expect(existsSync(join(dir, "checks", "found.json"))).toBe(false);
+});
+
+it("a listing with neither won nor failed is named, with what a result is, once, and the script ends 1, the rest written; given again alone it is written and the others not twice", () => {
+  const dir = tab();
+  mkdirSync(join(dir, "checks"));
+  const given = (found: Record<string, unknown>) => {
+    writeFileSync(join(dir, "checks", "found.json"), JSON.stringify(found));
+    return spawnSync(process.execPath, [SCRIPT, join(dir, "checks", "found.json")], { encoding: "utf8" });
+  };
+  const first = given({ [`${US}.json`]: { listings: { B000000001: { won: true }, B000000002: { won: false }, B000000003: { failed: "no flag" }, B000000004: { sku: "FOUR" } } } });
+  const result = "A result is won: true or won: false. The seller's own offer flagged false, missing from a reply that lists every offer it counts, or no offer at all (NoBuyableOffers) is won: false, with no holder where no offer is flagged true. A request that did not come is failed, in a few words. Give these again, alone.";
+  expect([first.status, first.stdout]).toEqual([1, `${US}.json: 4 listings, 2 checks, 1 lost with no holder, 1 failed\nno result: ${US}.json B000000004\n${result}\n`]);
+  expect(Object.keys(json(join(dir, `${US}.json`))["listings"])).toEqual(["B000000001", "B000000002", "B000000003", "B000000004"]);
+  expect(Object.keys(json(dayPath(dir, today()))).sort()).toEqual([`${US}-B000000001`, `${US}-B000000002`]);
+  expect(existsSync(join(dir, "checks", "found.json"))).toBe(false);
+  const again = given({ [`${US}.json`]: { listings: { B000000004: { won: false } } } });
+  expect([again.status, again.stdout]).toEqual([0, `${US}.json: 1 listings, 1 checks, 1 lost with no holder\ndone\n`]);
+  const day = json(dayPath(dir, today()));
+  expect([1, 2, 4].map((k) => Object.keys(day[`${US}-B00000000${k}`]).length)).toEqual([1, 1, 1]);
+  expect(day[`${US}-B000000003`]).toBeUndefined();
 });
 
 it("an old file that does not read stays and is named; a marketplace's file that does not parse is moved aside, .bad, and named, never written over", () => {
