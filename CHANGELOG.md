@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3
+
+- A listing nobody holds, or that cannot be bought at all, counts as not held, not as a check without a result; a program the helper keeps for its checks is read against the skill when the package's version changes.
+
 ## 0.7.2
 
 - A large store's Buy Box page opens without stalling.
