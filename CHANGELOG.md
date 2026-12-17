@@ -2,7 +2,7 @@
 
 ## 0.7.5
 
-- The script that writes a check names each listing given to it with no result and ends with an error, so the helper gives those again; a request that did not come back, or an offer with no flag, is written as failed, named with its words and counted for each marketplace; Amazon's answer that no offer can be bought is a result, never a failure.
+- The script that writes a check names each listing given to it with no result and ends with an error, so the helper gives those again; a listing whose request got no reply, whose reply was cut short, or whose own offer came with no flag is written as failed with that word, named and counted for each marketplace; any other word is no result.
 
 ## 0.7.4
 
