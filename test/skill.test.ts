@@ -65,7 +65,7 @@ it("the offers replies: the winner flag is optional and two offers may win, as P
   for (const optional of ["IsBuyBoxWinner", "MyOffer"]) expect(pricing["offerDetailRequired"]).not.toContain(optional);
   expect(pricing["IsBuyBoxWinner"]).toContain("There can be up to two Buy Box winners at any time per ASIN");
   expect(pricing["MyOffer"]).toBe("When true, this is the seller's offer.");
-  says("`IsBuyBoxWinner` may be absent and two offers may win at once: another seller winning, or the seller's own offer unflagged, shows no loss; only the seller's own offer (`MyOffer`) flagged `false` does.");
+  says("`IsBuyBoxWinner` may be absent and two offers may win at once: another seller winning, or the seller's own offer unflagged, shows no loss; only the seller's own offer (`MyOffer`) flagged `false` does, and it is `won: false`, with the offer flagged `true` as `holder`, or none where no offer is flagged `true`.");
 });
 
 it("a check is the buy-box helper's, started by a scheduled task whose prompt names it, the scheduler's words quoted, naming no only channel", () => {
@@ -113,7 +113,7 @@ it("a store's listings in one marketplace are one file, written by the skill's s
   expect(skill).toContain('{"marketplace":"ATVPDKIKX0DER","inbox":"inbox","listings":{"B000000000":{"asin":"B000000000",');
   says("`cards`, each card's `level` and `title`, and its `done` and `doneAt` once the card has them");
   says("**A check is written into the board at once by this skill's script**: `node <this skill's directory>/add-check.mjs <the check's file>`, with the Bash tool. The check's file stands in `checks/` beside the marketplaces' files, written by the write tool or by a program; only its name is on the command line, since a seller's name in it is a stranger's text.");
-  says("(for each open card, its `level`, `title`, `done` and `doneAt` as the Inbox card holds them), `won`, and, where the seller's own offer does not hold the Buy Box, `holder`, the holder's name as Amazon gives it:");
+  says("(for each open card, its `level`, `title`, `done` and `doneAt` as the Inbox card holds them), `won`, and, where the seller's own offer does not hold the Buy Box, `holder`: who holds it as the source gives it, the seller's name, or the seller id where that is all the source gives, as in Amazon's offers; absent where no offer holds it:");
   expect(skill).toContain('{"ATVPDKIKX0DER.json":{"inbox":"inbox","listings":{"B000000000":{"shares":{"2026-12-06":71.2},"won":false,"holder":"Example Outlet"},"B000000001":{"won":true}}}}');
   says("writes each marketplace's file and each day's file once, takes the check's file away, and prints for each marketplace how many listings and checks it wrote, and what it could not take. A listing with no `won` gets no check.");
   says("Each day's checks stand in `checks/<YYYY-MM-DD>.json`, under `<the marketplace file's name without .json>-<ASIN>` and each check's time, `YYYY-MM-DDTHH:MM:SSZ`, with `won` and `by`; days older than the 90 the tab draws go. They are the script's and the tab's alone.");

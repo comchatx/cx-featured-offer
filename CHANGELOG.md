@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2
+
+- A large store's Buy Box page opens without stalling.
+- A check's lost listing keeps who holds the Buy Box where Amazon gives only the seller's id, and the script counts the lost it wrote with no holder.
+
 ## 0.7.1
 
 - The Buy Box page draws the listings it has read and fills in the rest as they come: a file the board does not answer no longer keeps the whole page blank, and a check writing many files no longer keeps it from drawing. A file is read again only where it changed or was refused. A store's head shows ! once an open problem of it is read, and ✓ only when every file is read; the board card's figures stand at — until then. The script `add-check.mjs` takes a whole check in one file and writes each marketplace's file and each day's file once.

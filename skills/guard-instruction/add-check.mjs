@@ -5,7 +5,7 @@
 // The check's file stands in `checks/` beside the marketplaces' files, written by the write tool or by a program, and is taken away. It has
 // the marketplaces' files' shape: under each marketplace file's name, `<marketplaceId>.json` or `<word>~<marketplaceId>.json`, its
 // `inbox` and its `listings`, and under each ASIN what the check has of it (`sku`, `shares`, `problems`, `cards`, `gone`), `won`, and
-// with `won: false` the holder's name as `holder`. Each marketplace's file and each day's file is written once. A listing with no `won`
+// with `won: false` who holds the Buy Box as `holder`, a name or a seller id. Each marketplace's file and each day's file is written once. A listing with no `won`
 // is one whose offer was not read: no check is written for it. What cannot be taken is named in what the script prints; the rest is
 // written. A listing's own file of before is taken into its marketplace's file, its checks into the day files, and goes after.
 // `move` is a marketplace's file going to its store's word: its listings' checks in every day file join the new names', its listings
@@ -158,18 +158,19 @@ for (const [name, given] of Object.entries(found)) {
   const path = join(tab, name);
   const market = marketOf(path);
   if (typeof given.inbox === "string") market.inbox = given.inbox;
-  let listings = 0, checks = 0;
+  let listings = 0, checks = 0, unheld = 0;
   for (const [asin, one] of Object.entries(isObject(given.listings) ? given.listings : {})) {
     if (!ASIN.test(asin) || !isObject(one)) { skipped.push(`${name} ${asin}: not a listing`); continue; }
     market.listings[asin] = merged(market.listings[asin], { ...one, asin });
     listings += 1;
     if (typeof one.won !== "boolean") continue;
     const by = one.won ? ownName(market) : named(one.holder);
+    if (!one.won && by === undefined) unheld += 1;
     add(`${name.replace(/\.json$/, "")}-${asin}`, { [at]: by !== undefined ? { won: one.won, by } : { won: one.won } });
     checks += 1;
   }
   write(path, market);
-  lines.push(`${name}: ${listings} listings, ${checks} checks`);
+  lines.push(`${name}: ${listings} listings, ${checks} checks${unheld > 0 ? `, ${unheld} lost with no holder` : ""}`);
 }
 writeDays();
 rmSync(args[0]);
