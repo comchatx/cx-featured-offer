@@ -957,7 +957,8 @@ it("Jack's shop, as 591 files of before and as 16 of now: at most 8 reads out at
     const own = shop(shape);
     const files = Object.keys(own).filter((file) => !file.startsWith("checks/") && file !== "stores.json").sort();
     const refusedOnce = files[3]!;
-    const page = open(own, {}, "en", 900);
+    // At the board's narrowest, 15 days to a strip: 591 strips of 90 days are some 3 GB of happy-dom's heap, past a runner's.
+    const page = open(own, {}, "en", 200);
     const read = page.board.read.getMockImplementation()!;
     const asked = new Map<string, number>();
     let out = 0, most = 0, readAtFirstRows = -1;
