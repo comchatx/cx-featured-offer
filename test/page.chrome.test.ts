@@ -310,8 +310,16 @@ it.skipIf(at === undefined)("production's timings: a list refused for 10 s draws
 
 /** What a seller's browser pays, kept from the first moment: each long task, and when the rows came. */
 const MEASURE = `<script>
-window.measured = { long: [], first: -1, last: -1 };
+window.measured = { long: [], frames: [], draws: [] };
 new PerformanceObserver((list) => { for (const one of list.getEntries()) window.measured.long.push(Math.round(one.duration)); }).observe({ type: "longtask", buffered: true });
+// Each long frame, split: its scripts, the style and layout they forced, and the frame's own style and layout after them.
+new PerformanceObserver((list) => { for (const one of list.getEntries()) {
+  const script = one.scripts.reduce((a, b) => a + b.duration, 0), forced = one.scripts.reduce((a, b) => a + b.forcedStyleAndLayoutDuration, 0);
+  window.measured.frames.push({ at: Math.round(one.startTime), ms: Math.round(one.duration), script: Math.round(script - forced), forced: Math.round(forced), styleLayout: Math.round(one.startTime + one.duration - one.styleAndLayoutStart) });
+} }).observe({ type: "long-animation-frame", buffered: true });
+// Each draw as the page counts it, with the rows it left.
+addEventListener("DOMContentLoaded", () => new MutationObserver(() => window.measured.draws.push({ at: Math.round(performance.now()), rows: document.querySelectorAll("article.bb-card").length }))
+  .observe(document.getElementById("page"), { attributes: true, attributeFilter: ["data-draws"] }));
 </script>`;
 /** Jack's shop after 0.7.0, as 591 files of before or as 16 of now; every share of 90 days, the day's checks in the listings' files. */
 function shopFiles(shape: "old" | "new"): Files {
@@ -348,6 +356,9 @@ it.skipIf(at === undefined || !process.env["MEASURE_591"])("measured, not held: 
       }
       await pause(1500);
       const long = await browser.evaluate<number[]>("window.measured.long");
+      const frames = await browser.evaluate<unknown[]>("window.measured.frames");
+      const draws = await browser.evaluate<unknown[]>("window.measured.draws");
+      const rowHeight = await browser.evaluate<number>(`Math.round([...document.querySelectorAll("article.bb-card")].slice(0, 50).reduce((a, one) => a + one.getBoundingClientRect().height, 0) / 50)`);
       const heap = await browser.evaluate<number>("Math.round(performance.memory.usedJSHeapSize / 1048576)");
       // Scrolling the whole list a frame at a time, 200 px a frame: the frames Chrome gave per second.
       const scroll = await browser.evaluate<{ frames: number; ms: number }>(`new Promise((done) => {
@@ -355,7 +366,7 @@ it.skipIf(at === undefined || !process.env["MEASURE_591"])("measured, not held: 
         const step = () => { frames += 1; scrollBy(0, 200); if (scrollY >= end || frames > 2000) done({ frames, ms: Math.round(performance.now() - t0) }); else requestAnimationFrame(step); };
         requestAnimationFrame(step);
       })`);
-      out[shape] = { files: box.files.size, firstRowsMs: first, lastRowMs: last, longTasks: long.length, longestTaskMs: Math.max(0, ...long), heapMB: heap, scrollFps: Math.round(scroll.frames / (scroll.ms / 1000)), scrollFrames: scroll.frames };
+      out[shape] = { files: box.files.size, firstRowsMs: first, lastRowMs: last, longTasks: long.length, longestTaskMs: Math.max(0, ...long), heapMB: heap, scrollFps: Math.round(scroll.frames / (scroll.ms / 1000)), scrollFrames: scroll.frames, rowHeight, draws, frames };
     } finally { await browser.close(); }
   }
   writeFileSync(process.env["MEASURE_591"]!, JSON.stringify(out, null, 1));

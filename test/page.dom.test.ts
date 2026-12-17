@@ -963,6 +963,17 @@ function shop(shape: "old" | "new"): Record<string, string> {
   return own;
 }
 
+it("a draw reads the rows' width once, before any row draws, whatever the number of rows", async () => {
+  const own = many();
+  let reads = 0;
+  const page = open(own, {}, "en", 900);
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get(this: HTMLElement) { if (this.classList.contains("bb-track")) { reads += 1; return 900; } return 0; } });
+  await loadsEnded(page.board.list);
+  counted["130 listings: draws, reads of the rows' width"] = `${counts().draws}, ${reads}`;
+  expect(cards().length).toBe(130);
+  expect(reads).toBe(counts().draws);
+});
+
 it("Jack's shop, as 591 files of before and as 16 of now: at most 8 reads out at once, the first rows after the first few reads, every file read once but the one refused once, asked again alone; the draws counted", async () => {
   for (const shape of ["old", "new"] as const) {
     const own = shop(shape);

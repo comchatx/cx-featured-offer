@@ -2286,8 +2286,9 @@
     if (opts.total) card.append(track, tip);
     else card.append(...[h("div", { class: "bb-top" }, title, h("div", { class: "bb-end" }, dayTag, pct, quote)), L.gone ? h("p", { class: "bb-line" }, W.gone()) : undefined, h("div", { class: "bb-days" }, track), tip].filter(Boolean));
     const spanNow = () => opts.span?.() ?? spanOf(track.clientWidth);
+    // The rows of one list are one width: it is read once, before any of them draws, so a page of rows lays out once, not once a row.
+    self.measure = (shared) => { span = opts.span?.() ?? spanOf(shared.width ??= track.clientWidth); };
     self.start = () => {
-      span = spanNow();
       draw();
       new ResizeObserver(() => { const next = spanNow(); if (next !== span) { span = next; if (at === null) draw(); } }).observe(track);
     };
@@ -2488,7 +2489,7 @@
         said();
         pcts.push([store.listings, pct, said, whole]);
         let filled = false;
-        const fill = () => { if (filled) return; filled = true; const before = made.length; cards(store.listings, market, box); for (const one of made.slice(before)) one.start(); };
+        const fill = () => { if (filled) return; filled = true; const before = made.length; cards(store.listings, market, box); const fresh = made.slice(before), shared = {}; for (const one of fresh) one.measure(shared); for (const one of fresh) one.start(); };
         toggle.addEventListener("click", () => {
           const opening = box.hidden;
           box.hidden = !opening;
@@ -2516,6 +2517,8 @@
     const list = h("div", { class: "bb-list" }, ...parts);
     page.classList.toggle("bb-cols", helped);
     arrange([sum, helped && !wide.matches ? rail : undefined, list, handled, helped && wide.matches ? rail : undefined].filter(Boolean));
+    const shared = {};
+    for (const one of made) one.measure(shared);
     for (const one of made) one.start();
   }
   board.on("files", () => void load());
