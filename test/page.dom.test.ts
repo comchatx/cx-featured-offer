@@ -938,14 +938,14 @@ it("of 130 listings, every tenth refused at first and one refused for good, draw
   expect([firstDraws, counts().draws - firstDraws]).toEqual([5, 2]);
 }, 10_000);
 
-it("opened cold in the middle of a check that writes 127 listings' files one by one, a notice each, draws the listings before the check ends and reads only what changed", async () => {
+it("opened cold in the middle of a check that writes 130 listings' files one by one, a notice each, draws the listings before the check ends and reads only what changed", async () => {
   const own = many();
   const files = Object.keys(own).sort();
   const modified = new Map(files.map((file) => [file, 1]));
   const page = open(own, {}, "en", 200);
   page.board.list.mockImplementation(async () => { await new Promise((done) => setTimeout(done, 1)); return files.map((file) => ({ file, modified: modified.get(file)!, size: 1 })); });
   let midway = -1;
-  for (let k = 0; k < 127; k += 1) {
+  for (let k = 0; k < 130; k += 1) {
     modified.set(files[k]!, 2);
     page.tell("files");
     await new Promise((done) => setTimeout(done, 3));
@@ -953,16 +953,16 @@ it("opened cold in the middle of a check that writes 127 listings' files one by 
   }
   const writing = page.board.read.mock.calls.length;
   await loadsEnded(page.board.list);
-  counted["127 changes, opened cold: listings drawn at the 100th write"] = midway;
-  counted["127 changes, opened cold: reads while the check wrote"] = writing;
-  counted["127 changes, opened cold: reads in all"] = page.board.read.mock.calls.length;
-  counted["127 changes, opened cold: loads, draws"] = `${counts().loads}, ${counts().draws}`;
+  counted["130 changes, opened cold: listings drawn at the 100th write"] = midway;
+  counted["130 changes, opened cold: reads while the check wrote"] = writing;
+  counted["130 changes, opened cold: reads in all"] = page.board.read.mock.calls.length;
+  counted["130 changes, opened cold: loads, draws"] = `${counts().loads}, ${counts().draws}`;
   expect(midway).toBe(130);
   expect(cards().length).toBe(130);
-  expect(page.board.read.mock.calls.length).toBeLessThanOrEqual(130 + 127);
+  expect(page.board.read.mock.calls.length).toBeLessThanOrEqual(130 + 130);
 }, 30_000);
 
-/** A shop after 0.7.0, a quarter of the size measured in Chrome: 150 listings in 10 marketplaces, one share each, and the day's hourly checks; as 150 files of before or 16 of now. */
+/** A shop after 0.7.0, a quarter of the size measured in Chrome: 150 listings in 10 marketplaces, one share each, and the day's hourly checks; as 150 files of before or 10 of now. */
 const TEN = ["ATVPDKIKX0DER", "A2EUQ1WTGCTBG2", "A1AM78C64UM0Y8", "A2Q3Y263D00KWC", "A28R8C7NBKEWEA", "A1RKKUPIHCS9HS", "A1F83G8C2ARO7P", "A13V1IB3VIYZZH", "AMEN7PMS3EDWL", "A1805IZSGTT6HS"];
 function shop(shape: "old" | "new"): Record<string, string> {
   const own: Record<string, string> = { "stores.json": JSON.stringify({ na: { region: "na", names: { [US]: "One" } } }) };
