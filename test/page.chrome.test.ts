@@ -129,7 +129,7 @@ let address = "";
 async function served(request: IncomingMessage, response: ServerResponse, html: string): Promise<void> {
   const url = new URL(request.url ?? "/", "http://production.invalid");
   if (url.pathname === "/") {
-    const page = html.replace('<body class="kit">', `<body class="kit">${bridge(url.searchParams.get("lang") ?? "en", url.searchParams.get("theme") === "dark" ? "dark" : "light")}`);
+    const page = html.replace('<body class="kit">', `<body class="kit">${url.searchParams.has("measure") ? MEASURE : ""}${bridge(url.searchParams.get("lang") ?? "en", url.searchParams.get("theme") === "dark" ? "dark" : "light")}`);
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page);
     return;
   }
@@ -307,3 +307,56 @@ it.skipIf(at === undefined)("production's timings: a list refused for 10 s draws
     expect(box.lists).toBeLessThanOrEqual(5);
   } finally { await browser.close(); }
 }, LONG);
+
+/** What a seller's browser pays, kept from the first moment: each long task, and when the rows came. */
+const MEASURE = `<script>
+window.measured = { long: [], first: -1, last: -1 };
+new PerformanceObserver((list) => { for (const one of list.getEntries()) window.measured.long.push(Math.round(one.duration)); }).observe({ type: "longtask", buffered: true });
+</script>`;
+/** Jack's shop after 0.7.0, as 591 files of before or as 16 of now; every share of 90 days, the day's checks in the listings' files. */
+function shopFiles(shape: "old" | "new"): Files {
+  const SIXTEEN = ["ATVPDKIKX0DER", "A2EUQ1WTGCTBG2", "A1AM78C64UM0Y8", "A2Q3Y263D00KWC", "A28R8C7NBKEWEA", "A1RKKUPIHCS9HS", "A1F83G8C2ARO7P", "A13V1IB3VIYZZH", "AMEN7PMS3EDWL", "A1805IZSGTT6HS", "A1PA6795UKMFR9", "APJ6JRA9NG5V4", "A2NODRKZP88ZB9", "A1C3SOZRARQ6R3", "A33AVAJ2PDY3EV", "A39IBJ37TRP1C6"];
+  const old: Files = new Map();
+  for (let k = 0; k < 591; k += 1) listing(old, `B0${String(k + 1).padStart(8, "0")}`, SIXTEEN[k % 16]!, `SKU-${k + 1}`);
+  if (shape === "old") return old;
+  const markets = new Map<string, Record<string, unknown>>();
+  for (const [file, raw] of old) {
+    const { marketplace, checks: _checks, ...one } = JSON.parse(raw) as Record<string, unknown>;
+    const listings = markets.get(marketplace as string) ?? {};
+    listings[one["asin"] as string] = one;
+    markets.set(marketplace as string, listings);
+    void file;
+  }
+  return new Map([...markets].map(([market, listings]) => [`${market}.json`, JSON.stringify({ marketplace: market, inbox: "inbox", listings })]));
+}
+
+it.skipIf(at === undefined || !process.env["MEASURE_591"])("measured, not held: Jack's shop at 1440 px, each read 100 ms, as 16 files and as 591 of before", async () => {
+  const out: Record<string, unknown> = {};
+  for (const shape of ["new", "old"] as const) {
+    box.listMs = 0; box.readMs = 100; box.listFails = false;
+    box.files = shopFiles(shape);
+    const browser = await chrome(at!, 1440, 900);
+    try {
+      const started = Date.now();
+      await browser.open(`${address}?measure`);
+      let first = -1, last = -1;
+      while (Date.now() - started < 240_000 && last < 0) {
+        const rows = await browser.evaluate<number>(`document.querySelectorAll("article.bb-card").length`);
+        if (first < 0 && rows > 0) first = Date.now() - started;
+        if (rows >= 591) last = Date.now() - started;
+        await pause(100);
+      }
+      await pause(1500);
+      const long = await browser.evaluate<number[]>("window.measured.long");
+      const heap = await browser.evaluate<number>("Math.round(performance.memory.usedJSHeapSize / 1048576)");
+      // Scrolling the whole list a frame at a time, 200 px a frame: the frames Chrome gave per second.
+      const scroll = await browser.evaluate<{ frames: number; ms: number }>(`new Promise((done) => {
+        const end = document.documentElement.scrollHeight - innerHeight, t0 = performance.now(); let frames = 0;
+        const step = () => { frames += 1; scrollBy(0, 200); if (scrollY >= end || frames > 2000) done({ frames, ms: Math.round(performance.now() - t0) }); else requestAnimationFrame(step); };
+        requestAnimationFrame(step);
+      })`);
+      out[shape] = { files: box.files.size, firstRowsMs: first, lastRowMs: last, longTasks: long.length, longestTaskMs: Math.max(0, ...long), heapMB: heap, scrollFps: Math.round(scroll.frames / (scroll.ms / 1000)), scrollFrames: scroll.frames };
+    } finally { await browser.close(); }
+  }
+  writeFileSync(process.env["MEASURE_591"]!, JSON.stringify(out, null, 1));
+}, 600_000);

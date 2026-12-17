@@ -1906,12 +1906,10 @@
     S.unreadStores = new Set(unread.map(fileStore));
     S.loaded = named.length === 0 || S.listings.length > 0;
   }
-  // Files read while a load goes on are drawn together, the first draw 150 ms after the first file, then at most once a second and with
-  // four times the last draw's time between draws:
-  // a draw of hundreds of rows on a slow computer would otherwise keep the reads waiting behind it.
-  let drawTimer, drawCost = 0, drawnAt = -Infinity;
-  const drawTimed = () => { const started = Date.now(); assemble(); draw(); drawnAt = Date.now(); drawCost = drawnAt - started; };
-  const drawSoon = () => { if (drawTimer === undefined) drawTimer = setTimeout(() => { drawTimer = undefined; drawTimed(); }, drawnAt === -Infinity ? 150 : Math.max(1000, 4 * drawCost)); };
+  // A load draws when 8 of its files are read, again each time that number has doubled, and at its end. The page's element counts its
+  // draws and its ended loads, `data-draws` and `data-loads`, so a reader of the page sees that a load has been drawn.
+  let draws = 0, loads = 0;
+  const drawNow = () => { assemble(); draw(); page.dataset.draws = String(++draws); };
   /** How long after a load the board refused part of it the page loads again, one timer at a time. */
   const AGAIN_MS = 3000;
   let againTimer;
@@ -1934,7 +1932,9 @@
         dayFiles = new Map(rows.map((row) => [dayFile.exec(row.file)?.[1], row.file]).filter(([date]) => date !== undefined));
         let refused = false;
         const fresh = (file) => !every && kept.has(file) && kept.get(file).modified === listed.get(file);
-        const take = (file, parse) => (fresh(file) ? Promise.resolve() : keepFile(file, parse).then(drawSoon, () => { refused = true; }));
+        let taken = 0, drawAt = 8;
+        const took = () => { taken += 1; if (taken === drawAt) { drawAt *= 2; drawNow(); } };
+        const take = (file, parse) => (fresh(file) ? Promise.resolve() : keepFile(file, parse).then(took, () => { refused = true; }));
         // Today's day files asked beside the listings' files, not after them.
         const today = utcDates(new Date()).filter((date) => dayFiles.has(date)).map((date) => take(dayFiles.get(date), dayOf));
         await Promise.all([...today, ...rows.filter((row) => row.file === STORES_FILE).map((row) => take(row.file, storesOf)),
@@ -1950,9 +1950,8 @@
         }
         await Promise.all([...past].map((date) => take(dayFiles.get(date), dayOf)));
         if (refused) readAgain(); else { clearTimeout(againTimer); againTimer = undefined; }
-        // A load's end draws at once where the last draw is far enough behind, else at the spaced time: notices that come one after
-        // another do not each cost a whole draw.
-        if (Date.now() - drawnAt >= Math.max(1000, 4 * drawCost)) { clearTimeout(drawTimer); drawTimer = undefined; drawTimed(); } else drawSoon();
+        drawNow();
+        page.dataset.loads = String(++loads);
       } while (again);
       loading = null;
     })();
