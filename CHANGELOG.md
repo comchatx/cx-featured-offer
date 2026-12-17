@@ -3,6 +3,7 @@
 ## 0.7.2
 
 - A large store's Buy Box page opens without stalling.
+- A check's lost listing keeps who holds the Buy Box where Amazon gives only the seller's id, and the script counts the lost it wrote with no holder.
 
 ## 0.7.1
 

@@ -106,6 +106,16 @@ it("takes the holder's name from the check's file as text: a quote, a $ or a bac
   expect(existsSync(join(dir, "x"))).toBe(false);
 });
 
+it("a lost listing's holder as the source gives it, a name or a seller id, or none: each written as given, and the lost with no holder counted beside what was written", () => {
+  const dir = tab();
+  const out = check(dir, { [`${US}.json`]: { listings: { B000000001: { won: false, holder: "Example Outlet" }, B000000002: { won: false, holder: "A1EXAMPLE0SELLER" }, B000000003: { won: false }, B000000004: { won: true } } } });
+  const day = json(dayPath(dir, today()));
+  expect([1, 2, 3].map((k) => Object.values(day[`${US}-B00000000${k}`]))).toEqual([[{ won: false, by: "Example Outlet" }], [{ won: false, by: "A1EXAMPLE0SELLER" }], [{ won: false }]]);
+  expect(out).toContain(`${US}.json: 4 listings, 4 checks, 1 lost with no holder\n`);
+  const named = check(tab(), { [`${US}.json`]: { listings: { B000000001: { won: false, holder: "A1EXAMPLE0SELLER" } } } });
+  expect(named).toContain(`${US}.json: 1 listings, 1 checks\n`);
+});
+
 it("names a won check's holder as stores.json names the seller: under the file's store, else under its region", () => {
   const dir = tab();
   writeFileSync(join(dir, "stores.json"), JSON.stringify({ red: { region: "na", names: { [US]: "Red Store" } }, eu: { region: "eu", names: { [DE]: "EU Store" } } }));
