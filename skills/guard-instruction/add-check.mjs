@@ -6,8 +6,9 @@
 // the marketplaces' files' shape: under each marketplace file's name, `<marketplaceId>.json` or `<word>~<marketplaceId>.json`, its
 // `inbox` and its `listings`, and under each ASIN what the check has of it (`sku`, `shares`, `problems`, `cards`, `gone`), `won`, and
 // with `won: false` who holds the Buy Box as `holder`, a name or a seller id. Each marketplace's file and each day's file is written once. A listing with no `won`
-// is one whose offer was not read: no check is written for it. What cannot be taken is named in what the script prints; the rest is
-// written. A listing's own file of before is taken into its marketplace's file, its checks into the day files, and goes after.
+// says `failed`, one of the three words of `FAILED`, and is counted and named; one with neither, or another word, is named as having
+// no result and the script ends 1. Under the names stands, once, what a result is. What cannot be taken is named in what the script prints; the rest is written. A listing's own file of before is taken
+// into its marketplace's file, its checks into the day files, and goes after.
 // `move` is a marketplace's file going to its store's word: its listings' checks in every day file join the new names', its listings
 // join the store's file where that stands, what the store's file holds winning, and the old file goes. A file that stands but does not
 // parse is moved aside, `.bad`, and named; a listing's file of before that does not parse stays, and is named.
@@ -152,28 +153,36 @@ if (moving) {
 const found = read(args[0]);
 if (found === undefined) refuse(`${args[0]} is not a check's file.`);
 const at = `${new Date().toISOString().slice(0, 19)}Z`;
-const lines = [], skipped = [];
+/** The three words `failed` takes, each with what it is for. */
+const FAILED = new Map([["no reply", "the request failed"], ["cut short", "the reply lists fewer offers than it counts, and not the seller's own"], ["no flag", "the seller's own offer came without one"]]);
+const lines = [], skipped = [], missing = [], failing = [];
 for (const [name, given] of Object.entries(found)) {
   if (!MARKET_FILE.test(name) || !isObject(given)) { skipped.push(`${name}: not a marketplace's file`); continue; }
   const path = join(tab, name);
   const market = marketOf(path);
   if (typeof given.inbox === "string") market.inbox = given.inbox;
-  let listings = 0, checks = 0, unheld = 0;
+  let listings = 0, checks = 0, unheld = 0, failed = 0;
   for (const [asin, one] of Object.entries(isObject(given.listings) ? given.listings : {})) {
     if (!ASIN.test(asin) || !isObject(one)) { skipped.push(`${name} ${asin}: not a listing`); continue; }
     market.listings[asin] = merged(market.listings[asin], { ...one, asin });
     listings += 1;
-    if (typeof one.won !== "boolean") continue;
+    if (typeof one.won !== "boolean") {
+      if (FAILED.has(one.failed)) { failed += 1; failing.push(`failed: ${name} ${asin}: ${one.failed}`); } else missing.push(`no result: ${name} ${asin}`);
+      continue;
+    }
     const by = one.won ? ownName(market) : named(one.holder);
     if (!one.won && by === undefined) unheld += 1;
     add(`${name.replace(/\.json$/, "")}-${asin}`, { [at]: by !== undefined ? { won: one.won, by } : { won: one.won } });
     checks += 1;
   }
   write(path, market);
-  lines.push(`${name}: ${listings} listings, ${checks} checks${unheld > 0 ? `, ${unheld} lost with no holder` : ""}`);
+  lines.push(`${name}: ${listings} listings, ${checks} checks${unheld > 0 ? `, ${unheld} lost with no holder` : ""}${failed > 0 ? `, ${failed} failed` : ""}`);
 }
 writeDays();
 rmSync(args[0]);
 const oldest = new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10);
 for (const one of days()) if (one.slice(0, 10) < oldest) rmSync(join(folder, one));
-process.stdout.write([...lines, ...notes, ...skipped.map((one) => `not taken: ${one}`), "done", ""].join("\n"));
+const RESULT = `A result is won: true or won: false. The seller's own offer flagged false, missing from a reply that lists every offer it counts, or no offer at all (NoBuyableOffers) is won: false, with no holder where no offer is flagged true. failed is one of three: ${[...FAILED].map(([word, use]) => `${word}, ${use}`).join("; ")}. Give those with no result again, alone.`;
+const listed = [...missing, ...failing];
+process.stdout.write([...lines, ...notes, ...skipped.map((one) => `not taken: ${one}`), ...listed, ...(listed.length > 0 ? [RESULT] : []), ...(missing.length > 0 ? [] : ["done"]), ""].join("\n"));
+if (missing.length > 0) process.exitCode = 1;
