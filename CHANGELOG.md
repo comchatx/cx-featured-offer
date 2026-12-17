@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.4
+
+- The Buy Box helper reads a reply as the skill says now, also where its scheduled task was written with older words, so a listing nobody holds counts as not held in every guard.
+
 ## 0.7.3
 
 - A listing nobody holds, or that cannot be bought at all, counts as not held, not as a check without a result; a program the helper keeps for its checks is read against the skill when the package's version changes.
