@@ -88,4 +88,4 @@ Three facts bear on a check's reading of a reply:
 
 - `buyBoxPercentage` is a share of page views, not of time.
 - A report without the listing's row or figure leaves its share unknown, not zero.
-- `IsBuyBoxWinner` may be absent and two offers may win at once: another seller winning, or the seller's own offer unflagged, shows no loss; only the seller's own offer (`MyOffer`) flagged `false` does.
+- `IsBuyBoxWinner` may be absent and two offers may win at once: another seller winning, or the seller's own offer unflagged, shows no loss; only the seller's own offer (`MyOffer`) flagged `false` does, and it is `won: false`, with the offer flagged `true` as `holder`, or none where no offer is flagged `true`.
