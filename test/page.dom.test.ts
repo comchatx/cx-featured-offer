@@ -952,7 +952,7 @@ function shop(shape: "old" | "new"): Record<string, string> {
   return own;
 }
 
-it("Jack's shop, each read a second late: rows come as files are read, from 591 files of before and from 16 of now; one file refused holds back itself alone and is the only one asked again", async () => {
+it("Jack's shop, as 591 files of before and as 16 of now: at most 8 reads out at once, the first rows after the first few reads, every file read once but the one refused once, asked again alone", async () => {
   for (const shape of ["old", "new"] as const) {
     const own = shop(shape);
     const files = Object.keys(own).filter((file) => !file.startsWith("checks/") && file !== "stores.json").sort();
@@ -960,52 +960,64 @@ it("Jack's shop, each read a second late: rows come as files are read, from 591 
     const page = open(own, {}, "en", 900);
     const read = page.board.read.getMockImplementation()!;
     const asked = new Map<string, number>();
+    let out = 0, most = 0, readAtFirstRows = -1;
     page.board.read.mockImplementation(async (file: string | { tab: string; file: string }) => {
       const name = typeof file === "string" ? file : file.file;
       asked.set(name, (asked.get(name) ?? 0) + 1);
-      await new Promise((done) => setTimeout(done, 1000));
-      if (name === refusedOnce && asked.get(name) === 1) throw new Error("unavailable");
-      return read(file);
+      out += 1; most = Math.max(most, out);
+      try {
+        // A read slower than the page's first draw, 150 ms after the first file, where there are few files.
+        await new Promise((done) => setTimeout(done, shape === "new" ? 200 : 20));
+        if (name === refusedOnce && asked.get(name) === 1) throw new Error("unavailable");
+        return await read(file);
+      } finally { out -= 1; }
     });
-    page.board.list.mockImplementation(async () => { await new Promise((done) => setTimeout(done, 1000)); return Object.keys(own).map((file) => ({ file, modified: 1, size: own[file]!.length })); });
     const started = Date.now();
-    let first: number | undefined, last: number | undefined, beforeRetry = -1;
-    while (Date.now() - started < 120_000 && last === undefined) {
-      await new Promise((done) => setTimeout(done, 100));
-      const drawn = cards().length;
-      if (first === undefined && drawn > 0) first = Date.now() - started;
-      if (beforeRetry < 0 && (asked.get(refusedOnce) ?? 0) === 1 && drawn > 0 && files.every((file) => file === refusedOnce || asked.has(file))) beforeRetry = drawn;
-      if (drawn === 591) last = Date.now() - started;
+    while (Date.now() - started < 60_000 && cards().length < 591) {
+      await new Promise((done) => setTimeout(done, 20));
+      if (readAtFirstRows < 0 && cards().length > 0) readAtFirstRows = page.board.read.mock.calls.length;
     }
-    counted[`591 listings, ${files.length} files: first rows, ms`] = first ?? -1;
-    counted[`591 listings, ${files.length} files: all rows, ms`] = last ?? -1;
+    counted[`591 listings, ${files.length} files: reads when the first rows stood`] = readAtFirstRows;
     counted[`591 listings, ${files.length} files: reads`] = page.board.read.mock.calls.length;
-    expect(first, shape).toBeLessThan(shape === "new" ? 4000 : 5000);
-    expect(last, shape).toBeDefined();
+    counted[`591 listings, ${files.length} files: most reads out at once`] = most;
+    expect(cards().length, shape).toBe(591);
+    expect(most, shape).toBeLessThanOrEqual(8);
+    expect(readAtFirstRows, shape).toBeGreaterThan(0);
+    expect(readAtFirstRows, shape).toBeLessThan(page.board.read.mock.calls.length);
     expect(asked.get(refusedOnce), shape).toBe(2);
     expect(files.filter((file) => file !== refusedOnce).every((file) => asked.get(file) === 1), shape).toBe(true);
+    // The test ends with the page's work: no read out, and none asked, and nothing drawn, for a while after the last rows.
+    while (out > 0) await new Promise((done) => setTimeout(done, 20));
+    const reads = page.board.read.mock.calls.length;
+    let drawn = 0;
+    const watch = new MutationObserver(() => { drawn += 1; });
+    watch.observe(document.body, { childList: true, subtree: true });
+    await new Promise((done) => setTimeout(done, 1500));
+    watch.disconnect();
+    expect([page.board.read.mock.calls.length - reads, drawn], shape).toEqual([0, 0]);
     document.body.replaceChildren();
   }
-}, 300_000);
+}, 150_000);
 
-it("a store's head carries ! as soon as one open problem is read and ✓ only when every file is read; the top card's figures wait for all", async () => {
-  const DE = "A1PA6795UKMFR9";
-  const own = Object.fromEntries([stores({ na: ["na", { [US]: "Home" }], eu: ["eu", { [DE]: "Euro" }] }), listing("B000000001", US, { sku: "US-ONE" }), listing("B000000002", DE, { sku: "DE-LOST", problems: [{ at: atMinute(0, 8, 0), level: 3, title: "Lost" }] }), listing("B000000003", DE, { sku: "DE-HELD" })]);
+it("a store's head carries ! as soon as one open problem of it is read, and ✓ and its word only when every file of that store is read; another store still read keeps neither", async () => {
+  const DE = "A1PA6795UKMFR9", JP = "A1VC38T7YXB528";
+  const own = Object.fromEntries([stores({ na: ["na", { [US]: "Home" }], eu: ["eu", { [DE]: "Euro" }], fe: ["fe", { [JP]: "Far" }] }), listing("B000000001", US, { sku: "US-ONE" }), listing("B000000002", DE, { sku: "DE-LOST", problems: [{ at: atMinute(0, 8, 0), level: 3, title: "Lost" }] }), listing("B000000003", DE, { sku: "DE-HELD" }), listing("B000000004", JP, { sku: "JP-HELD" }), listing("B000000005", JP, { sku: "JP-READ" })]);
   const page = open(own, {}, "en", 900);
   const read = page.board.read.getMockImplementation()!;
   let hold = true;
   page.board.read.mockImplementation(async (file: string | { tab: string; file: string }) => {
-    while (hold && file === `${DE}-B000000003.json`) await new Promise((done) => setTimeout(done, 5));
+    while (hold && (file === `${DE}-B000000003.json` || file === `${JP}-B000000004.json`)) await new Promise((done) => setTimeout(done, 5));
     return read(file);
   });
-  await new Promise((done) => setTimeout(done, 1500));
-  const marks = (): (string | null)[] => [...document.querySelectorAll(".bb-fold .bs-icon")].map((one) => one.getAttribute("data-k")).sort();
+  await new Promise((done) => setTimeout(done, 600));
+  const heads = (): [string, string | null][] => [...document.querySelectorAll(".bb-fold")].map((one) => [one.getAttribute("aria-label")!, one.querySelector(".bs-icon")!.getAttribute("data-k")]);
   const figures = (): (string | null)[] => [...document.querySelectorAll(".bp-figures dd")].map((one) => one.textContent);
-  const early = [marks(), figures()];
+  const earlyHeads = heads(), earlyFigures = figures();
   hold = false;
   await new Promise((done) => setTimeout(done, 1500));
   for (let n = 0; n < 5; n += 1) await settle();
-  expect(early).toEqual([[null, "now"].sort(), ["—", "—", "—"]]);
-  expect(marks()).toEqual(["now", "ok"]);
+  expect(Object.fromEntries(earlyHeads.map(([said, mark]) => [said.split(",")[0], [mark, said.includes("Operational")]]))).toEqual({ Euro: ["now", false], Far: [null, false], Home: ["ok", true] });
+  expect(earlyFigures).toEqual(["—", "—", "—"]);
+  expect(heads().map(([, mark]) => mark).sort()).toEqual(["now", "ok", "ok"]);
   expect(figures()).not.toEqual(["—", "—", "—"]);
 }, 20_000);

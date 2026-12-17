@@ -1859,7 +1859,7 @@
     }]));
   }
   /** `whole`: every listings' file the last list named is read as it stands; until then the board's card's figures stand at —. */
-  const S = { listings: [], stores: new Map(), loaded: false, whole: false };
+  const S = { listings: [], stores: new Map(), loaded: false, whole: false, unreadStores: new Set([null]) };
   // The board answers a page's asks out at once up to a bound (the proxy's 32) and refuses past it, so this page keeps few out.
   const MOST = 8;
   let out = 0;
@@ -1900,14 +1900,18 @@
     S.stores = kept.get(STORES_FILE)?.value ?? new Map();
     // Until one listing is read the page draws nothing, as on a cold open; a list with none draws the empty board.
     const named = [...listed.keys()].filter(isListing);
-    S.whole = named.every((file) => kept.has(file) && kept.get(file).modified === listed.get(file));
+    const unread = named.filter((file) => !(kept.has(file) && kept.get(file).modified === listed.get(file)));
+    S.whole = unread.length === 0;
+    // Each store's own answer: an unread file counts against the store its name gives, or against every store where its name gives none.
+    S.unreadStores = new Set(unread.map(fileStore));
     S.loaded = named.length === 0 || S.listings.length > 0;
   }
-  // Files read while a load goes on are drawn together, at most once a second and with four times the last draw's time between draws:
+  // Files read while a load goes on are drawn together, the first draw 150 ms after the first file, then at most once a second and with
+  // four times the last draw's time between draws:
   // a draw of hundreds of rows on a slow computer would otherwise keep the reads waiting behind it.
-  let drawTimer, drawCost = 0;
-  const drawTimed = () => { const started = performance.now(); assemble(); draw(); drawCost = performance.now() - started; };
-  const drawSoon = () => { if (drawTimer === undefined) drawTimer = setTimeout(() => { drawTimer = undefined; drawTimed(); }, Math.max(1000, 4 * drawCost)); };
+  let drawTimer, drawCost = 0, drawnAt = -Infinity;
+  const drawTimed = () => { const started = performance.now(); assemble(); draw(); drawnAt = performance.now(); drawCost = drawnAt - started; };
+  const drawSoon = () => { if (drawTimer === undefined) drawTimer = setTimeout(() => { drawTimer = undefined; drawTimed(); }, drawnAt === -Infinity ? 150 : Math.max(1000, 4 * drawCost)); };
   /** How long after a load the board refused part of it the page loads again, one timer at a time. */
   const AGAIN_MS = 3000;
   let againTimer;
@@ -1940,8 +1944,9 @@
           .flatMap(([, one]) => one.value.flatMap((L) => unfigured(L).flatMap(utcDates))).filter((date) => dayFiles.has(date)));
         await Promise.all([...past].map((date) => take(dayFiles.get(date), dayOf)));
         if (refused) readAgain(); else { clearTimeout(againTimer); againTimer = undefined; }
-        clearTimeout(drawTimer); drawTimer = undefined;
-        drawTimed();
+        // A load's end draws at once where no notice waits behind it or the last draw is far enough behind, else at the spaced time:
+        // notices that come one after another do not each cost a whole draw.
+        if (!again || performance.now() - drawnAt >= Math.max(1000, 4 * drawCost)) { clearTimeout(drawTimer); drawTimer = undefined; drawTimed(); } else drawSoon();
       } while (again);
       loading = null;
     })();
@@ -2231,7 +2236,13 @@
       // A day file asked here is asked once until the next load, whose list starts it again: a refused one is not asked at each draw.
       const unread = utcDates(d).map((date) => dayFiles.get(date)).filter((file) => file !== undefined && !kept.has(file) && !dayAsked.has(file));
       for (const file of unread) dayAsked.add(file);
-      if (unread.length > 0) void Promise.all(unread.map((file) => keepFile(file, dayOf))).then(() => { assemble(); if (at !== null && keyOf(days[at]) === keyOf(d)) draw(); }, () => {});
+      if (unread.length > 0) void Promise.all(unread.map((file) => keepFile(file, dayOf))).then(() => {
+        // The strip draws from the listing it was made with: the day's checks go into it, as the next whole draw has them.
+        const name = L.file.replace(/\.json$/, ""), known = new Set(L.checks.map((c) => c.key));
+        for (const file of unread) L.checks.push(...checksIn(kept.get(file)?.value?.[name]).filter((c) => !known.has(c.key) && (known.add(c.key), true)));
+        L.checks.sort((x, y) => x.at - y.at);
+        if (at !== null && keyOf(days[at]) === keyOf(d)) draw();
+      }, () => {});
       const backButton = labelled(h("button", { type: "button", class: "bb-icon", "aria-label": W.back(), onclick: (event) => close(event.detail === 0) }, icon(BACK)), W.back());
       dayTag.replaceChildren(backButton, h("span", {}, md(d)));
       const checks = L.checks.filter((one) => keyOf(one.at) === keyOf(d));
@@ -2358,6 +2369,13 @@
    * store whose Amazon names hold its marketplace (a region with one connection); none, or two such stores (a second connection in that
    * region since its last check), and it stands under no store until its next check, so it is never drawn under a wrong one.
    */
+  /** The store a listings' file is of, from its name alone: its word, else the one store with its marketplace; `null` where none is sure. */
+  const fileStore = (file) => {
+    const m = /^(?:([^~/]+)~)?(A[A-Z0-9]{8,13})(?:-[^/]*)?\.json$/.exec(file);
+    return m === null ? null : m[1] ?? storeOf({ market: m[2] }) ?? null;
+  };
+  /** Every file of this store is read. */
+  const storeWhole = (key) => !S.unreadStores.has(key) && !S.unreadStores.has(null);
   const storeOf = (L) => {
     if (L.store !== undefined) return L.store;
     const holding = [...S.stores].filter(([, one]) => one.names.has(L.market));
@@ -2432,7 +2450,7 @@
     const total = cardOf(totalOf(all), undefined, { total: true, onMean: (mean, span) => {
       // Until every listings' file named is read, the figure stands as it does before any is known.
       shareFigure.textContent = mean === undefined || !S.whole ? "—" : `${mean}%`;
-      for (const [listings, pct, said] of pcts) { const v = spanMean(listings, span); pct.textContent = v === undefined ? "—" : `${v}%`; said?.(); }
+      for (const [listings, pct, said, whole = true] of pcts) { const v = spanMean(listings, span); pct.textContent = v === undefined || !whole ? "—" : `${v}%`; said?.(); }
     } });
     made.push(total);
     const sum = h("section", { class: "entry bb-sum", "aria-label": "Buy Box" },
@@ -2457,12 +2475,13 @@
         const box = h("ul", { class: "bb-rows", id, hidden: !isOpen });
         const pct = h("span", { class: "bb-fold-pct" }, "—");
         const worst = worstOf(store.listings);
-        const heard = () => [store.name, worst ? W.level(worst) : W.ok(), pct.textContent === "—" ? undefined : pct.textContent].filter(Boolean).join(w(", ", "，"));
+        const whole = storeWhole(store.key);
+        const heard = () => [store.name, worst ? W.level(worst) : whole ? W.ok() : undefined, pct.textContent === "—" ? undefined : pct.textContent].filter(Boolean).join(w(", ", "，"));
         const toggle = h("button", { type: "button", class: "bb-fold", "aria-expanded": String(isOpen), "aria-controls": id },
-          h("span", { class: "bb-fold-name" }, worst !== undefined ? discOf(worst) : S.whole ? discOf("ok") : blankMark(), h("span", { dir: "auto" }, store.name)), pct);
+          h("span", { class: "bb-fold-name" }, worst !== undefined ? discOf(worst) : whole ? discOf("ok") : blankMark(), h("span", { dir: "auto" }, store.name)), pct);
         const said = () => toggle.setAttribute("aria-label", heard());
         said();
-        pcts.push([store.listings, pct, said]);
+        pcts.push([store.listings, pct, said, whole]);
         let filled = false;
         const fill = () => { if (filled) return; filled = true; const before = made.length; cards(store.listings, market, box); for (const one of made.slice(before)) one.start(); };
         toggle.addEventListener("click", () => {
