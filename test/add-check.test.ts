@@ -147,34 +147,34 @@ it("refuses a command that is not one check's file in checks/ or a move, and wri
   expect(readdirSync(dir)).toEqual(["found.json"]);
 });
 
-/** What tonight's check found: 588 listings in 16 marketplaces. */
-const MARKETS16 = ["ATVPDKIKX0DER", "A2EUQ1WTGCTBG2", "A1AM78C64UM0Y8", "A2Q3Y263D00KWC", "A28R8C7NBKEWEA", "A1RKKUPIHCS9HS", "A1F83G8C2ARO7P", "A13V1IB3VIYZZH", "AMEN7PMS3EDWL", "A1805IZSGTT6HS", "A1PA6795UKMFR9", "APJ6JRA9NG5V4", "A2NODRKZP88ZB9", "A1C3SOZRARQ6R3", "A33AVAJ2PDY3EV", "A39IBJ37TRP1C6"];
-const tonight = (): Record<string, { listings: Record<string, unknown> }> => {
+/** What one check of a made-up large shop found: 600 listings in 10 marketplaces. */
+const MARKETS = ["ATVPDKIKX0DER", "A2EUQ1WTGCTBG2", "A1AM78C64UM0Y8", "A2Q3Y263D00KWC", "A28R8C7NBKEWEA", "A1RKKUPIHCS9HS", "A1F83G8C2ARO7P", "A13V1IB3VIYZZH", "AMEN7PMS3EDWL", "A1805IZSGTT6HS"];
+const found600 = (): Record<string, { listings: Record<string, unknown> }> => {
   const found: Record<string, { listings: Record<string, unknown> }> = {};
-  for (let k = 0; k < 588; k += 1) {
-    const market = MARKETS16[k % 16]!;
+  for (let k = 0; k < 600; k += 1) {
+    const market = MARKETS[k % 10]!;
     ((found[`${market}.json`] ??= { listings: {} }).listings)[`B0${String(k + 1).padStart(8, "0")}`] = { sku: `SKU-${k + 1}`, shares: { [daysAgo(3)]: 95 }, won: k % 7 !== 0, ...(k % 7 === 0 ? { holder: "Other" } : {}) };
   }
   return found;
 };
 
-it("588 listings in 16 marketplaces in one run, with and without 0.7.0's 588 files to take in: each marketplace's file and the day's file written once", () => {
+it("600 listings in 10 marketplaces in one run, with and without 0.7.0's 600 files to take in: each marketplace's file and the day's file written once", () => {
   const timed: Record<string, number> = {};
   for (const withOld of [false, true]) {
     const dir = tab();
-    if (withOld) for (let k = 0; k < 588; k += 1) {
-      const market = MARKETS16[k % 16]!, asin = `B0${String(k + 1).padStart(8, "0")}`;
+    if (withOld) for (let k = 0; k < 600; k += 1) {
+      const market = MARKETS[k % 10]!, asin = `B0${String(k + 1).padStart(8, "0")}`;
       writeFileSync(join(dir, `${market}-${asin}.json`), JSON.stringify({ asin, marketplace: market, inbox: "inbox", sku: `SKU-${k + 1}`, shares: { [daysAgo(4)]: 90 }, checks: { [`${daysAgo(1)}T09:00:00Z`]: { won: true, by: "Me" } } }));
     }
     const started = performance.now();
-    const out = check(dir, tonight());
-    timed[withOld ? "with 588 old files, ms" : "alone, ms"] = Math.round(performance.now() - started);
-    expect(out.split("\n").filter((one) => one.includes("listings,"))).toHaveLength(16);
-    expect(readdirSync(dir).filter((one) => one.endsWith(".json")).sort()).toEqual(MARKETS16.map((one) => `${one}.json`).sort());
-    const listings = MARKETS16.flatMap((one) => Object.values(json(join(dir, `${one}.json`))["listings"]) as { shares: Record<string, number> }[]);
-    expect(listings).toHaveLength(588);
+    const out = check(dir, found600());
+    timed[withOld ? "with 600 old files, ms" : "alone, ms"] = Math.round(performance.now() - started);
+    expect(out.split("\n").filter((one) => one.includes("listings,"))).toHaveLength(10);
+    expect(readdirSync(dir).filter((one) => one.endsWith(".json")).sort()).toEqual(MARKETS.map((one) => `${one}.json`).sort());
+    const listings = MARKETS.flatMap((one) => Object.values(json(join(dir, `${one}.json`))["listings"]) as { shares: Record<string, number> }[]);
+    expect(listings).toHaveLength(600);
     if (withOld) expect(listings.every((one) => one.shares[daysAgo(4)] === 90 && one.shares[daysAgo(3)] === 95)).toBe(true);
-    expect(Object.keys(json(dayPath(dir, today())))).toHaveLength(588);
+    expect(Object.keys(json(dayPath(dir, today())))).toHaveLength(600);
   }
-  writeFileSync(join(tmpdir(), "plugin-02-2283-add-check-588.json"), JSON.stringify(timed));
+  writeFileSync(join(tmpdir(), "cx-featured-offer-add-check.json"), JSON.stringify(timed));
 }, 60_000);

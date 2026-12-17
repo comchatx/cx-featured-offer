@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 
 
 const ROOT = process.cwd();
@@ -904,7 +904,7 @@ it("names every marketplace on Amazon's list by its country, in the reader's lan
 /** 130 listings of one marketplace, each with a share three days ago. */
 const many = (): Record<string, string> => Object.fromEntries(Array.from({ length: 130 }, (_, k) => listing(`B0${String(k + 1).padStart(8, "0")}`, US, { sku: `SKU-${k + 1}`, shares: { 3: 90 } })));
 const counted: Record<string, number | string> = {};
-afterEach(() => { if (Object.keys(counted).length > 0) writeFileSync(join(tmpdir(), "plugin-02-2283-reads.json"), JSON.stringify(counted, null, 1)); });
+afterEach(() => { if (Object.keys(counted).length > 0) writeFileSync(join(tmpdir(), "cx-featured-offer-reads.json"), JSON.stringify(counted, null, 1)); });
 
 it("of 130 listings, every tenth refused at first and one refused for good, draws those read when the load ends, asks again for the refused alone at the next load, and the figures wait until all are read", async () => {
   const own = many();
@@ -962,14 +962,14 @@ it("opened cold in the middle of a check that writes 127 listings' files one by 
   expect(page.board.read.mock.calls.length).toBeLessThanOrEqual(130 + 127);
 }, 30_000);
 
-/** A shop after 0.7.0, a quarter of the size measured in Chrome: 150 listings in 16 marketplaces, one share each, and the day's hourly checks; as 150 files of before or 16 of now. */
-const SIXTEEN = ["ATVPDKIKX0DER", "A2EUQ1WTGCTBG2", "A1AM78C64UM0Y8", "A2Q3Y263D00KWC", "A28R8C7NBKEWEA", "A1RKKUPIHCS9HS", "A1F83G8C2ARO7P", "A13V1IB3VIYZZH", "AMEN7PMS3EDWL", "A1805IZSGTT6HS", "A1PA6795UKMFR9", "APJ6JRA9NG5V4", "A2NODRKZP88ZB9", "A1C3SOZRARQ6R3", "A33AVAJ2PDY3EV", "A39IBJ37TRP1C6"];
+/** A shop after 0.7.0, a quarter of the size measured in Chrome: 150 listings in 10 marketplaces, one share each, and the day's hourly checks; as 150 files of before or 16 of now. */
+const TEN = ["ATVPDKIKX0DER", "A2EUQ1WTGCTBG2", "A1AM78C64UM0Y8", "A2Q3Y263D00KWC", "A28R8C7NBKEWEA", "A1RKKUPIHCS9HS", "A1F83G8C2ARO7P", "A13V1IB3VIYZZH", "AMEN7PMS3EDWL", "A1805IZSGTT6HS"];
 function shop(shape: "old" | "new"): Record<string, string> {
   const own: Record<string, string> = { "stores.json": JSON.stringify({ na: { region: "na", names: { [US]: "One" } } }) };
   const markets: Record<string, Record<string, unknown>> = {};
   const names: string[] = [];
   for (let k = 0; k < 150; k += 1) {
-    const market = SIXTEEN[k % 16]!, asin = `B0${String(k + 1).padStart(8, "0")}`;
+    const market = TEN[k % 10]!, asin = `B0${String(k + 1).padStart(8, "0")}`;
     const one = { asin, sku: `SKU-${k + 1}`, shares: { [dateKey(day(3))]: 95 } };
     if (shape === "old") own[`${market}-${asin}.json`] = JSON.stringify({ ...one, marketplace: market, inbox: INBOX });
     else (markets[market] ??= {})[asin] = one;
@@ -985,23 +985,43 @@ function shop(shape: "old" | "new"): Record<string, string> {
   return own;
 }
 
+it("a load whose draw throws still ends: the error is said in the console, and the next notice loads and draws", async () => {
+  const own = many();
+  let fail = true;
+  const said = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => said.mockRestore());
+  const page = open(own, {}, "en", 900);
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get(this: HTMLElement) { if (!this.classList.contains("bb-track")) return 0; if (fail) throw new Error("a draw that throws"); return 900; } });
+  while (said.mock.calls.length === 0) await new Promise((done) => setTimeout(done, 5));
+  expect(counts().loads).toBe(0);
+  fail = false;
+  page.tell("files");
+  while (counts().loads === 0) await new Promise((done) => setTimeout(done, 5));
+  expect(String(said.mock.calls[0]![0])).toContain("a draw that throws");
+  expect(cards().length).toBe(130);
+});
+
 it("a draw reads the rows' width once, before any row draws, whatever the number of rows", async () => {
   const own = many();
   let reads = 0;
+  // A strip's own resize reads its width as well, and so does an earlier test's page still loading out of the document; this test counts this page's draws alone.
+  const resize = window.ResizeObserver;
+  window.ResizeObserver = class { observe(): void {} unobserve(): void {} disconnect(): void {} } as unknown as typeof ResizeObserver;
+  onTestFinished(() => { window.ResizeObserver = resize; });
   const page = open(own, {}, "en", 900);
-  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get(this: HTMLElement) { if (this.classList.contains("bb-track")) { reads += 1; return 900; } return 0; } });
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get(this: HTMLElement) { if (this.classList.contains("bb-track")) { if (this.isConnected) reads += 1; return 900; } return 0; } });
   await loadsEnded(page.board.list);
   counted["130 listings: draws, reads of the rows' width"] = `${counts().draws}, ${reads}`;
   expect(cards().length).toBe(130);
   expect(reads).toBe(counts().draws);
 });
 
-it("A shop of 150 listings, as 150 files of before and as 16 of now: at most 8 reads out at once, the first rows after the first few reads, every file read once but the one refused once, asked again alone; the draws counted", async () => {
+it("A shop of 150 listings, as 150 files of before and as 10 of now: at most 8 reads out at once, the first rows after the first few reads, every file read once but the one refused once, asked again alone; the draws counted", async () => {
   for (const shape of ["old", "new"] as const) {
     const own = shop(shape);
     const files = Object.keys(own).filter((file) => !file.startsWith("checks/") && file !== "stores.json").sort();
     const refusedOnce = files[3]!;
-    // At the board's narrowest, 15 days to a strip; the size measured, 591, stands in the Chrome measure, past a runner's heap here.
+    // At the board's narrowest, 15 days to a strip; the large shop, 600, stands in the Chrome measure, past a runner's heap here.
     const page = open(own, {}, "en", 200);
     const read = page.board.read.getMockImplementation()!;
     const asked = new Map<string, number>();
