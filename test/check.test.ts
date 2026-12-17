@@ -27,7 +27,8 @@ const cardName = (): RegExp => {
   return new RegExp(`^${named.replace(".", "\\.").replace("<time>", "\\d{8}-\\d{6}").replace("<marketplaceid>", "[0-9a-z]+").replace("<asin>", "[0-9a-z]{10}")}$`);
 };
 const listingName = (): RegExp => {
-  if (!skill.includes(`\`/tenant/board/<person>/${TAB}/<marketplaceId>-<ASIN>.json\``)) throw new Error("the skill names no listing file");
+  // The trial ran on the files of before, one a listing, which the skill now names as taken in.
+  if (!skill.includes("A listing's own file of an earlier version, `<marketplaceId>-<ASIN>.json`")) throw new Error("the skill names no listing file");
   return /^([A-Z0-9]+)-([A-Z0-9]{10})\.json$/;
 };
 

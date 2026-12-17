@@ -1812,40 +1812,38 @@
     return { file: name, inbox, at, hour: at.getHours(), level: level === 3 ? "now" : "warn", title: text(entry?.title) ?? name.replace(/\.md$/i, ""), done,
       doneAt: Number.isFinite(doneAt) ? new Date(doneAt) : undefined, byCx, did: byCx ? text(entry?.did) : undefined };
   }
-  function listingOf(file, raw) {
-    let one;
-    try { one = JSON.parse(raw); } catch { return undefined; }
+  /**
+   * The listings of a file: a marketplace's, `<marketplaceId>.json` or `<word>~<marketplaceId>.json`, each listing under its ASIN; or one
+   * listing's file of before, `<marketplaceId>-<ASIN>.json`, until the skill's script takes it in. A listing is named as its file of
+   * before was, `<the marketplace file's name>-<ASIN>.json`, which keys its checks in the day files.
+   */
+  function listingsOf(file, raw) {
+    let held;
+    try { held = JSON.parse(raw); } catch { return null; }
+    if (held === null || typeof held !== "object") return null;
+    if (held.listings === undefined) { const one = listingOf(file, held); return one === undefined ? null : [one]; }
+    if (typeof held.marketplace !== "string" || held.listings === null || typeof held.listings !== "object") return null;
+    const base = file.replace(/\.json$/, "");
+    return Object.entries(held.listings).map(([asin, one]) => listingOf(`${base}-${asin}.json`, { asin, ...one, marketplace: held.marketplace, store: held.store, inbox: held.inbox })).filter(Boolean);
+  }
+  function listingOf(file, one) {
     if (one === null || typeof one !== "object" || typeof one.asin !== "string" || typeof one.marketplace !== "string") return undefined;
     const shares = new Map(Object.entries(one.shares ?? {}).filter(([, v]) => typeof v === "number" && v >= 0 && v <= 100));
     const cards = one.cards !== null && typeof one.cards === "object" ? one.cards : {};
     const inbox = typeof one.inbox === "string" ? one.inbox : undefined;
     const problems = (Array.isArray(one.problems) ? one.problems : []).filter((name) => typeof name === "string").map((name) => problemOf(name, cards[name], inbox)).filter(Boolean);
     const checks = checksIn(one.checks);
-    return { file, asin: one.asin, market: one.marketplace, name: text(one.sku) ?? one.asin, gone: one.gone === true, store: text(one.store), shares, problems, checks, read: new Set() };
+    return { file, asin: one.asin, market: one.marketplace, name: text(one.sku) ?? one.asin, gone: one.gone === true, store: text(one.store), shares, problems, checks };
   }
   /** Checks as a listing's file of before or a day's file holds them, each under its time, oldest first. */
   const checksIn = (held) => Object.entries(held !== null && typeof held === "object" ? held : {}).map(([key, found]) => ({ key, at: checkOf(key), won: found?.won, by: text(found?.by) })).filter((one) => one.at !== undefined).sort((a, b) => a.at - b.at);
   /** A UTC day's checks of every listing, `checks/<YYYY-MM-DD>.json`, each listing's under its file's name without `.json`. */
   const dayFile = /^checks\/(\d{4}-\d{2}-\d{2})\.json$/;
-  /** The day files the last list named, by date, and each one's read, once a load: a day's file is read once for every listing. */
-  let dayFiles = new Map(), dayReads = new Map();
-  const readDay = (date) => {
-    if (!dayReads.has(date)) dayReads.set(date, ask(() => board.read(dayFiles.get(date))).then((raw) => { const held = JSON.parse(raw); return held !== null && typeof held === "object" ? held : {}; }));
-    return dayReads.get(date);
-  };
   /** The UTC dates a local day touches: the one of its start and the one of its end. */
   const utcDates = (d) => { const start = new Date(d); start.setHours(0, 0, 0, 0); const end = new Date(start); end.setDate(end.getDate() + 1); end.setTime(end.getTime() - 1); return [...new Set([start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)])]; };
-  /** A local day's checks read into its listing, each day's file once; a file that cannot be read is false, to be read at the next load. */
-  async function dayChecks(L, d) {
-    const wanted = utcDates(d).filter((date) => dayFiles.has(date) && !L.read.has(date));
-    const got = await Promise.all(wanted.map(async (date) => { try { return [date, await readDay(date)]; } catch { dayReads.delete(date); return undefined; } }));
-    if (got.includes(undefined)) return false;
-    const known = new Set(L.checks.map((one) => one.key));
-    const name = L.file.replace(/\.json$/, "");
-    for (const [date, held] of got) { L.read.add(date); L.checks.push(...checksIn(held[name]).filter((one) => !known.has(one.key))); }
-    L.checks.sort((a, b) => a.at - b.at);
-    return true;
-  }
+  /** The day files the last list named, by date; and those an opened day has asked for since. */
+  let dayFiles = new Map();
+  const dayAsked = new Set();
   /** The local days of the 90 drawn that a day file touches and the listing's report has no figure for: their checks shade them. */
   const unfigured = (L) => Array.from({ length: 90 }, (_, n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; })
     .filter((d) => !L.shares.has(keyOf(d)) && utcDates(d).some((date) => dayFiles.has(date)));
@@ -1860,7 +1858,8 @@
       names: new Map(Object.entries(one.names !== null && typeof one.names === "object" ? one.names : {}).map(([market, name]) => [market, text(name)]).filter(([, name]) => name !== undefined)),
     }]));
   }
-  const S = { listings: [], stores: new Map(), loaded: false };
+  /** `whole`: every listings' file the last list named is read as it stands; until then the board's card's figures stand at —. */
+  const S = { listings: [], stores: new Map(), loaded: false, whole: false, unreadStores: new Set([null]) };
   // The board answers a page's asks out at once up to a bound (the proxy's 32) and refuses past it, so this page keeps few out.
   const MOST = 8;
   let out = 0;
@@ -1871,45 +1870,90 @@
     try { return await go(); } finally { out -= 1; waiting.shift()?.(); }
   }
   /**
-   * How long after a read the board could not answer the tab is read again. A list or a file the board refuses is not an empty tab: the
-   * page keeps what it drew (or draws nothing yet) and reads again once this one timer fires; a read answered whole clears it.
+   * Each file as last read, under its name, with the `modified` the list gave it then. A load reads a file again only where the list's
+   * `modified` is not the one it was read at; 「重新加载」 reads them all. A file the board refused keeps what it last read, or is not
+   * there yet, and is read at the next load.
    */
+  const kept = new Map();
+  /** The `modified` of each file the last list named. */
+  let listed = new Map();
+  /** A file read and kept; refused or unreadable, the promise is refused and what was kept stands. */
+  const keepFile = (file, parse) => ask(() => board.read(file)).then((raw) => {
+    const value = parse(raw);
+    if (value === null) throw new Error("unreadable");
+    kept.set(file, { modified: listed.get(file), value });
+  });
+  const dayOf = (raw) => { const held = JSON.parse(raw); return held !== null && typeof held === "object" ? held : null; };
+  const isListing = (file) => /^[^/]+\.json$/.test(file) && file !== STORES_FILE;
+  const isMarket = (file) => /^(?:[^~/]+~)?A[A-Z0-9]{8,13}\.json$/.test(file);
+  /** The listings as read so far, each with its checks from the day files read. */
+  function assemble() {
+    const days = [...dayFiles.values()].map((file) => kept.get(file)?.value).filter(Boolean);
+    // A marketplace's file stands over a listing's file of before that names the same listing.
+    const byName = new Map();
+    for (const [file, one] of [...kept].filter(([file]) => isListing(file)).sort(([a], [b]) => Number(isMarket(a)) - Number(isMarket(b)))) for (const L of one.value) byName.set(L.file, L);
+    S.listings = [...byName].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, L]) => {
+      const name = L.file.replace(/\.json$/, ""), known = new Set(L.checks.map((c) => c.key));
+      const more = days.flatMap((held) => checksIn(held[name])).filter((c) => !known.has(c.key) && (known.add(c.key), true));
+      return more.length === 0 ? L : { ...L, checks: [...L.checks, ...more].sort((x, y) => x.at - y.at) };
+    });
+    S.stores = kept.get(STORES_FILE)?.value ?? new Map();
+    // Until one listing is read the page draws nothing, as on a cold open; a list with none draws the empty board.
+    const named = [...listed.keys()].filter(isListing);
+    const unread = named.filter((file) => !(kept.has(file) && kept.get(file).modified === listed.get(file)));
+    S.whole = unread.length === 0;
+    // Each store's own answer: an unread file counts against the store its name gives, or against every store where its name gives none.
+    S.unreadStores = new Set(unread.map(fileStore));
+    S.loaded = named.length === 0 || S.listings.length > 0;
+  }
+  // A load draws when 8 of its files are read, again each time that number has doubled, and at its end. The page's element counts its
+  // draws and its ended loads, `data-draws` and `data-loads`, so a reader of the page sees that a load has been drawn.
+  let draws = 0, loads = 0;
+  const drawNow = () => { assemble(); draw(); page.dataset.draws = String(++draws); };
+  /** How long after a load the board refused part of it the page loads again, one timer at a time. */
   const AGAIN_MS = 3000;
   let againTimer;
   const readAgain = () => { if (againTimer === undefined) againTimer = setTimeout(() => { againTimer = undefined; void load(); }, AGAIN_MS); };
-  // One load at a time; a notice that comes during one loads once more after it.
-  let loading = null, again = false;
-  function load() {
+  // One load at a time, each drawn as it ends; a notice that comes during one loads once more after it.
+  let loading = null, again = false, readAll = false;
+  function load(whole = false) {
+    if (whole) readAll = true;
     if (loading !== null) { again = true; return loading; }
     loading = (async () => {
       do {
         again = false;
+        const every = readAll;
+        readAll = false;
         let rows;
         try { rows = await ask(() => board.list()); } catch { readAgain(); continue; }
-        // A file the board refused is not a listing gone: only a load that read every file is drawn, so a cold open draws nothing
-        // yet and a warm one keeps what it drew until the retry reads them all.
-        let whole = true;
-        const files = rows.map((row) => row.file).filter((file) => /^[^/]+\.json$/.test(file) && file !== STORES_FILE).sort();
+        listed = new Map(rows.map((row) => [row.file, row.modified]));
+        for (const file of [...kept.keys()]) if (!listed.has(file)) kept.delete(file);
+        dayAsked.clear();
         dayFiles = new Map(rows.map((row) => [dayFile.exec(row.file)?.[1], row.file]).filter(([date]) => date !== undefined));
-        dayReads = new Map();
-        // Today's day file asked beside the listings' files, not after them.
-        for (const date of utcDates(new Date())) if (dayFiles.has(date)) readDay(date).catch(() => {});
-        const got = await Promise.all(files.map(async (file) => {
-          try { return listingOf(file, await ask(() => board.read(file))); } catch { whole = false; return undefined; }
-        }));
-        for (const ok of await Promise.all(got.filter(Boolean).flatMap((L) => unfigured(L).map((d) => dayChecks(L, d))))) if (!ok) whole = false;
-        let stores = new Map();
-        if (rows.some((row) => row.file === STORES_FILE)) {
-          try { stores = storesOf(await ask(() => board.read(STORES_FILE))); } catch { whole = false; }
+        let refused = false;
+        const fresh = (file) => !every && kept.has(file) && kept.get(file).modified === listed.get(file);
+        let taken = 0, drawAt = 8;
+        const took = () => { taken += 1; if (taken === drawAt) { drawAt *= 2; drawNow(); } };
+        const take = (file, parse) => (fresh(file) ? Promise.resolve() : keepFile(file, parse).then(took, () => { refused = true; }));
+        // Today's day files asked beside the listings' files, not after them.
+        const today = utcDates(new Date()).filter((date) => dayFiles.has(date)).map((date) => take(dayFiles.get(date), dayOf));
+        await Promise.all([...today, ...rows.filter((row) => row.file === STORES_FILE).map((row) => take(row.file, storesOf)),
+          ...rows.filter((row) => isListing(row.file)).map((row) => take(row.file, (raw) => listingsOf(row.file, raw)))]);
+        // A past day's file, where a listing read has a day it touches without the report's figure.
+        // Each file's UTC dates of the 90 days with no figure are worked out once, when it is read, not at each load.
+        const past = new Set();
+        for (const [file, one] of kept) {
+          if (!isListing(file)) continue;
+          one.past ??= [...new Set(one.value.flatMap((L) => Array.from({ length: 90 }, (_, n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; })
+            .filter((d) => !L.shares.has(keyOf(d))).flatMap(utcDates)))];
+          for (const date of one.past) if (dayFiles.has(date)) past.add(date);
         }
-        if (!whole) { readAgain(); continue; }
-        S.stores = stores;
-        S.listings = got.filter(Boolean);
-        S.loaded = true;
-        clearTimeout(againTimer); againTimer = undefined;
+        await Promise.all([...past].map((date) => take(dayFiles.get(date), dayOf)));
+        if (refused) readAgain(); else { clearTimeout(againTimer); againTimer = undefined; }
+        drawNow();
+        page.dataset.loads = String(++loads);
       } while (again);
       loading = null;
-      draw();
     })();
     return loading;
   }
@@ -1970,6 +2014,8 @@
   // The sheet's state mark (its card.js `discOf`, 18 px): a disc in the state's colour, a tick for nothing open or handled, a sign for open.
   const SVG = "http://www.w3.org/2000/svg";
   const svgOf = (tag, attrs) => { const one = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) one.setAttribute(k, String(v)); return one; };
+  /** The mark's place, empty: a store's head before every file is read and none of its problems is known. */
+  const blankMark = () => svgOf("svg", { class: "bs-icon", viewBox: "0 0 18 18", width: 18, height: 18, "aria-hidden": "true", focusable: "false" });
   function discOf(kind) {
     const s = 18, c = s / 2;
     const mark = svgOf("svg", { class: "bs-icon", "data-k": kind, viewBox: `0 0 ${s} ${s}`, width: s, height: s, "aria-hidden": "true", focusable: "false" });
@@ -2192,10 +2238,16 @@
       // A day by the hour, in the seller's own time: an hour's block is the share of its checks that found the seller holding the Buy Box,
       // on the ramp, and names who held it at the hour's last check; an hour with no check is no data.
       const d = days[at], problems = problemsOf(d);
-      if (utcDates(d).some((date) => dayFiles.has(date) && !L.read.has(date))) void dayChecks(L, d).then((ok) => { if (ok && at !== null && keyOf(days[at]) === keyOf(d)) draw(); });
+      // A day file asked here is asked once until the next load, whose list starts it again: a refused one is not asked at each draw.
+      const unread = utcDates(d).map((date) => dayFiles.get(date)).filter((file) => file !== undefined && !kept.has(file) && !dayAsked.has(file));
+      for (const file of unread) dayAsked.add(file);
+      if (unread.length > 0) void Promise.all(unread.map((file) => keepFile(file, dayOf))).then(() => { if (at !== null && keyOf(days[at]) === keyOf(d)) draw(); }, () => {});
       const backButton = labelled(h("button", { type: "button", class: "bb-icon", "aria-label": W.back(), onclick: (event) => close(event.detail === 0) }, icon(BACK)), W.back());
       dayTag.replaceChildren(backButton, h("span", {}, md(d)));
-      const checks = L.checks.filter((one) => keyOf(one.at) === keyOf(d));
+      // The day's checks: the listing's own, and its own in the day's files as read, which any listing opened on that day takes from.
+      const name = L.file.replace(/\.json$/, ""), known = new Set(L.checks.map((c) => c.key));
+      const fromDays = utcDates(d).flatMap((date) => checksIn(kept.get(dayFiles.get(date))?.value?.[name])).filter((c) => !known.has(c.key) && (known.add(c.key), true));
+      const checks = [...L.checks, ...fromDays].filter((one) => keyOf(one.at) === keyOf(d)).sort((x, y) => x.at - y.at);
       const blocks = Array.from({ length: 24 }, (_, hour) => {
         const made = checks.filter((one) => one.at.getHours() === hour && typeof one.won === "boolean");
         const found = made.at(-1);
@@ -2319,6 +2371,13 @@
    * store whose Amazon names hold its marketplace (a region with one connection); none, or two such stores (a second connection in that
    * region since its last check), and it stands under no store until its next check, so it is never drawn under a wrong one.
    */
+  /** The store a listings' file is of, from its name alone: its word, else the one store with its marketplace; `null` where none is sure. */
+  const fileStore = (file) => {
+    const m = /^(?:([^~/]+)~)?(A[A-Z0-9]{8,13})(?:-[^/]*)?\.json$/.exec(file);
+    return m === null ? null : m[1] ?? storeOf({ market: m[2] }) ?? null;
+  };
+  /** Every file of this store is read. */
+  const storeWhole = (key) => !S.unreadStores.has(key) && !S.unreadStores.has(null);
   const storeOf = (L) => {
     if (L.store !== undefined) return L.store;
     const holding = [...S.stores].filter(([, one]) => one.names.has(L.market));
@@ -2391,12 +2450,13 @@
     const openOnes = all.flatMap((L) => openOf(L).map((problem) => ({ problem, L }))).sort((a, b) => RANK[a.problem.level] - RANK[b.problem.level] || b.problem.at - a.problem.at);
     const pcts = [];
     const total = cardOf(totalOf(all), undefined, { total: true, onMean: (mean, span) => {
-      shareFigure.textContent = mean === undefined ? "—" : `${mean}%`;
-      for (const [listings, pct, said] of pcts) { const v = spanMean(listings, span); pct.textContent = v === undefined ? "—" : `${v}%`; said?.(); }
+      // Until every listings' file named is read, the figure stands as it does before any is known.
+      shareFigure.textContent = mean === undefined || !S.whole ? "—" : `${mean}%`;
+      for (const [listings, pct, said, whole = true] of pcts) { const v = spanMean(listings, span); pct.textContent = v === undefined || !whole ? "—" : `${v}%`; said?.(); }
     } });
     made.push(total);
     const sum = h("section", { class: "entry bb-sum", "aria-label": "Buy Box" },
-      h("dl", { class: "bp-figures" }, figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, String(all.filter((one) => !one.gone).length))), figure(W.todo(), h("dd", {}, String(openOnes.length)))),
+      h("dl", { class: "bp-figures" }, figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole ? String(all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.whole ? String(openOnes.length) : "—"))),
       total.card,
       openOnes.length ? rowsInPlace("bb-lines", openOnes, ({ problem, L }) => line(problem, whereOf(L)), "sum") : undefined);
 
@@ -2417,12 +2477,13 @@
         const box = h("ul", { class: "bb-rows", id, hidden: !isOpen });
         const pct = h("span", { class: "bb-fold-pct" }, "—");
         const worst = worstOf(store.listings);
-        const heard = () => [store.name, worst ? W.level(worst) : W.ok(), pct.textContent === "—" ? undefined : pct.textContent].filter(Boolean).join(w(", ", "，"));
+        const whole = storeWhole(store.key);
+        const heard = () => [store.name, worst ? W.level(worst) : whole ? W.ok() : undefined, pct.textContent === "—" ? undefined : pct.textContent].filter(Boolean).join(w(", ", "，"));
         const toggle = h("button", { type: "button", class: "bb-fold", "aria-expanded": String(isOpen), "aria-controls": id },
-          h("span", { class: "bb-fold-name" }, discOf(worst ?? "ok"), h("span", { dir: "auto" }, store.name)), pct);
+          h("span", { class: "bb-fold-name" }, worst !== undefined ? discOf(worst) : whole ? discOf("ok") : blankMark(), h("span", { dir: "auto" }, store.name)), pct);
         const said = () => toggle.setAttribute("aria-label", heard());
         said();
-        pcts.push([store.listings, pct, said]);
+        pcts.push([store.listings, pct, said, whole]);
         let filled = false;
         const fill = () => { if (filled) return; filled = true; const before = made.length; cards(store.listings, market, box); for (const one of made.slice(before)) one.start(); };
         toggle.addEventListener("click", () => {

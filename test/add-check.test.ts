@@ -1,154 +1,180 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
 const SCRIPT = join(import.meta.dirname, "..", "skills", "guard-instruction", "add-check.mjs");
-/** A check as the helper makes it: for a `lost`, the holder's name first written alone into `checks/holder.txt`, as the write tool does. */
-const run = (file: string, found: string, holder?: string): string => {
-  const folder = join(file.replace(/[^/]+$/, ""), "checks");
-  if (holder !== undefined) { mkdirSync(folder, { recursive: true }); writeFileSync(join(folder, "holder.txt"), holder); }
-  return execFileSync(process.execPath, [SCRIPT, file, found], { encoding: "utf8" });
-};
+const US = "ATVPDKIKX0DER", DE = "A1PA6795UKMFR9";
 const tab = (): string => mkdtempSync(join(tmpdir(), "add-check-"));
-const json = (path: string): Record<string, Record<string, unknown>> => JSON.parse(readFileSync(path, "utf8")) as Record<string, Record<string, unknown>>;
+const json = (path: string): Record<string, any> => JSON.parse(readFileSync(path, "utf8")) as Record<string, any>;
 const today = (): string => new Date().toISOString().slice(0, 10);
 const daysAgo = (n: number): string => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 const dayPath = (dir: string, date: string): string => join(dir, "checks", `${date}.json`);
+/** A check as the helper makes it: all it found written into one file in `checks/`, its name alone on the command line. */
+const check = (dir: string, found: Record<string, unknown>): string => {
+  mkdirSync(join(dir, "checks"), { recursive: true });
+  writeFileSync(join(dir, "checks", "found.json"), JSON.stringify(found));
+  return execFileSync(process.execPath, [SCRIPT, join(dir, "checks", "found.json")], { encoding: "utf8" });
+};
+/** One listing's check, as the same file with one listing in it. */
+const run = (dir: string, file: string, asin: string, won: boolean | undefined, given: Record<string, unknown> = {}): string =>
+  check(dir, { [file]: { ...(typeof given["inbox"] === "string" ? { inbox: given["inbox"] } : {}), listings: { [asin]: { ...given, ...(won === undefined ? {} : { won }) } } } });
+const refused = (...args: string[]): number | null => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" }).status;
 
-it("adds a check to its UTC day's one file under the listing's name and its own time, prints done, and needs no listing's file yet", () => {
+it("writes the listing into its marketplace's one file from what the helper wrote, takes that file away, and adds the check to its UTC day's file under the marketplace file's name and the ASIN", () => {
   const dir = tab();
-  const one = join(dir, "ATVPDKIKX0DER-B000000001.json");
-  const two = join(dir, "s1~A1PA6795UKMFR9-B000000009.json");
-  expect(run(one, "lost", "Example\n  Outlet\n")).toBe("done\n");
-  expect(run(two, "lost", "")).toBe("done\n");
-  expect(readdirSync(join(dir, "checks"))).toEqual([`${today()}.json`]);
+  writeFileSync(join(dir, "stores.json"), JSON.stringify({ na: { region: "na", names: { [US]: "Me" } } }));
+  expect(run(dir, `${US}.json`, "B000000001", true, { sku: "ONE", inbox: "inbox", shares: { [daysAgo(2)]: 96.4 } })).toMatch(/done\n$/);
+  expect(run(dir, `${US}.json`, "B000000002", false, { holder: "Example\n  Outlet\n", problems: ["20261217-091500-buybox-atvpdkikx0der-b000000002.md"], cards: { "20261217-091500-buybox-atvpdkikx0der-b000000002.md": { level: 3, title: "Lost" } } })).toMatch(/done\n$/);
+  expect(existsSync(join(dir, "checks", "listing.json"))).toBe(false);
+  expect(json(join(dir, `${US}.json`))).toEqual({ marketplace: US, inbox: "inbox", listings: {
+    B000000001: { asin: "B000000001", sku: "ONE", shares: { [daysAgo(2)]: 96.4 } },
+    B000000002: { asin: "B000000002", problems: ["20261217-091500-buybox-atvpdkikx0der-b000000002.md"], cards: { "20261217-091500-buybox-atvpdkikx0der-b000000002.md": { level: 3, title: "Lost" } } },
+  } });
   const day = json(dayPath(dir, today()));
-  expect(Object.keys(day).sort()).toEqual(["ATVPDKIKX0DER-B000000001", "s1~A1PA6795UKMFR9-B000000009"]);
-  for (const key of [...Object.keys(day["ATVPDKIKX0DER-B000000001"]!), ...Object.keys(day["s1~A1PA6795UKMFR9-B000000009"]!)]) expect(key).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
-  expect([Object.values(day["ATVPDKIKX0DER-B000000001"]!), Object.values(day["s1~A1PA6795UKMFR9-B000000009"]!)]).toEqual([[{ won: false, by: "Example Outlet" }], [{ won: false }]]);
-  expect(existsSync(one)).toBe(false);
+  expect(Object.keys(day).sort()).toEqual([`${US}-B000000001`, `${US}-B000000002`]);
+  expect([Object.values(day[`${US}-B000000001`]), Object.values(day[`${US}-B000000002`])]).toEqual([[{ won: true, by: "Me" }], [{ won: false, by: "Example Outlet" }]]);
+  for (const key of Object.keys(day[`${US}-B000000001`])) expect(key).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
 });
 
-it("moves a listing file's checks of before into the day files, writing over none, and the file loses that field alone", () => {
+it("takes each date's share and each card's fields over what stood, joins the problems' names oldest first, and keeps what the helper did not give", () => {
   const dir = tab();
-  const file = join(dir, "ATVPDKIKX0DER-B000000002.json");
-  const name = "ATVPDKIKX0DER-B000000002";
+  run(dir, `${US}.json`, "B000000001", true, { sku: "ONE", shares: { "2026-12-01": 80 }, problems: ["20261202-000000-b.md"], cards: { "20261202-000000-b.md": { level: 2, title: "B" } } });
+  run(dir, `${US}.json`, "B000000001", true, { shares: { "2026-12-01": 81, "2026-12-02": 90 }, problems: ["20261201-000000-a.md"], cards: { "20261202-000000-b.md": { done: "read", doneAt: "2026-12-03T00:00:00Z" }, "20261201-000000-a.md": { level: 3, title: "A" } } });
+  run(dir, `${US}.json`, "B000000001", true);
+  expect(json(join(dir, `${US}.json`))["listings"]["B000000001"]).toEqual({ asin: "B000000001", sku: "ONE", shares: { "2026-12-01": 81, "2026-12-02": 90 }, problems: ["20261201-000000-a.md", "20261202-000000-b.md"],
+    cards: { "20261202-000000-b.md": { level: 2, title: "B", done: "read", doneAt: "2026-12-03T00:00:00Z" }, "20261201-000000-a.md": { level: 3, title: "A" } } });
+});
+
+it("takes every listing's own file of before into its marketplace's file at its next run, its checks into the day files over none, and the old files go after", () => {
+  const dir = tab();
   const yesterday = daysAgo(1);
-  const kept = { asin: "B000000002", marketplace: "ATVPDKIKX0DER", shares: { [yesterday]: 88.5 }, problems: [], cards: {} };
-  writeFileSync(file, JSON.stringify({ ...kept, checks: { [`${yesterday}T09`]: { won: true, by: "Me" }, [`${yesterday}T10:15:00Z`]: { won: false, by: "Them" }, [`${today()}T00`]: { won: true, by: "Me" } } }));
+  writeFileSync(join(dir, `${US}-B000000001.json`), JSON.stringify({ asin: "B000000001", marketplace: US, inbox: "inbox", sku: "ONE", shares: { [yesterday]: 88.5 }, problems: ["p.md"], cards: { "p.md": { level: 2, title: "P" } }, checks: { [`${yesterday}T09`]: { won: true, by: "Me" }, [`${yesterday}T10:15:00Z`]: { won: false, by: "Them" } } }));
+  writeFileSync(join(dir, `${US}-B000000002.json`), JSON.stringify({ asin: "B000000002", marketplace: US, gone: true }));
+  writeFileSync(join(dir, `s1~${DE}-B000000009.json`), JSON.stringify({ asin: "B000000009", marketplace: DE, store: "s1", shares: { [yesterday]: 70 } }));
   mkdirSync(join(dir, "checks"));
-  writeFileSync(dayPath(dir, yesterday), JSON.stringify({ [name]: { [`${yesterday}T09`]: { won: false, by: "Kept" } }, other: { x: 1 } }));
-  expect(run(file, "won")).toBe("done\n");
-  expect(json(file)).toEqual(kept);
-  expect(json(dayPath(dir, yesterday))).toEqual({ [name]: { [`${yesterday}T09`]: { won: false, by: "Kept" }, [`${yesterday}T10:15:00Z`]: { won: false, by: "Them" } }, other: { x: 1 } });
-  const now = json(dayPath(dir, today()))[name]!;
-  expect(now[`${today()}T00`]).toEqual({ won: true, by: "Me" });
-  expect(Object.keys(now)).toHaveLength(2);
-  expect(run(file, "won")).toBe("done\n");
-  expect(json(file)).toEqual(kept);
+  writeFileSync(dayPath(dir, yesterday), JSON.stringify({ [`${US}-B000000001`]: { [`${yesterday}T09`]: { won: false, by: "Kept" } }, other: { x: 1 } }));
+  expect(run(dir, `${US}.json`, "B000000003", true)).toMatch(/done\n$/);
+  expect(readdirSync(dir).filter((one) => one.endsWith(".json")).sort()).toEqual([`${US}.json`, `s1~${DE}.json`]);
+  expect(json(join(dir, `${US}.json`))).toEqual({ marketplace: US, inbox: "inbox", listings: {
+    B000000001: { asin: "B000000001", sku: "ONE", shares: { [yesterday]: 88.5 }, problems: ["p.md"], cards: { "p.md": { level: 2, title: "P" } } },
+    B000000002: { asin: "B000000002", gone: true },
+    B000000003: { asin: "B000000003" },
+  } });
+  expect(json(join(dir, `s1~${DE}.json`))).toEqual({ marketplace: DE, store: "s1", listings: { B000000009: { asin: "B000000009", shares: { [yesterday]: 70 } } } });
+  expect(json(dayPath(dir, yesterday))).toEqual({ [`${US}-B000000001`]: { [`${yesterday}T09`]: { won: false, by: "Kept" }, [`${yesterday}T10:15:00Z`]: { won: false, by: "Them" } }, other: { x: 1 } });
 });
 
-const move = (dir: string, from: string, to: string): string => execFileSync(process.execPath, [SCRIPT, "move", join(dir, from), join(dir, to)], { encoding: "utf8" });
-/** A tab whose listing of before, with no store, is red's: yesterday's checks in its own file, and the stores' names. */
-function storesTab(): { dir: string; bare: string; yesterday: string } {
+it("moves a marketplace's file to its store's word: its listings' checks in every day join the new names', over none, and the old file goes; where the store's file stands, the old one joins it, what the store's file holds winning", () => {
   const dir = tab();
   const yesterday = daysAgo(1);
-  writeFileSync(join(dir, "stores.json"), JSON.stringify({ red: { region: "na", names: { ATVPDKIKX0DER: "Red Store" } }, blue: { region: "na", names: { ATVPDKIKX0DER: "Blue Store" } } }));
-  writeFileSync(join(dir, "ATVPDKIKX0DER-B000000007.json"), JSON.stringify({ asin: "B000000007", marketplace: "ATVPDKIKX0DER", shares: { [yesterday]: 91 }, checks: { [`${yesterday}T09`]: { won: true, by: "Red Store" } } }));
-  return { dir, bare: "ATVPDKIKX0DER-B000000007", yesterday };
-}
-const RED = "red~ATVPDKIKX0DER-B000000007", BLUE = "blue~ATVPDKIKX0DER-B000000007";
-
-it("the reader's sequence: red's listing moves to red by one act, and blue's later checks take nothing of it", () => {
-  const { dir, bare, yesterday } = storesTab();
-  expect(move(dir, `${bare}.json`, `${RED}.json`)).toBe("done\n");
-  expect(run(join(dir, `${RED}.json`), "won")).toBe("done\n");
-  expect(run(join(dir, `${BLUE}.json`), "lost", "Red Store")).toBe("done\n");
-  expect(run(join(dir, `${RED}.json`), "won")).toBe("done\n");
-  expect(json(dayPath(dir, yesterday))).toEqual({ [RED]: { [`${yesterday}T09`]: { won: true, by: "Red Store" } } });
-  expect(Object.keys(json(dayPath(dir, today()))).sort()).toEqual([BLUE, RED]);
-  expect(Object.values(json(dayPath(dir, today()))[RED]!)[0]).toEqual({ won: true, by: "Red Store" });
-  expect(json(join(dir, `${RED}.json`))).toEqual({ asin: "B000000007", marketplace: "ATVPDKIKX0DER", shares: { [yesterday]: 91 }, store: "red" });
-  expect(existsSync(join(dir, `${bare}.json`))).toBe(false);
+  run(dir, `${US}.json`, "B000000007", true, { shares: { [yesterday]: 91 } });
+  writeFileSync(dayPath(dir, yesterday), JSON.stringify({ [`${US}-B000000007`]: { [`${yesterday}T09:00:00Z`]: { won: true, by: "Red" } }, [`red~${US}-B000000007`]: { [`${yesterday}T09:00:00Z`]: { won: false, by: "Kept" } } }));
+  expect(execFileSync(process.execPath, [SCRIPT, "move", join(dir, `${US}.json`), join(dir, `red~${US}.json`)], { encoding: "utf8" })).toMatch(/done\n$/);
+  expect(existsSync(join(dir, `${US}.json`))).toBe(false);
+  expect(json(join(dir, `red~${US}.json`))).toEqual({ marketplace: US, store: "red", listings: { B000000007: { asin: "B000000007", shares: { [yesterday]: 91 } } } });
+  expect(json(dayPath(dir, yesterday))).toEqual({ [`red~${US}-B000000007`]: { [`${yesterday}T09:00:00Z`]: { won: false, by: "Kept" } } });
+  expect(Object.keys(json(dayPath(dir, today())))).toEqual([`red~${US}-B000000007`]);
+  // Done twice: a later file with no store joins the store's.
+  run(dir, `${US}.json`, "B000000007", true, { shares: { [yesterday]: 50, [daysAgo(2)]: 60 } });
+  run(dir, `${US}.json`, "B000000008", true, { sku: "EIGHT" });
+  expect(execFileSync(process.execPath, [SCRIPT, "move", join(dir, `${US}.json`), join(dir, `red~${US}.json`)], { encoding: "utf8" })).toMatch(/done\n$/);
+  expect(existsSync(join(dir, `${US}.json`))).toBe(false);
+  expect(json(join(dir, `red~${US}.json`))["listings"]).toEqual({ B000000007: { asin: "B000000007", shares: { [yesterday]: 91, [daysAgo(2)]: 60 } }, B000000008: { asin: "B000000008", sku: "EIGHT" } });
+  expect(refused("move", join(dir, `${US}.json`), join(dir, `blue~${DE}.json`))).toBe(2);
 });
 
-it("red then blue, and blue then red: whichever store is checked first, the days of before go to the one the move names", () => {
-  for (const blueFirst of [false, true]) {
-    const { dir, bare, yesterday } = storesTab();
-    if (blueFirst) expect(run(join(dir, `${BLUE}.json`), "won")).toBe("done\n");
-    expect(move(dir, `${bare}.json`, `${RED}.json`)).toBe("done\n");
-    if (!blueFirst) expect(run(join(dir, `${BLUE}.json`), "won")).toBe("done\n");
-    expect(json(dayPath(dir, yesterday)), String(blueFirst)).toEqual({ [RED]: { [`${yesterday}T09`]: { won: true, by: "Red Store" } } });
-    expect(Object.keys(json(dayPath(dir, today()))), String(blueFirst)).toEqual([BLUE]);
+it("moves aside a day's file that is not JSON, never writing over it, and lets a day file older than the 90 days the tab draws go, keeping the 90th", () => {
+  const dir = tab();
+  mkdirSync(join(dir, "checks"));
+  writeFileSync(dayPath(dir, today()), "{not json");
+  writeFileSync(dayPath(dir, daysAgo(90)), "{}");
+  writeFileSync(dayPath(dir, daysAgo(91)), "{}");
+  run(dir, `${US}.json`, "B000000001", true);
+  const names = readdirSync(join(dir, "checks"));
+  expect(names.filter((one) => one.endsWith(".bad"))).toHaveLength(1);
+  expect(names.filter((one) => one.endsWith(".json")).sort()).toEqual([`${daysAgo(90)}.json`, `${today()}.json`]);
+});
+
+it("takes the holder's name from the check's file as text: a quote, a $ or a backtick in it runs as nothing; a lost listing with no holder is written lost with no name", () => {
+  const dir = tab();
+  run(dir, `${US}.json`, "B000000001", false, { holder: "O'Brien $(touch x) `id` \"Shop\"" });
+  run(dir, `${US}.json`, "B000000002", false);
+  const day = json(dayPath(dir, today()));
+  expect([Object.values(day[`${US}-B000000001`]), Object.values(day[`${US}-B000000002`])]).toEqual([[{ won: false, by: "O'Brien $(touch x) `id` \"Shop\"" }], [{ won: false }]]);
+  expect(existsSync(join(dir, "x"))).toBe(false);
+});
+
+it("names a won check's holder as stores.json names the seller: under the file's store, else under its region", () => {
+  const dir = tab();
+  writeFileSync(join(dir, "stores.json"), JSON.stringify({ red: { region: "na", names: { [US]: "Red Store" } }, eu: { region: "eu", names: { [DE]: "EU Store" } } }));
+  run(dir, `red~${US}.json`, "B000000001", true);
+  run(dir, `${DE}.json`, "B000000002", true);
+  const day = json(dayPath(dir, today()));
+  expect([Object.values(day[`red~${US}-B000000001`]), Object.values(day[`${DE}-B000000002`])]).toEqual([[{ won: true, by: "Red Store" }], [{ won: true, by: "EU Store" }]]);
+});
+
+it("a wrong line does not lose the rest: what cannot be taken is named and the rest written; a listing with no won gets no check; it prints each marketplace's count", () => {
+  const dir = tab();
+  const out = check(dir, { [`${US}.json`]: { listings: { B000000001: { won: true }, B000000002: { sku: "UNREAD" }, b1: { won: true } } }, "notes.json": { listings: {} }, [`${DE}.json`]: { listings: { B000000009: { won: false, holder: "X" } } } });
+  expect(out).toBe(`${US}.json: 2 listings, 1 checks\n${DE}.json: 1 listings, 1 checks\nnot taken: ${US}.json b1: not a listing\nnot taken: notes.json: not a marketplace's file\ndone\n`);
+  expect(Object.keys(json(join(dir, `${US}.json`))["listings"])).toEqual(["B000000001", "B000000002"]);
+  expect(Object.keys(json(dayPath(dir, today()))).sort()).toEqual([`${DE}-B000000009`, `${US}-B000000001`]);
+  expect(existsSync(join(dir, "checks", "found.json"))).toBe(false);
+});
+
+it("an old file that does not read stays and is named; a marketplace's file that does not parse is moved aside, .bad, and named, never written over", () => {
+  const dir = tab();
+  writeFileSync(join(dir, `${US}-B000000001.json`), "{broken");
+  writeFileSync(join(dir, `${US}-B000000002.json`), JSON.stringify({ asin: "B000000002", marketplace: US, sku: "TWO" }));
+  writeFileSync(join(dir, `${DE}.json`), "{broken too");
+  const out = check(dir, { [`${DE}.json`]: { listings: { B000000009: { won: true } } } });
+  expect(out).toContain(`not taken: ${US}-B000000001.json, not JSON; it stays`);
+  expect(out).toMatch(new RegExp(`moved aside: ${DE}\\.json, not JSON, as ${DE}\\.json\\.\\d+\\.bad`));
+  expect(readdirSync(dir).sort()).toEqual(expect.arrayContaining([`${US}-B000000001.json`, `${US}.json`, `${DE}.json`]));
+  expect(readdirSync(dir).some((one) => one.startsWith(`${DE}.json.`) && one.endsWith(".bad"))).toBe(true);
+  expect(existsSync(join(dir, `${US}-B000000002.json`))).toBe(false);
+  expect(json(join(dir, `${DE}.json`))["listings"]).toEqual({ B000000009: { asin: "B000000009" } });
+});
+
+it("refuses a command that is not one check's file in checks/ or a move, and writes nothing", () => {
+  const dir = tab();
+  writeFileSync(join(dir, "found.json"), "{}");
+  expect(refused(join(dir, "found.json"))).toBe(2);
+  expect(refused(join(dir, `${US}.json`), "B000000001", "won")).toBe(2);
+  expect(refused("move", join(dir, `${US}.json`))).toBe(2);
+  expect(readdirSync(dir)).toEqual(["found.json"]);
+});
+
+/** What tonight's check found: 588 listings in 16 marketplaces. */
+const MARKETS16 = ["ATVPDKIKX0DER", "A2EUQ1WTGCTBG2", "A1AM78C64UM0Y8", "A2Q3Y263D00KWC", "A28R8C7NBKEWEA", "A1RKKUPIHCS9HS", "A1F83G8C2ARO7P", "A13V1IB3VIYZZH", "AMEN7PMS3EDWL", "A1805IZSGTT6HS", "A1PA6795UKMFR9", "APJ6JRA9NG5V4", "A2NODRKZP88ZB9", "A1C3SOZRARQ6R3", "A33AVAJ2PDY3EV", "A39IBJ37TRP1C6"];
+const tonight = (): Record<string, { listings: Record<string, unknown> }> => {
+  const found: Record<string, { listings: Record<string, unknown> }> = {};
+  for (let k = 0; k < 588; k += 1) {
+    const market = MARKETS16[k % 16]!;
+    ((found[`${market}.json`] ??= { listings: {} }).listings)[`B0${String(k + 1).padStart(8, "0")}`] = { sku: `SKU-${k + 1}`, shares: { [daysAgo(3)]: 95 }, won: k % 7 !== 0, ...(k % 7 === 0 ? { holder: "Other" } : {}) };
   }
-});
+  return found;
+};
 
-it("a check under the store's name before the move stands, and the move joins the days of before to it, over none", () => {
-  const { dir, bare, yesterday } = storesTab();
-  mkdirSync(join(dir, "checks"));
-  writeFileSync(dayPath(dir, yesterday), JSON.stringify({ [bare]: { [`${yesterday}T10:00:00Z`]: { won: false, by: "Other" } }, [RED]: { [`${yesterday}T09`]: { won: false, by: "Kept" }, [`${yesterday}T11:00:00Z`]: { won: true, by: "Red Store" } } }));
-  expect(move(dir, `${bare}.json`, `${RED}.json`)).toBe("done\n");
-  expect(json(dayPath(dir, yesterday))).toEqual({ [RED]: { [`${yesterday}T09`]: { won: false, by: "Kept" }, [`${yesterday}T10:00:00Z`]: { won: false, by: "Other" }, [`${yesterday}T11:00:00Z`]: { won: true, by: "Red Store" } } });
-});
-
-it("refuses a move where the store's file stands already, from a file that is not a listing's, or to a name that is not the same listing's under a word", () => {
-  const { dir, bare } = storesTab();
-  writeFileSync(join(dir, `${RED}.json`), "{}");
-  const refused = (from: string, to: string): void => expect(() => execFileSync(process.execPath, [SCRIPT, "move", join(dir, from), join(dir, to)], { stdio: "pipe" }), `${from} ${to}`).toThrow();
-  refused(`${bare}.json`, `${RED}.json`);
-  refused("nothing.json", "red~nothing.json");
-  refused(`${bare}.json`, "red~ATVPDKIKX0DER-B000000008.json");
-  refused(`${bare}.json`, `${bare}.json`);
-  expect(readdirSync(dir).sort()).toEqual([`${bare}.json`, `${RED}.json`, "stores.json"]);
-});
-
-it("moves aside a day's file that is not JSON, never writing over it", () => {
-  const dir = tab();
-  mkdirSync(join(dir, "checks"));
-  writeFileSync(dayPath(dir, today()), '{"ATVPDKIKX0DER-B0000000');
-  expect(run(join(dir, "ATVPDKIKX0DER-B000000008.json"), "won")).toBe("done\n");
-  const bad = readdirSync(join(dir, "checks")).filter((one) => one.endsWith(".bad"));
-  expect(bad).toHaveLength(1);
-  expect(readFileSync(join(dir, "checks", bad[0]!), "utf8")).toBe('{"ATVPDKIKX0DER-B0000000');
-  expect(Object.keys(json(dayPath(dir, today())))).toEqual(["ATVPDKIKX0DER-B000000008"]);
-});
-
-it("lets a day file older than the 90 days the tab draws go, and keeps the 90th", () => {
-  const dir = tab();
-  mkdirSync(join(dir, "checks"));
-  for (const n of [91, 120, 90]) writeFileSync(dayPath(dir, daysAgo(n)), "{}");
-  run(join(dir, "ATVPDKIKX0DER-B000000003.json"), "won");
-  expect(readdirSync(join(dir, "checks")).sort()).toEqual([`${daysAgo(90)}.json`, `${today()}.json`]);
-});
-
-it("takes the holder's name from the file the write tool wrote, as text: a line break, the old end word, a quote, a $ or a backtick in it runs as nothing", () => {
-  const dir = tab();
-  const file = join(dir, "ATVPDKIKX0DER-B000000004.json");
-  const name = "O'Brien\nCX_HOLDER\ntouch pwned; $(touch pwned) `touch pwned` \"Deals\"";
-  mkdirSync(join(dir, "checks"));
-  writeFileSync(join(dir, "checks", "holder.txt"), name);
-  const shell = `${JSON.stringify(process.execPath)} ${JSON.stringify(SCRIPT)} ${JSON.stringify(file)} lost`;
-  expect(execFileSync("/bin/bash", ["-c", shell], { cwd: dir, encoding: "utf8" })).toBe("done\n");
-  expect(Object.values(json(dayPath(dir, today()))["ATVPDKIKX0DER-B000000004"]!)).toEqual([{ won: false, by: name.replace(/\s+/g, " ") }]);
-  expect(readdirSync(dir).sort()).toEqual(["checks"]);
-  expect(readdirSync(join(dir, "checks"))).toEqual([`${today()}.json`]);
-});
-
-it("names a won check's holder as stores.json names the seller: under the listing's store, else under its region", () => {
-  const dir = tab();
-  writeFileSync(join(dir, "stores.json"), JSON.stringify({ na: { region: "na", names: { ATVPDKIKX0DER: "My Store US" } }, s2: { region: "eu", names: { A1PA6795UKMFR9: "Mein Laden" } } }));
-  writeFileSync(join(dir, "ATVPDKIKX0DER-B000000005.json"), JSON.stringify({ asin: "B000000005", marketplace: "ATVPDKIKX0DER" }));
-  writeFileSync(join(dir, "s2~A1PA6795UKMFR9-B000000006.json"), JSON.stringify({ asin: "B000000006", marketplace: "A1PA6795UKMFR9", store: "s2" }));
-  run(join(dir, "ATVPDKIKX0DER-B000000005.json"), "won");
-  run(join(dir, "s2~A1PA6795UKMFR9-B000000006.json"), "won");
-  const day = json(dayPath(dir, today()));
-  expect([Object.values(day["ATVPDKIKX0DER-B000000005"]!), Object.values(day["s2~A1PA6795UKMFR9-B000000006"]!)]).toEqual([[{ won: true, by: "My Store US" }], [{ won: true, by: "Mein Laden" }]]);
-});
-
-it("refuses a finding that is neither won nor lost, a name in the command, or a lost check with no holder's file, and writes nothing", () => {
-  const dir = tab();
-  for (const args of [["yes"], ["won", "Example"], ["lost"]]) expect(() => execFileSync(process.execPath, [SCRIPT, join(dir, "x.json"), ...args], { stdio: "pipe" }), args.join(" ")).toThrow();
-  expect(readdirSync(dir)).toEqual([]);
-});
+it("588 listings in 16 marketplaces in one run, with and without 0.7.0's 588 files to take in: each marketplace's file and the day's file written once", () => {
+  const timed: Record<string, number> = {};
+  for (const withOld of [false, true]) {
+    const dir = tab();
+    if (withOld) for (let k = 0; k < 588; k += 1) {
+      const market = MARKETS16[k % 16]!, asin = `B0${String(k + 1).padStart(8, "0")}`;
+      writeFileSync(join(dir, `${market}-${asin}.json`), JSON.stringify({ asin, marketplace: market, inbox: "inbox", sku: `SKU-${k + 1}`, shares: { [daysAgo(4)]: 90 }, checks: { [`${daysAgo(1)}T09:00:00Z`]: { won: true, by: "Me" } } }));
+    }
+    const started = performance.now();
+    const out = check(dir, tonight());
+    timed[withOld ? "with 588 old files, ms" : "alone, ms"] = Math.round(performance.now() - started);
+    expect(out.split("\n").filter((one) => one.includes("listings,"))).toHaveLength(16);
+    expect(readdirSync(dir).filter((one) => one.endsWith(".json")).sort()).toEqual(MARKETS16.map((one) => `${one}.json`).sort());
+    const listings = MARKETS16.flatMap((one) => Object.values(json(join(dir, `${one}.json`))["listings"]) as { shares: Record<string, number> }[]);
+    expect(listings).toHaveLength(588);
+    if (withOld) expect(listings.every((one) => one.shares[daysAgo(4)] === 90 && one.shares[daysAgo(3)] === 95)).toBe(true);
+    expect(Object.keys(json(dayPath(dir, today())))).toHaveLength(588);
+  }
+  writeFileSync(join(tmpdir(), "plugin-02-2283-add-check-588.json"), JSON.stringify(timed));
+}, 60_000);

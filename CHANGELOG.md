@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- The Buy Box page draws the listings it has read and fills in the rest as they come: a file the board does not answer no longer keeps the whole page blank, and a check writing many files no longer keeps it from drawing. A file is read again only where it changed or was refused. A store's head shows ! once an open problem of it is read, and ✓ only when every file is read; the board card's figures stand at — until then. The script `add-check.mjs` takes a whole check in one file and writes each marketplace's file and each day's file once.
+
 ## 0.7.0
 
 - The guard's Instructions (指令), on the helper's card, are what the seller told the guard: cx writes each rule the seller gives the guard as a line under the head of the helper's own file, `helpers/agent-buy-box.md`, and the helper reads it at each check. What the seller said of one listing alone stays in that listing's `featured-offer.md`, which the helper reads beside it. A guard of the whole store checks every listing on sale in the store, in the marketplaces it names, and needs no file for each listing. A guard made before this version keeps its words where they are; its card reads 「未设置指令」 until the seller says a rule.
