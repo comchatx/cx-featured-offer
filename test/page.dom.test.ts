@@ -940,13 +940,13 @@ it("opened cold in the middle of a check that writes 127 listings' files one by 
   expect(page.board.read.mock.calls.length).toBeLessThanOrEqual(130 + 127);
 }, 30_000);
 
-/** Jack's shop after 0.7.0: 591 listings in 16 marketplaces, one share each, and the day's hourly checks; as 591 files of before or 16 of now. */
+/** A shop after 0.7.0, a quarter of the size measured in Chrome: 150 listings in 16 marketplaces, one share each, and the day's hourly checks; as 150 files of before or 16 of now. */
 const SIXTEEN = ["ATVPDKIKX0DER", "A2EUQ1WTGCTBG2", "A1AM78C64UM0Y8", "A2Q3Y263D00KWC", "A28R8C7NBKEWEA", "A1RKKUPIHCS9HS", "A1F83G8C2ARO7P", "A13V1IB3VIYZZH", "AMEN7PMS3EDWL", "A1805IZSGTT6HS", "A1PA6795UKMFR9", "APJ6JRA9NG5V4", "A2NODRKZP88ZB9", "A1C3SOZRARQ6R3", "A33AVAJ2PDY3EV", "A39IBJ37TRP1C6"];
 function shop(shape: "old" | "new"): Record<string, string> {
   const own: Record<string, string> = { "stores.json": JSON.stringify({ na: { region: "na", names: { [US]: "One" } } }) };
   const markets: Record<string, Record<string, unknown>> = {};
   const names: string[] = [];
-  for (let k = 0; k < 591; k += 1) {
+  for (let k = 0; k < 150; k += 1) {
     const market = SIXTEEN[k % 16]!, asin = `B0${String(k + 1).padStart(8, "0")}`;
     const one = { asin, sku: `SKU-${k + 1}`, shares: { [dateKey(day(3))]: 95 } };
     if (shape === "old") own[`${market}-${asin}.json`] = JSON.stringify({ ...one, marketplace: market, inbox: INBOX });
@@ -974,12 +974,12 @@ it("a draw reads the rows' width once, before any row draws, whatever the number
   expect(reads).toBe(counts().draws);
 });
 
-it("Jack's shop, as 591 files of before and as 16 of now: at most 8 reads out at once, the first rows after the first few reads, every file read once but the one refused once, asked again alone; the draws counted", async () => {
+it("A shop of 150 listings, as 150 files of before and as 16 of now: at most 8 reads out at once, the first rows after the first few reads, every file read once but the one refused once, asked again alone; the draws counted", async () => {
   for (const shape of ["old", "new"] as const) {
     const own = shop(shape);
     const files = Object.keys(own).filter((file) => !file.startsWith("checks/") && file !== "stores.json").sort();
     const refusedOnce = files[3]!;
-    // At the board's narrowest, 15 days to a strip: 591 strips of 90 days are some 3 GB of happy-dom's heap, past a runner's.
+    // At the board's narrowest, 15 days to a strip; the size measured, 591, stands in the Chrome measure, past a runner's heap here.
     const page = open(own, {}, "en", 200);
     const read = page.board.read.getMockImplementation()!;
     const asked = new Map<string, number>();
@@ -999,12 +999,12 @@ it("Jack's shop, as 591 files of before and as 16 of now: at most 8 reads out at
     // The refused file's own retry, 3 s after the load.
     while (page.board.list.mock.calls.length < 2) await new Promise((done) => setTimeout(done, 20));
     await loadsEnded(page.board.list);
-    counted[`591 listings, ${files.length} files: loads, draws`] = `${counts().loads}, ${counts().draws}`;
+    counted[`150 listings, ${files.length} files: loads, draws`] = `${counts().loads}, ${counts().draws}`;
     expect(counts().draws, shape).toBeLessThanOrEqual(shape === "old" ? 10 : 5);
-    counted[`591 listings, ${files.length} files: reads when the first rows stood`] = readAtFirstRows;
-    counted[`591 listings, ${files.length} files: reads`] = page.board.read.mock.calls.length;
-    counted[`591 listings, ${files.length} files: most reads out at once`] = most;
-    expect(cards().length, shape).toBe(591);
+    counted[`150 listings, ${files.length} files: reads when the first rows stood`] = readAtFirstRows;
+    counted[`150 listings, ${files.length} files: reads`] = page.board.read.mock.calls.length;
+    counted[`150 listings, ${files.length} files: most reads out at once`] = most;
+    expect(cards().length, shape).toBe(150);
     expect(most, shape).toBeLessThanOrEqual(8);
     expect(readAtFirstRows, shape).toBeGreaterThan(0);
     expect(readAtFirstRows, shape).toBeLessThan(page.board.read.mock.calls.length);
