@@ -88,4 +88,4 @@ Three facts bear on a check's reading of a reply:
 
 - `buyBoxPercentage` is a share of page views, not of time.
 - A report without the listing's row or figure leaves its share unknown, not zero.
-- `IsBuyBoxWinner` may be absent and two offers may win at once: the seller's own offer (`MyOffer`) flagged `true` holds the Buy Box. Flagged `false`, missing from a reply that lists every offer it counts, or a reply with no offer at all (`NoBuyableOffers`) is `won: false`, with the offer flagged `true` as `holder` and none where none is; only a request that failed, or the seller's own offer with no flag, leaves a listing without `won`.
+- `IsBuyBoxWinner` may be absent and two offers may win at once: the seller's own offer (`MyOffer`) flagged `true` holds the Buy Box. Flagged `false`, missing from a reply that lists every offer it counts, or a reply with no offer at all (`NoBuyableOffers`) is `won: false`, with the offer flagged `true` as `holder` and none where none is; a request that failed, a reply that lists fewer offers than it counts and not the seller's own, or the seller's own offer with no flag leaves a listing without `won`.

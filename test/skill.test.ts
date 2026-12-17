@@ -65,7 +65,7 @@ it("the offers replies: the winner flag is optional and two offers may win, as P
   for (const optional of ["IsBuyBoxWinner", "MyOffer"]) expect(pricing["offerDetailRequired"]).not.toContain(optional);
   expect(pricing["IsBuyBoxWinner"]).toContain("There can be up to two Buy Box winners at any time per ASIN");
   expect(pricing["MyOffer"]).toBe("When true, this is the seller's offer.");
-  says("`IsBuyBoxWinner` may be absent and two offers may win at once: the seller's own offer (`MyOffer`) flagged `true` holds the Buy Box. Flagged `false`, missing from a reply that lists every offer it counts, or a reply with no offer at all (`NoBuyableOffers`) is `won: false`, with the offer flagged `true` as `holder` and none where none is; only a request that failed, or the seller's own offer with no flag, leaves a listing without `won`.");
+  says("`IsBuyBoxWinner` may be absent and two offers may win at once: the seller's own offer (`MyOffer`) flagged `true` holds the Buy Box. Flagged `false`, missing from a reply that lists every offer it counts, or a reply with no offer at all (`NoBuyableOffers`) is `won: false`, with the offer flagged `true` as `holder` and none where none is; a request that failed, a reply that lists fewer offers than it counts and not the seller's own, or the seller's own offer with no flag leaves a listing without `won`.");
 });
 
 it("a check is the buy-box helper's, started by a scheduled task whose prompt names it, the scheduler's words quoted, naming no only channel", () => {
