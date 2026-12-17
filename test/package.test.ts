@@ -48,7 +48,7 @@ it("ships one helper for pi-subagents, buy-box, named to cx, in the background, 
   expect(Object.keys(facts)).toEqual(["name", "description", "advertise", "async", "timeoutMs", "systemPromptMode", "inheritProjectContext", "inheritSkills"]);
   expect(facts).toMatchObject({ name: "buy-box", advertise: "true", async: "true", timeoutMs: "2147483647", systemPromptMode: "append", inheritProjectContext: "true", inheritSkills: "true" });
   const words = body(file).replace(/\s+/g, " ");
-  for (const said of ["`/tenant/listings/<ASIN>/featured-offer.md`", "`guard-instruction`", "Your board directory, where the seller's Inbox is, is said in the environment variable `CX_PERSON_FACTS`.", "one card in the seller's Inbox, and the listing's Buy Box file updated", "`contact_supervisor`, `reason: \"need_decision\"`", "Check those listings and no other, though other listings hold a `featured-offer.md`", "Otherwise the check ends"]) expect(words).toContain(said);
+  for (const said of ["`/tenant/listings/<ASIN>/featured-offer.md`", "`guard-instruction`", "Your board directory, where the seller's Inbox is, is said in the environment variable `CX_PERSON_FACTS`.", "one card in the seller's Inbox, and the listing's Buy Box file updated", "`contact_supervisor`, `reason: \"need_decision\"`", "Check those listings and no other: each other listing is checked on its own guard's schedule.", "its Instructions (指令), are the lines under the head of your own file, `helpers/agent-buy-box.md` in that directory", "every listing on sale in the store, in the marketplaces it names, where the guard is the whole store; a guard made before names that `every guarded listing`", "In either file, a line that names marketplaces, stores or listings holds for those alone: one that names others than your task's is not for this check, and allows nothing in it.", "the ASINs of its guard, each with its marketplace and, where needed, its store,", "Where one line allows a change and another forbids it for the same listing, or you cannot tell which marketplace or store a line is for, make no change there and ask the seller on the problem's card.", "Otherwise the check ends"]) expect(words).toContain(said);
 });
 
 it("the tarball holds the helper, the template, the skill and its script, the board page, the README and the licence alone", () => {
@@ -84,11 +84,13 @@ it("the README names no other plugin: what the package builds on is its manifest
   for (const readme of ["README.md", "README.zh-CN.md"]) expect(readFileSync(join(ROOT, readme), "utf8")).not.toMatch(/npmjs\.com\/package/);
 });
 
-it("the skill says where a listing's standing instruction is kept, that it holds the seller's own words, and that the seller can read and change it", () => {
-  const text = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8");
-  expect(text).toContain("/tenant/listings/<ASIN>/featured-offer.md");
-  expect(text).toContain("The file holds the seller's own words for that listing.");
-  expect(text).toContain("the seller can read it and change it.");
+it("the skill says the guard's Instructions are the body of the helper's own file, written by cx, its head left; a listing's own words stay in its own file; the seller can read and change both", () => {
+  const text = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8").replace(/\s+/g, " ");
+  expect(text).toContain("What holds for the guard, its Instructions (指令), is the body of the Buy Box helper's own file, `/tenant/board/<person>/helpers/agent-buy-box.md`: one rule a line, in the seller's words.");
+  expect(text).toContain("You write a rule there with the write or edit tool when the seller says it, and change or take away its line when they do. The head, between the `---` lines, is cx Helpers' and stays as it stands.");
+  expect(text).toContain("What the seller said of one listing alone is the file `/tenant/listings/<ASIN>/featured-offer.md`, under the listing's ASIN. The file holds the seller's own words for that listing.");
+  expect(text).toContain("Both files are in the seller's files: the seller can read each and change it.");
+  expect(text).not.toContain("standing instruction");
 });
 
 it("declares its board page: the tab's folder buy-box, drawn by page/buybox.html, named Buy Box in both languages, and the scheduler's cron as a command its keys send", () => {

@@ -1,29 +1,30 @@
 ---
 name: guard-instruction
-description: "Guarding a listing's Buy Box (the Featured Offer): where the seller's standing instruction for each listing is kept (featured-offer.md in the listing's folder under /tenant/listings, in the seller's own words, which the seller can read and change), where a check leaves a problem it met (one card in the seller's Inbox, its level judged from those words) and a listing's Buy Box share by day (one file per listing and marketplace in the board's Buy Box folder), and where each source of Buy Box facts says what it gives and costs. Use whenever the seller asks to guard the Buy Box of an ASIN, says what may change or the lowest price, asks what they have set for a listing's Buy Box, or a check of the guard runs."
+description: "Guarding a listing's Buy Box (the Featured Offer): where the seller's words are kept (the guard's Instructions in the Buy Box helper's own file on the board, and what they said of one listing in featured-offer.md in its folder under /tenant/listings, which the seller can read and change), where a check leaves a problem it met (one card in the seller's Inbox, its level judged from those words) and a listing's Buy Box share by day (one file per listing and marketplace in the board's Buy Box folder), and where each source of Buy Box facts says what it gives and costs. Use whenever the seller asks to guard the Buy Box of an ASIN, says what may change or the lowest price, asks what they have set for a listing's Buy Box, or a check of the guard runs."
 ---
 
-# A listing's standing instruction for its Buy Box
+# The seller's words for the guard
 
-- The seller's standing instruction for guarding one listing's Featured Offer is the file `/tenant/listings/<ASIN>/featured-offer.md`, one file for each listing, under the listing's ASIN.
-- The file holds the seller's own words for that listing.
-- The file is in the seller's files: the seller can read it and change it.
+- What holds for the guard, its Instructions (指令), is the body of the Buy Box helper's own file, `/tenant/board/<person>/helpers/agent-buy-box.md`: one rule a line, in the seller's words. You write a rule there with the write or edit tool when the seller says it, and change or take away its line when they do. The head, between the `---` lines, is cx Helpers' and stays as it stands. The board's Buy Box page shows the Instructions on the helper's card.
+- What the seller said of one listing alone is the file `/tenant/listings/<ASIN>/featured-offer.md`, under the listing's ASIN. The file holds the seller's own words for that listing.
+- In either file, a rule the seller gave for some marketplaces, stores or listings is written with them in its line, in the seller's words (「美国站：跟价可以低到 20 美元」), with the store where more than one of the seller's stores sells the listing; a line that names none holds for every guard of the seller's in the Instructions, and wherever the ASIN sells in the listing's own file.
+- Both files are in the seller's files: the seller can read each and change it.
 - How Amazon picks the Featured Offer, and which causes a change can reach, is in `cx-listing-playbook`'s `featured-offer` skill.
 
 ## A check
 
 - A check is the Buy Box helper's, `buy-box`, which this package ships. It is not a turn of yours: a scheduled task whose prompt's first line names the helper starts it at the task's time, with no turn of yours, and the helper comes to you where the seller's words do not decide what to do.
-- A guard is one such task, which you make with the scheduler's `scheduler_create` once the seller asks for the guard. Its `prompt` is the line `helper: buy-box`, then the check and its scope: the listings the seller set it for, by ASIN, or the whole store. Each guard is its own task. For a guard of two listings:
+- A guard is one such task, which you make with the scheduler's `scheduler_create` once the seller asks for the guard. Its `prompt` is the line `helper: buy-box`, then the check and its scope: the listings the seller set it for, each by ASIN with its marketplace, and with its store where more than one of the seller's stores sells it, or the whole store. A change to its listings writes them the same way. Each guard is its own task. For a guard of two listings:
 
-  `scheduler_create({"name": "<the guard, in the seller's words>", "type": "interval", "schedule": "1h", "prompt": "helper: buy-box\nBuy Box check of B0EXAMPLE2 B0EXAMPLE3"})`
+  `scheduler_create({"name": "<the guard, in the seller's words>", "type": "interval", "schedule": "1h", "prompt": "helper: buy-box\nBuy Box check of B0EXAMPLE2 in ATVPDKIKX0DER, B0EXAMPLE3 in A2EUQ1WTGCTBG2"})`
 
-  - A guard of the whole store's prompt is `helper: buy-box`, then `Buy Box check of every guarded listing`. The helper checks the scope its task names and no other listing, so each listing is checked at its own guard's time.
+  - A guard of the whole store's prompt is `helper: buy-box`, then `Buy Box check of every listing on sale in the store, in <the marketplaces the guard names>`. It needs no file for each listing. The helper checks the scope its task names and no other listing, so each listing is checked at its own guard's time.
   - The time is the one the seller gave, as the scheduler takes it: `type` `cron`, `once` or `interval`, and in its words "Schedule expression. Cron: "0 9 * * 1-5"; Once: ISO timestamp or "+10m"; Interval: "30s", "5m", "1h"." `"1h"` above is an example.
   - The helper does one check at a time. A guard whose time comes while the helper is on another check waits, and its check runs once the checks before it have ended, in the order they came due; a guard already waiting is not added again. What waits is not kept when this conversation reloads: that guard's next time runs it. A time missed while cx's computer is off or this conversation is closed is not run later.
   - Each check starts fresh: the helper does not remember the last one.
   - At each check's end, what the helper found comes to you, and gives you a turn.
   - A change to a guard's listings or time is a change to its task, with `scheduler_update`: in the scheduler's words, "Update a scheduled prompt. Can change schedule, prompt text, name, or enable/disable." Its name and its runs stay.
-- You pass the seller's Buy Box needs to the helper by writing them in each listing's `featured-offer.md`, which the helper reads at each check.
+- The helper reads, at each check, the Instructions and each listing's own file where it has one.
 - The helper's ask comes to you as pi-subagents' supervisor request, which `subagent_supervisor` with `action: "reply"` answers.
 - The helper is started by the 帮手 plugin, `@comchatx/cx-subagents`, from the version that takes a scheduled task's run, 0.15.0. Where it is not installed, or an earlier version is, a task naming the helper comes to you as a turn, its whole prompt, and the check is yours, as that prompt asks.
 
@@ -42,7 +43,7 @@ The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
   - `<time>` is when it was written, as `YYYYMMDD-HHMMSS` in UTC; `<marketplaceid>` and `<asin>` are the listing's marketplace identifier and ASIN in lowercase. So the same ASIN in two marketplaces, met in the same second, is two cards.
   - Its head carries `from: "@comchatx/cx-featured-offer"`, which the Inbox shows as where the card came from.
   - `level: 3` is drawn 特急 / Very urgent, and `level: 2` 加急 / Urgent.
-  - The level a card carries is a judgement of what that listing's `featured-offer.md` says. This package sets no threshold.
+  - The level a card carries is a judgement of what the seller's words say: the Instructions, and the listing's `featured-offer.md` where it has one. This package sets no threshold.
   - The Inbox writes into the card `done` and `doneAt`, and `level` where the seller changed it.
   - The card's `level` and `done` are the authoritative record of how urgent the problem is and whether it is handled.
 - **A listing's Buy Box share by day is one file for each listing in each marketplace**, `/tenant/board/<person>/buy-box/<marketplaceId>-<ASIN>.json`.

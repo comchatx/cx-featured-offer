@@ -117,6 +117,8 @@
   .bb-prob { display: flex; align-items: flex-start; gap: var(--space-2); width: calc(100% + 2 * var(--space-3)); margin: 0 calc(-1 * var(--space-3)); padding: var(--space-2) var(--space-3); border: none; border-radius: var(--radius); background: none; color: var(--act); font-size: var(--size-small); font-weight: var(--weight-regular); line-height: var(--leading-small); text-align: start; cursor: pointer; }
   .bb-prob:hover:not(:disabled) { background: var(--float-hover); color: var(--act); }
   .bb-prob > .bs-icon { margin-top: calc((1lh - 18px) / 2); }
+  /* A problem opened in place: its mark beside how it stands, as a row of 已处理 sets them. */
+  .hc-whole > .hc-line:has(> .bs-icon) { display: flex; align-items: center; gap: var(--space-2); }
   .bb-line-words { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .bb-line-words > span { overflow-wrap: anywhere; }
   .bb-prob > svg.icon { flex: none; width: var(--space-6); height: var(--space-6); margin-top: calc((1lh - var(--space-6)) / 2); fill: none; stroke: var(--quiet); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -1739,6 +1741,7 @@
     ago: (n) => w(`${n} days ago`, `${n} 天前`),                                      // Claude QE2U/vCRbC
     today: () => w("Today", "今天"),                                                  // main sw.today
     back: () => w("Back", "返回"),                                                    // main menu.back
+    notDone: () => w("That did not go through. Try again.", "没有成功，请重试。"),    // main pl.toastNotDone, as the 后台任务 row says it
     noData: () => w("No data", "暂无数据"),                                           // Claude UG5qoSmoqf
     checksToday: (won, made) => w(`${won} of ${made} ${made === 1 ? "check" : "checks"} won`, `${made} 次检查中赢得 ${won} 次`),   // copy seat, 12-16
     open: () => w("to do", "待处理"),                                                 // cx-board-tasks, heard only
@@ -1768,8 +1771,21 @@
     rule: () => w("Watch my top 3 sellers in the US so they don't lose the Buy Box, and don't move prices more than 10%", "监控美国站销量前三的产品不要掉 buybox，价格变化不能超过 10%"),
   };
   // The marketplaces' names, as main names a store's (guide.q1); any other is drawn by its identifier.
-  const MARKETS = [["ATVPDKIKX0DER", "United States", "美国站"], ["A2EUQ1WTGCTBG2", "Canada", "加拿大站"], ["A1AM78C64UM0Y8", "Mexico", "墨西哥站"]];
-  const marketName = (id) => { const one = MARKETS.find(([key]) => key === id); return one ? w(one[1], one[2]) : id; };
+  // Every marketplace on Amazon's list of Marketplace IDs, its country's code beside it, in the order the page draws them: the US and its
+  // neighbours, then Europe, the Middle East, India and Africa, then the Far East. Amazon writes the UK's code as UK, the browser's is GB.
+  const MARKETS = [["ATVPDKIKX0DER", "US"], ["A2EUQ1WTGCTBG2", "CA"], ["A1AM78C64UM0Y8", "MX"], ["A2Q3Y263D00KWC", "BR"],
+    ["A28R8C7NBKEWEA", "IE"], ["A1RKKUPIHCS9HS", "ES"], ["A1F83G8C2ARO7P", "GB"], ["A13V1IB3VIYZZH", "FR"], ["AMEN7PMS3EDWL", "BE"], ["A1805IZSGTT6HS", "NL"],
+    ["A1PA6795UKMFR9", "DE"], ["APJ6JRA9NG5V4", "IT"], ["A2NODRKZP88ZB9", "SE"], ["AE08WJ6YKNBMC", "ZA"], ["A1C3SOZRARQ6R3", "PL"], ["ARBP9OOSHTCHU", "EG"],
+    ["A33AVAJ2PDY3EV", "TR"], ["A17E79C6D8DWNP", "SA"], ["A2VIGQ35RCS4UG", "AE"], ["A21TJRUUN4KGV", "IN"], ["A19VAU5U5O7RUS", "SG"], ["A39IBJ37TRP1C6", "AU"],
+    ["A1VC38T7YXB528", "JP"]];
+  // The country's name is the browser's in the reader's language; in Chinese, two a seller says shorter.
+  const SHORT = { AE: "阿联酋", SA: "沙特" };
+  const countryName = (code) => { try { return new Intl.DisplayNames([zh() ? "zh" : "en"], { type: "region" }).of(code); } catch { return undefined; } };
+  const marketName = (id) => {
+    const code = MARKETS.find(([key]) => key === id)?.[1];
+    const name = code === undefined ? undefined : (zh() ? SHORT[code] : undefined) ?? countryName(code);
+    return name === undefined || name === code ? id : w(name, `${name}站`);
+  };
   const CART = ["M2.6 4.2h2.1l2.6 11.2h11.6", "M5.3 6.6h16.2l-1.9 6.9H6.9z", "M7.3 19.3a1.9 1.9 0 1 1 3.8 0a1.9 1.9 0 1 1 -3.8 0zM15.7 19.3a1.9 1.9 0 1 1 3.8 0a1.9 1.9 0 1 1 -3.8 0z"];
   const ON = "M9.5 6l6 6l-6 6", BACK = "M14.5 6l-6 6l6 6";
   const QUOTE = ["M10 6.5C7 7.5 5 9.8 5 13v4.5h5V13H7.2", "M19 6.5c-3 1-5 3.3-5 6.5v4.5h5V13h-2.8"];
@@ -1830,6 +1846,9 @@
     L.checks.sort((a, b) => a.at - b.at);
     return true;
   }
+  /** The local days of the 90 drawn that a day file touches and the listing's report has no figure for: their checks shade them. */
+  const unfigured = (L) => Array.from({ length: 90 }, (_, n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; })
+    .filter((d) => !L.shares.has(keyOf(d)) && utcDates(d).some((date) => dayFiles.has(date)));
   /** The stores the skill has read Amazon's names for, `stores.json`: each store's key, its region, and its name in each marketplace. */
   const STORES_FILE = "stores.json";
   function storesOf(raw) {
@@ -1878,7 +1897,7 @@
         const got = await Promise.all(files.map(async (file) => {
           try { return listingOf(file, await ask(() => board.read(file))); } catch { whole = false; return undefined; }
         }));
-        for (const ok of await Promise.all(got.filter(Boolean).map((L) => dayChecks(L, new Date())))) if (!ok) whole = false;
+        for (const ok of await Promise.all(got.filter(Boolean).flatMap((L) => unfigured(L).map((d) => dayChecks(L, d))))) if (!ok) whole = false;
         let stores = new Map();
         if (rows.some((row) => row.file === STORES_FILE)) {
           try { stores = storesOf(await ask(() => board.read(STORES_FILE))); } catch { whole = false; }
@@ -1894,8 +1913,36 @@
     })();
     return loading;
   }
-  /** A problem's card brought up in the Inbox: a file written before the listing's file named `inbox` has none to bring up until its next check. */
-  const showCard = (problem) => { if (problem.inbox !== undefined) void board.show(problem.inbox, { file: problem.file }).catch(() => {}); };
+  /**
+   * A problem's card opened in place, read from the Inbox at the press and drawn in cx Helpers' view of a job (`helper-card.js`'s
+   * `.hc-all`), its way back on top; a file written before the listing's file named `inbox` has none to open until its next check.
+   */
+  let shown = null;
+  async function showCard(problem) {
+    if (problem.inbox === undefined) return;
+    const mine = shown = { problem, html: undefined };
+    draw();
+    let html = null;
+    try { html = await board.markdown((await ask(() => board.read({ tab: problem.inbox, file: problem.file }))).replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, "").replace(/^\s*#{1,6}[ \t].*(?:\r?\n|$)/, "")); } catch { html = null; }
+    if (shown === mine) { mine.html = typeof html === "string" ? html : null; draw(); }
+  }
+  function cardView({ problem, html }) {
+    const how = problem.done === undefined ? W.level(problem.level) : problem.done === "dismissed" ? W.dismissed() : W.how(problem.done);
+    const words = html === undefined ? undefined : html === null ? h("p", { class: "hc-line" }, W.notDone()) : h("div", {});
+    if (typeof html === "string") words.innerHTML = html;
+    return h("div", { class: "hc-all", ...(html === null ? { "data-state": "failed" } : {}), onkeydown: (event) => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); leave(); } } },
+      h("div", { class: "hc-back" }, h("button", { type: "button", class: "hc-quiet", "data-act": "back", onclick: leave }, `← Buy Box`)),
+      h("div", { class: "hc-whole" }, h("h2", { class: "hc-name", tabindex: "-1", dir: "auto" }, problem.title), h("p", { class: "hc-line" }, discOf(kindOf(problem)), h("span", {}, how)), words));
+  }
+  /** Back to the page, the keyboard on the row the card was opened from. */
+  function leave() {
+    const file = shown?.problem.file;
+    shown = null;
+    draw();
+    const row = page.querySelector(`[data-card="${CSS.escape(file ?? "")}"]`);
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: "nearest" });
+  }
 
   // ---- What a day shows ----
   const kindOf = (problem) => (problem.done === undefined ? problem.level : "done");
@@ -1986,15 +2033,16 @@
     let days = daysNow();
     const shareOf = (d) => L.shares.get(keyOf(d)) ?? null;
     /**
-     * Today, which Amazon's report has no figure for yet: how many of today's checks found the seller holding the Buy Box, of those made;
-     * none before the first. A count of checks, not a share of page views, so no figure of the card's counts it.
+     * A day Amazon's report has no figure for, today or one before it: how many of its checks found the seller holding the Buy Box, of
+     * those made; none where it had no check. A count of checks, not a share of page views, so no figure of the card's counts it, and the
+     * report's figure takes the day's place once it comes.
      */
     const checksOf = (d) => {
-      if (opts.total || keyOf(d) !== keyOf(days.at(-1)) || shareOf(d) !== null) return null;
+      if (opts.total || shareOf(d) !== null) return null;
       const made = L.checks.filter((one) => keyOf(one.at) === keyOf(d) && typeof one.won === "boolean");
       return made.length === 0 ? null : { won: made.filter((one) => one.won).length, made: made.length };
     };
-    /** A day's block: the report's share, else today's checks held of those made. */
+    /** A day's block: the report's share, else the day's checks held of those made. */
     const drawnOf = (d) => { const c = checksOf(d); return c === null ? shareOf(d) : Math.round((c.won / c.made) * 100); };
     const problemsOf = (d) => order(L.problems.filter((one) => keyOf(one.at) === keyOf(d)));
     let span = 30, at = null, openFor = null, touchMode = false, hideTimer;
@@ -2031,7 +2079,7 @@
       if (opts.total) return [h("p", { class: "bb-tip-head bs-tip-date" }, head)];
       const rows = order(problems).map((problem) => {
         const over = problem.done !== undefined, end = over ? standing(problem) : undefined;
-        return h("li", {}, h("button", { type: "button", class: "bb-tip-link bs-tip-row", "aria-label": `${problem.title}${over && end !== undefined ? w(` (${end})`, `（${end}）`) : stood(problem)}`, onclick: () => { hide(false); showCard(problem); } },
+        return h("li", {}, h("button", { type: "button", class: "bb-tip-link bs-tip-row", "aria-label": `${problem.title}${over && end !== undefined ? w(` (${end})`, `（${end}）`) : stood(problem)}`, onclick: () => { hide(false); void showCard(problem); } },
           h("span", { class: "bs-tip-left" }, discOf(kindOf(problem)), h("span", { class: "bs-tip-name", dir: "auto" }, problem.title)),
           end === undefined || !over ? undefined : h("span", { class: "bs-tip-end" }, end)));
       });
@@ -2309,7 +2357,7 @@
     const when = !handled ? undefined : problem.doneAt === undefined ? how : W.at(how, md(problem.doneAt));
     const by = problem.byCx ? cxMark() : undefined;
     const under = [where, when].filter(Boolean);
-    return h("li", {}, h("button", { type: "button", class: "bb-prob", onclick: () => showCard(problem) },
+    return h("li", {}, h("button", { type: "button", class: "bb-prob", "data-card": problem.file, onclick: () => void showCard(problem) },
       discOf(kindOf(problem)),
       h("span", { class: "bb-line-words" },
         h("span", { dir: "auto" }, problem.title),
@@ -2323,6 +2371,7 @@
     current = undefined;
     if (!S.loaded) { page.replaceChildren(); return; }
     if (S.listings.length === 0) { page.classList.remove("bb-room", "bb-cols"); page.replaceChildren(empty()); return; }
+    if (shown !== null) { page.classList.remove("bb-cols"); arrange([cardView(shown)]); page.querySelector(".hc-all h2")?.focus({ preventScroll: true }); return; }
     const made = [];
     page.classList.add("bb-room");
     const all = S.listings;

@@ -71,16 +71,19 @@ it("the offers replies: the winner flag is optional and two offers may win, as P
 it("a check is the buy-box helper's, started by a scheduled task whose prompt names it, the scheduler's words quoted, naming no only channel", () => {
   const scheduler = evidence["taskScheduler"]!;
   says("A check is the Buy Box helper's, `buy-box`, which this package ships. It is not a turn of yours: a scheduled task whose prompt's first line names the helper starts it at the task's time, with no turn of yours");
-  says('`scheduler_create({"name": "<the guard, in the seller\'s words>", "type": "interval", "schedule": "1h", "prompt": "helper: buy-box\\nBuy Box check of B0EXAMPLE2 B0EXAMPLE3"})`');
+  says('`scheduler_create({"name": "<the guard, in the seller\'s words>", "type": "interval", "schedule": "1h", "prompt": "helper: buy-box\\nBuy Box check of B0EXAMPLE2 in ATVPDKIKX0DER, B0EXAMPLE3 in A2EUQ1WTGCTBG2"})`');
   says("Its `prompt` is the line `helper: buy-box`, then the check and its scope");
-  says("A guard of the whole store's prompt is `helper: buy-box`, then `Buy Box check of every guarded listing`.");
+  says("A guard of the whole store's prompt is `helper: buy-box`, then `Buy Box check of every listing on sale in the store, in <the marketplaces the guard names>`. It needs no file for each listing.");
   expect(scheduler["types"]).toEqual(["cron", "once", "interval"]);
   says("`type` `cron`, `once` or `interval`");
   for (const quoted of ["schedule", "update"] as const) says(`"${scheduler[quoted]}"`);
   says('`"1h"` above is an example.');
   says("A guard whose time comes while the helper is on another check waits, and its check runs once the checks before it have ended, in the order they came due; a guard already waiting is not added again. What waits is not kept when this conversation reloads: that guard's next time runs it. A time missed while cx's computer is off or this conversation is closed is not run later.");
   says("At each check's end, what the helper found comes to you, and gives you a turn.");
-  says("You pass the seller's Buy Box needs to the helper by writing them in each listing's `featured-offer.md`");
+  says("The helper reads, at each check, the Instructions and each listing's own file where it has one.");
+  says("In either file, a rule the seller gave for some marketplaces, stores or listings is written with them in its line, in the seller's words (「美国站：跟价可以低到 20 美元」), with the store where more than one of the seller's stores sells the listing; a line that names none holds for every guard of the seller's in the Instructions, and wherever the ASIN sells in the listing's own file.");
+  says("Its `prompt` is the line `helper: buy-box`, then the check and its scope: the listings the seller set it for, each by ASIN with its marketplace, and with its store where more than one of the seller's stores sells it, or the whole store. A change to its listings writes them the same way.");
+  expect(skill).not.toContain("You pass the seller's Buy Box needs");
   says("which `subagent_supervisor` with `action: \"reply\"` answers.");
   says("from the version that takes a scheduled task's run, 0.15.0. Where it is not installed, or an earlier version is, a task naming the helper comes to you as a turn, its whole prompt, and the check is yours, as that prompt asks.");
   says("It still fires as that turn, and its prompt asks you for the check, as before.");
@@ -99,7 +102,7 @@ it("a problem is one Inbox card named by its marketplace and ASIN, its level jud
   expect(skill).not.toMatch(/待办|`inbox\/`/);
   says("So the same ASIN in two marketplaces, met in the same second, is two cards.");
   says("`level: 3` is drawn 特急 / Very urgent, and `level: 2` 加急 / Urgent.");
-  says("The level a card carries is a judgement of what that listing's `featured-offer.md` says. This package sets no threshold.");
+  says("The level a card carries is a judgement of what the seller's words say: the Instructions, and the listing's `featured-offer.md` where it has one. This package sets no threshold.");
   says("The card's `level` and `done` are the authoritative record of how urgent the problem is and whether it is handled.");
   says("`/tenant/board/<person>/buy-box/<marketplaceId>-<ASIN>.json`");
   says("So the same ASIN in two marketplaces has two files.");

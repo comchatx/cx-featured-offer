@@ -31,6 +31,8 @@ const say = (text: string) => ({ parts: [{ text }] });
 const made = (body: Body): string[] => (body.contents ?? []).filter((one) => one.role === "model").flatMap((one) => one.parts ?? []).flatMap((part) => (part.functionCall ? [part.functionCall.name] : []));
 
 const asked: Asked[] = [];
+/** What the helper was told, its system prompt as the vendor got it. */
+const told: string[] = [];
 const reads: { task: string; asin: string }[] = [];
 
 function cx(body: Body, last: string) {
@@ -70,6 +72,7 @@ function model(): Promise<{ server: Server; url: string }> {
       const role = JSON.stringify(body.systemInstruction ?? "").includes(HELPER) ? "helper" : "cx";
       const last = words([...(body.contents ?? [])].reverse().find((one) => one.role === "user")?.parts);
       asked.push({ role, last, at: Date.now() });
+      if (role === "helper") told.push(JSON.stringify(body.systemInstruction ?? ""));
       const answer = role === "cx" ? cx(body, last) : helper(body);
       const event = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`;
       response.writeHead(200, { "content-type": "text/event-stream" });
@@ -163,6 +166,13 @@ it("a guard is a scheduled task naming buy-box: its time starts the helper with 
 
   await turn("LIST the helpers.");
   expect(asked.filter((one) => one.role === "cx").at(-1)!.last).toContain("buy-box");
+  // The helper's own file stands where the skill tells cx to write the guard's Instructions; a rule cx writes under its head stays.
+  const own = join(board, "helpers", "agent-buy-box.md");
+  await until(() => (existsSync(own) ? true : undefined), 30_000, "the helper's own file");
+  const head = readFileSync(own, "utf8");
+  expect(head).toMatch(/^---\nkind: "agent"\nagent: "buy-box"\n/);
+  const RULE = "Never go below 19.99.";
+  writeFileSync(own, `${head}${RULE}\n`);
 
   // A: its own time, one minute after it is made, starts the helper; cx's only request is the one its end gives.
   await turn(`GUARD A: ${A}'s Buy Box every minute.`);
@@ -176,6 +186,8 @@ it("a guard is a scheduled task naming buy-box: its time starts the helper with 
   expect(cxSince(timed)).toHaveLength(1);
   expect(cxSince(timed)[0]!.last).toContain("Nothing to report.");
   expect(readsOf(A)).toEqual([A]);
+  expect(readFileSync(own, "utf8")).toBe(`${head}${RULE}\n`);
+  expect(told.at(-1)).toContain("helpers/agent-buy-box.md");
   expect(cards("background-tasks").concat(cards("后台任务")).find((card) => card.includes(GUARD_A))).toContain('runner: "buy-box"');
   expect(cards("helpers").concat(cards("帮手")).some((card) => card.includes(`Buy Box check of ${A}`))).toBe(true);
 
