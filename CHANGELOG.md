@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- The guard's Instructions (指令), on the helper's card, are what the seller told the guard: cx writes each rule the seller gives the guard as a line under the head of the helper's own file, `helpers/agent-buy-box.md`, and the helper reads it at each check. What the seller said of one listing alone stays in that listing's `featured-offer.md`, which the helper reads beside it. A guard of the whole store checks every listing on sale in the store, in the marketplaces it names, and needs no file for each listing. A guard made before this version keeps its words where they are; its card reads 「未设置指令」 until the seller says a rule.
+- A problem's row, on the board's card, in 已处理 and in a day's card, opens the problem's card in place, read from the Inbox at the press, with 「← Buy Box」 back to the row; it no longer turns to the Inbox.
+- A day before today that cx checked and Amazon has no figure for yet keeps its colour from its checks, with 「{made} 次检查中赢得 {won} 次」 on its day card, until Amazon's figure for it comes. The listing's figure and the board's card stay Amazon's figures alone.
+
 ## 0.6.2
 
 - The day's count is of every check made, also when the guard checks more than once an hour: each check is kept under its own time, `YYYY-MM-DDTHH:MM:SSZ`. A day opened by the hour shows each hour as the share of its checks that found you holding the Buy Box, and who held it at the hour's last check. Checks kept by the hour before this version are read as that hour's one check.

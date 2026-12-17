@@ -63,6 +63,7 @@ function open(own: Record<string, string>, inbox: Record<string, string> = {}, l
     quote: vi.fn(async () => "quoted"),
     write: vi.fn(async (at: { tab: string; file: string }, text: string) => { helpers.set(at.file, text); return { file: at.file, modified: 2, size: text.length }; }),
     send: vi.fn(async () => "sent"),
+    markdown: vi.fn(async (text: string) => text.trim().split(/\n\s*\n/).map((one) => `<p>${one.trim()}</p>`).join("")),
     command: vi.fn(async (_name: string, _args: string) => "handled"),
   };
   // A page an earlier test opened still listens on this window: a press outside closes any day's card it left open, so its Escape does not take this page's.
@@ -160,7 +161,7 @@ it("draws each day's foot from the listing's file alone: the worst kind still op
   expect(board.read.mock.calls.filter(([file]) => typeof file !== "string")).toEqual([]);
 });
 
-it("a day's card: its date over a rule, a row a problem with its mark, the Inbox's word at the right once it is over; a row opens its card in 收件箱; a quiet day says ✓ 正常; no arrow and no ×", async () => {
+it("a day's card: its date over a rule, a row a problem with its mark, the Inbox's word at the right once it is over; a row opens its card in place; a quiet day says ✓ 正常; no arrow and no ×", async () => {
   const { board } = open(Object.fromEntries([listing("B000000001", US, { shares: { 1: 80, 2: 100 }, problems: [
     { at: day(1, 9), level: 2, title: "Lost at nine" }, { at: day(1, 10), level: 3, title: "Lost at ten" }, { at: day(1, 11), level: 2, title: "Read at eleven", done: "read" },
   ] })]), {}, "en");
@@ -172,9 +173,14 @@ it("a day's card: its date over a rule, a row a problem with its mark, the Inbox
   expect(dayCard()).toEqual([`${md(day(1))} · 80%`, true, "now Lost at ten", "warn Lost at nine", "done Read at eleven Done"]);
   expect([document.querySelector(".bb-tip2:not([hidden])")!.hasAttribute("data-side"), document.querySelector(".bb-tip2 .bb-icon")]).toEqual([false, null]);
   document.querySelectorAll<HTMLButtonElement>(".bs-tip-row")[1]!.click();
-  expect(board.show.mock.calls).toEqual([[INBOX, { file: cardName(day(1, 9), US, "B000000001") }]]);
-  quiet!.focus();
+  await settle();
+  expect([board.show.mock.calls, board.read.mock.calls.at(-1)![0], document.querySelector(".hc-all h2")!.textContent]).toEqual([[], { tab: INBOX, file: cardName(day(1, 9), US, "B000000001") }, "Lost at nine"]);
+  document.querySelector<HTMLButtonElement>('.hc-all [data-act="back"]')!.click();
+  await settle();
+  const [quiet2] = blocks(cards()[0]!).slice(-3, -1);
+  quiet2!.focus();
   expect(dayCard()).toEqual([`${md(day(2))} · 100%`, true, "ok Operational"]);
+  void quiet;
   // By touch the card opens with no ×: a tap elsewhere closes it.
   document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
   busy!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
@@ -285,7 +291,7 @@ it("the board's card: the Buy Box percentage of every listing together, how many
   }
 });
 
-it("a day of the strip of all is not pressed into hours, and an open problem of the board's card opens its card in 收件箱", async () => {
+it("a day of the strip of all is not pressed into hours, and an open problem of the board's card opens its card in place", async () => {
   const { board } = open(Object.fromEntries([listing("B000000001", US, { shares: { 1: 50 }, problems: [{ at: day(1, 9), level: 3, title: "Lost" }] })]));
   await settle();
   const strip = [...document.querySelectorAll<HTMLButtonElement>(".bb-sum .bb-block")];
@@ -296,7 +302,8 @@ it("a day of the strip of all is not pressed into hours, and an open problem of 
   const tip = document.querySelector(".bb-sum .bb-tip2:not([hidden])")!;
   expect([tip.children.length, tip.querySelector(".bs-tip-date")!.textContent!.endsWith("50%")]).toEqual([1, true]);
   document.querySelector<HTMLButtonElement>(".bb-sum .bb-lines .bb-prob")!.click();
-  expect(board.show).toHaveBeenCalledWith(INBOX, { file: cardName(day(1, 9), US, "B000000001") });
+  await settle();
+  expect([board.show.mock.calls, board.read.mock.calls.at(-1)![0], document.querySelector(".hc-all h2")!.textContent]).toEqual([[], { tab: INBOX, file: cardName(day(1, 9), US, "B000000001") }, "Lost"]);
 });
 
 it("past three open problems, the board's card's 查看其余 opens the rest in place, the keyboard on the first of them, and stays open through a redraw", async () => {
@@ -351,7 +358,7 @@ it("已处理 draws cx's own figure as its mark where the board hands one, named
   Object.defineProperty(window, "CxCharacter", { configurable: true, value: undefined });
 });
 
-it("past three settled, 已处理's 查看其余 opens the rest in place and the problem's line opens its card in 收件箱", async () => {
+it("past three settled, 已处理's 查看其余 opens the rest in place and the problem's line opens its card in place", async () => {
   const problems = [1, 2, 3, 4].map((n) => ({ at: day(n, 9), level: 2, title: `Done ${n}`, done: "read", doneAt: day(n, 10) }));
   const { board } = open(Object.fromEntries([listing("B000000001", US, { problems })]));
   await settle();
@@ -360,7 +367,8 @@ it("past three settled, 已处理's 查看其余 opens the rest in place and the
   expect(doneLines()).toHaveLength(4);
   expect(document.activeElement!.textContent).toContain("Done 4");
   (document.activeElement as HTMLButtonElement).click();
-  expect(board.show).toHaveBeenCalledWith(INBOX, { file: cardName(day(4, 9), US, "B000000001") });
+  await settle();
+  expect([board.show.mock.calls, board.read.mock.calls.at(-1)![0], document.querySelector(".hc-all h2")!.textContent]).toEqual([[], { tab: INBOX, file: cardName(day(4, 9), US, "B000000001") }, "Done 4"]);
 });
 
 const heads = (): string[] => [...document.querySelectorAll(".bb-fold")].map((one) => `${one.querySelector(".bs-icon")!.getAttribute("data-k")} ${one.textContent} ${one.getAttribute("aria-expanded")}`);
@@ -643,7 +651,7 @@ it("from 63rem the card is the right column, last in the page, so the keyboard r
   expect([order(), document.getElementById("page")!.classList.contains("bb-cols")]).toEqual([["entry", "bb-list", "bb-done", "bb-helper"], true]);
 });
 
-it("reckons today again at each draw of a card: after midnight yesterday's checks are no longer today's count, once the strip is drawn again", async () => {
+it("reckons today again at each draw of a card: after midnight yesterday's checks are yesterday's count, and today has none, once the strip is drawn again", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   const late = new Date(); late.setHours(23, 30, 0, 0);
   vi.setSystemTime(late);
@@ -659,7 +667,7 @@ it("reckons today again at each draw of a card: after midnight yesterday's check
     cards()[0]!.querySelector<HTMLButtonElement>(".bb-at button")!.click();
     await settle();
     const strip = blocks(cards()[0]!);
-    expect([strip.at(-1)!.getAttribute("data-v"), strip.at(-1)!.getAttribute("aria-label")!.includes("次检查中"), strip.at(-2)!.getAttribute("aria-label")!.includes("次检查中")]).toEqual(["none", false, false]);
+    expect([strip.at(-1)!.getAttribute("data-v"), strip.at(-1)!.getAttribute("aria-label")!.includes("次检查中"), strip.at(-2)!.getAttribute("aria-label")!.includes("3 次检查中赢得 2 次")]).toEqual(["none", false, true]);
   } finally {
     vi.useRealTimers();
   }
@@ -683,8 +691,8 @@ it("an hour of a day pressed is the share of its checks held, naming who held it
 });
 
 /** A listing's file without checks, and its checks in day files as the package's script writes them, one a UTC day. */
-const withDayFiles = (checks: [Date, boolean, string][]): Record<string, string> => {
-  const [file, held] = listing("B000000001", US);
+const withDayFiles = (checks: [Date, boolean, string][], shares: Record<number, number> = {}): Record<string, string> => {
+  const [file, held] = listing("B000000001", US, { shares });
   const { checks: _none, ...one } = JSON.parse(held) as Record<string, unknown>;
   const raw = JSON.stringify(one);
   const days: Record<string, Record<string, Record<string, unknown>>> = {};
@@ -717,8 +725,8 @@ it("ten listings open with one read of today's day file for them all, beside the
   expect(cards().map((card) => blocks(card).at(-1)!.getAttribute("aria-label")!.includes("1 of 1 check won")).filter(Boolean)).toHaveLength(5);
 });
 
-it("a day's files are read when the day is opened and not before; days not drawn are never read", async () => {
-  const own = withDayFiles([[atMinute(3, 9, 5), true, "My Store"], [atMinute(3, 9, 45), false, "Example Outlet"], [atMinute(40, 9, 0), true, "My Store"]]);
+it("a day Amazon's report has a figure for has its day's files read when the day is opened and not before; days not drawn are never read", async () => {
+  const own = withDayFiles([[atMinute(3, 9, 5), true, "My Store"], [atMinute(3, 9, 45), false, "Example Outlet"], [atMinute(40, 9, 0), true, "My Store"]], { 2: 90, 3: 80, 4: 90, 39: 90, 40: 70, 41: 90 });
   const dayOf = (at: Date): string => `checks/${checkKey(at).slice(0, 10)}.json`;
   const { board } = open(own);
   await settle();
@@ -766,4 +774,65 @@ it("where the board's window has no message box, the start is drawn without 开�
     await settle();
     expect([document.querySelector(".bb-empty h2")!.textContent, document.querySelectorAll(".bb-empty button").length], String(draft)).toEqual(["还没有守护中的 listing", keys]);
   }
+});
+
+it("a day before today with checks and no figure of Amazon's is drawn by its checks, on today's line; a figure, once it comes, takes its place; with neither it stays striped", async () => {
+  const checks: [Date, boolean, string][] = [[atMinute(1, 9, 5), true, "Me"], [atMinute(1, 10, 5), false, "Example Outlet"], [atMinute(1, 11, 5), true, "Me"]];
+  // Yesterday: checks, no figure. The day before: a figure and checks. Three days back: neither.
+  const own = withDayFiles([...checks, [atMinute(2, 9, 5), false, "Example Outlet"]], { 2: 100, 5: 80 });
+  open(own, {}, "zh");
+  await settle();
+  const strip = blocks(cards()[0]!);
+  const [yesterday, before, neither] = [strip.at(-2)!, strip.at(-3)!, strip.at(-4)!];
+  expect([yesterday.dataset["v"], yesterday.getAttribute("aria-label")!.includes("3 次检查中赢得 2 次")]).toEqual(["part", true]);
+  expect(yesterday.getAttribute("style")).toMatch(/--t:/);
+  expect([before.dataset["v"], before.getAttribute("aria-label")!.includes("次检查中")]).toEqual(["full", false]);
+  expect([neither.dataset["v"], neither.getAttribute("aria-label")!.includes("次检查中")]).toEqual(["none", false]);
+});
+
+it("a checked day before today moves neither the listing's figure nor the board's card: those are Amazon's figures alone", async () => {
+  const own = withDayFiles([[atMinute(1, 9, 5), false, "Example Outlet"], [atMinute(1, 10, 5), false, "Example Outlet"]], { 2: 100, 3: 80 });
+  open(own, {}, "en");
+  await settle();
+  expect(blocks(cards()[0]!).at(-2)!.dataset["v"]).toBe("part");
+  expect(cards()[0]!.querySelector(".bb-pct")!.textContent).toBe("90%");
+  const total = [...document.querySelectorAll<HTMLElement>(".bb-total .bb-block")];
+  expect(total.length).toBeGreaterThan(0);
+  expect([total.at(-2)!.dataset["v"], total.at(-2)!.getAttribute("aria-label")!.includes("checks won")]).toEqual(["none", false]);
+});
+
+/** A problem's card as the helper writes it in the Inbox, in cx-board-tasks' form. */
+const inboxCard = (title: string, level: number, words: string): string => `---\nfrom: "@comchatx/cx-featured-offer"\nlevel: ${level}\n---\n\n# ${title}\n\n${words}\n`;
+const view = (): string[] => { const one = document.querySelector<HTMLElement>(".hc-all"); return one === null ? [] : [one.dataset["state"] ?? "", one.querySelector("h2")!.textContent!, one.querySelector(".hc-whole > .hc-line")!.textContent!, ...[...one.querySelector(".hc-whole")!.children].slice(2).flatMap((part) => (part.tagName === "DIV" ? [...part.querySelectorAll("p")].map((p) => p.textContent!) : [part.textContent!]))]; };
+
+it("a problem's row opens its card in place, read from the Inbox at the press, in the helper's view of a job: the way back, its title, how it stands, its words; back puts the keyboard on the row", async () => {
+  const at = day(1, 9), file = cardName(at, US, "B000000001");
+  const { board } = open(Object.fromEntries([listing("B000000001", US, { problems: [{ at, level: 3, title: "Lost at nine" }] })]), { [file]: inboxCard("Lost at nine", 3, "Another seller holds the Buy Box.\n\nThe price was left.") }, "zh");
+  await settle();
+  expect(board.read.mock.calls.some(([one]) => typeof one !== "string")).toBe(false);
+  document.querySelector<HTMLButtonElement>(".bb-sum .bb-prob")!.click();
+  await settle();
+  expect(view()).toEqual(["", "Lost at nine", "特急", "Another seller holds the Buy Box.", "The price was left."]);
+  expect([document.querySelector(".hc-all .hc-back button")!.textContent, document.activeElement!.tagName, document.querySelector(".bb-sum, .bb-list, .bb-done"), board.show.mock.calls]).toEqual(["← Buy Box", "H2", null, []]);
+  document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await settle();
+  expect([view(), document.activeElement!.getAttribute("data-card"), document.activeElement!.closest(".bb-sum") !== null]).toEqual([[], file, true]);
+});
+
+it("a card the Inbox does not give at the press opens with main's line in the failed form; back, the row stands as it was", async () => {
+  open(Object.fromEntries([listing("B000000001", US, { problems: [{ at: day(1, 9), level: 2, title: "Lost at nine", done: "read", doneAt: day(1, 10) }] })]), {}, "zh");
+  await settle();
+  document.querySelector<HTMLButtonElement>(".bb-done .bb-prob")!.click();
+  await settle();
+  expect(view()).toEqual(["failed", "Lost at nine", "已完成", "没有成功，请重试。"]);
+  document.querySelector<HTMLButtonElement>('.hc-all [data-act="back"]')!.click();
+  await settle();
+  expect([view(), document.activeElement!.closest(".bb-done") !== null]).toEqual([[], true]);
+});
+
+it("the classes the opened card borrows stand in the helper's card the page takes in, so a later helper-card.js cannot take them away unseen", () => {
+  const region = /\/\* helper-card\.js: from here[\s\S]*?\/\* helper-card\.js: end \*\//.exec(PAGE)![0];
+  const style = /const STYLE = `([\s\S]*?)`;/.exec(region)![1]!;
+  for (const name of ["hc-all", "hc-back", "hc-whole", "hc-quiet", "hc-name", "hc-line"]) expect(style, name).toMatch(new RegExp(`\\.${name}\\b`));
+  expect(style).toMatch(/\.hc-all\[data-state="failed"\] \.hc-line/);
 });
