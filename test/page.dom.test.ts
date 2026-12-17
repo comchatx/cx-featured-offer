@@ -429,7 +429,7 @@ it("two heads that read the same words each add the marketplaces of their own li
     listing("B000000001", "A1PA6795UKMFR9", { sku: "DE" }),
   ]), {}, "zh");
   await settle();
-  expect(heads().map((one) => one.replace(/—|\d+%/g, "").trim())).toEqual(["ok Brand · A1PA6795UKMFR9 false", "ok Brand · 美国站 false"]);
+  expect(heads().map((one) => one.replace(/—|\d+%/g, "").trim())).toEqual(["ok Brand · 德国站 false", "ok Brand · 美国站 false"]);
 });
 
 it("a store whose names are not read yet is headed by its marketplaces", async () => {
@@ -835,4 +835,13 @@ it("the classes the opened card borrows stand in the helper's card the page take
   const style = /const STYLE = `([\s\S]*?)`;/.exec(region)![1]!;
   for (const name of ["hc-all", "hc-back", "hc-whole", "hc-quiet", "hc-name", "hc-line"]) expect(style, name).toMatch(new RegExp(`\\.${name}\\b`));
   expect(style).toMatch(/\.hc-all\[data-state="failed"\] \.hc-line/);
+});
+
+it("names every marketplace on Amazon's list by its country, in the reader's language, the UK by GB, two in Chinese shorter; an id not on the list prints as it is", async () => {
+  const ids = ["A2Q3Y263D00KWC", "A1F83G8C2ARO7P", "A17E79C6D8DWNP", "A2VIGQ35RCS4UG", "A39IBJ37TRP1C6", "A1VC38T7YXB528", "AXXXXXXXXXXXXX"];
+  for (const [locale, names] of [["zh", ["巴西站", "英国站", "沙特站", "阿联酋站", "澳大利亚站", "日本站", "AXXXXXXXXXXXXX"]], ["en", ["Brazil", "United Kingdom", "Saudi Arabia", "United Arab Emirates", "Australia", "Japan", "AXXXXXXXXXXXXX"]]] as const) {
+    open(Object.fromEntries([listing("B000000001", US), ...ids.map((id, k) => listing(`B00000001${k}`, id))]), {}, locale);
+    await settle();
+    expect([...document.querySelectorAll(".bb-where")].map((one) => one.textContent), locale).toEqual(locale === "zh" ? ["美国站", ...names] : ["United States", ...names]);
+  }
 });

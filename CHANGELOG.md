@@ -4,6 +4,8 @@
 
 - The guard's Instructions (指令), on the helper's card, are what the seller told the guard: cx writes each rule the seller gives the guard as a line under the head of the helper's own file, `helpers/agent-buy-box.md`, and the helper reads it at each check. What the seller said of one listing alone stays in that listing's `featured-offer.md`, which the helper reads beside it. A guard of the whole store checks every listing on sale in the store, in the marketplaces it names, and needs no file for each listing. A guard made before this version keeps its words where they are; its card reads 「未设置指令」 until the seller says a rule.
 - A problem's row, on the board's card, in 已处理 and in a day's card, opens the problem's card in place, read from the Inbox at the press, with 「← Buy Box」 back to the row; it no longer turns to the Inbox.
+- Every marketplace on Amazon's list is named, 「巴西站」 / "Brazil" and the rest, not only the US, Canada and Mexico.
+- A rule the seller gives for some marketplaces, stores or listings names them in its line, in either file; a guard of some listings names each one's marketplace, and its store where more than one sells it. A line naming others allows nothing in a check; a conflict, or a line the helper cannot place, changes nothing and asks on the problem's card.
 - A day before today that cx checked and Amazon has no figure for yet keeps its colour from its checks, with 「{made} 次检查中赢得 {won} 次」 on its day card, until Amazon's figure for it comes. The listing's figure and the board's card stay Amazon's figures alone.
 
 ## 0.6.2

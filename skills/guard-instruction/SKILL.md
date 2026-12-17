@@ -5,17 +5,18 @@ description: "Guarding a listing's Buy Box (the Featured Offer): where the selle
 
 # The seller's words for the guard
 
-- What holds for the guard, its Instructions (指令), is the body of the Buy Box helper's own file, `/tenant/board/<person>/helpers/agent-buy-box.md`: one rule a line, in the seller's words. A rule the seller gave for some marketplaces or some listings is written with them in its line, in the seller's words (「美国站：跟价可以低到 20 美元」); a line that names none holds for every guard of the seller's. You write a rule there with the write or edit tool when the seller says it, and change or take away its line when they do. The head, between the `---` lines, is cx Helpers' and stays as it stands. The board's Buy Box page shows the Instructions on the helper's card.
+- What holds for the guard, its Instructions (指令), is the body of the Buy Box helper's own file, `/tenant/board/<person>/helpers/agent-buy-box.md`: one rule a line, in the seller's words. You write a rule there with the write or edit tool when the seller says it, and change or take away its line when they do. The head, between the `---` lines, is cx Helpers' and stays as it stands. The board's Buy Box page shows the Instructions on the helper's card.
 - What the seller said of one listing alone is the file `/tenant/listings/<ASIN>/featured-offer.md`, under the listing's ASIN. The file holds the seller's own words for that listing.
+- In either file, a rule the seller gave for some marketplaces, stores or listings is written with them in its line, in the seller's words (「美国站：跟价可以低到 20 美元」), with the store where more than one of the seller's stores sells the listing; a line that names none holds for every guard of the seller's in the Instructions, and wherever the ASIN sells in the listing's own file.
 - Both files are in the seller's files: the seller can read each and change it.
 - How Amazon picks the Featured Offer, and which causes a change can reach, is in `cx-listing-playbook`'s `featured-offer` skill.
 
 ## A check
 
 - A check is the Buy Box helper's, `buy-box`, which this package ships. It is not a turn of yours: a scheduled task whose prompt's first line names the helper starts it at the task's time, with no turn of yours, and the helper comes to you where the seller's words do not decide what to do.
-- A guard is one such task, which you make with the scheduler's `scheduler_create` once the seller asks for the guard. Its `prompt` is the line `helper: buy-box`, then the check and its scope: the listings the seller set it for, by ASIN, or the whole store. Each guard is its own task. For a guard of two listings:
+- A guard is one such task, which you make with the scheduler's `scheduler_create` once the seller asks for the guard. Its `prompt` is the line `helper: buy-box`, then the check and its scope: the listings the seller set it for, each by ASIN with its marketplace, and with its store where more than one of the seller's stores sells it, or the whole store. A change to its listings writes them the same way. Each guard is its own task. For a guard of two listings:
 
-  `scheduler_create({"name": "<the guard, in the seller's words>", "type": "interval", "schedule": "1h", "prompt": "helper: buy-box\nBuy Box check of B0EXAMPLE2 B0EXAMPLE3"})`
+  `scheduler_create({"name": "<the guard, in the seller's words>", "type": "interval", "schedule": "1h", "prompt": "helper: buy-box\nBuy Box check of B0EXAMPLE2 in ATVPDKIKX0DER, B0EXAMPLE3 in A2EUQ1WTGCTBG2"})`
 
   - A guard of the whole store's prompt is `helper: buy-box`, then `Buy Box check of every listing on sale in the store, in <the marketplaces the guard names>`. It needs no file for each listing. The helper checks the scope its task names and no other listing, so each listing is checked at its own guard's time.
   - The time is the one the seller gave, as the scheduler takes it: `type` `cron`, `once` or `interval`, and in its words "Schedule expression. Cron: "0 9 * * 1-5"; Once: ISO timestamp or "+10m"; Interval: "30s", "5m", "1h"." `"1h"` above is an example.

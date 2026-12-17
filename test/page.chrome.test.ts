@@ -248,7 +248,7 @@ it.skipIf(at === undefined)("every state at the board's widths, zh and en, light
             expect(drawn.helper, `${world} ${width}`).toBe(true);
             expect([drawn.order, drawn.beside], `${world} ${width}`).toEqual(width >= 1008 ? [["entry", "bb-list", "bb-done", "bb-helper"], true] : [["entry", "bb-helper", "bb-list", "bb-done"], false]);
           }
-          if (world === "same") expect(drawn.heads).toEqual(lang === "zh" ? ["Example Home · A1PA6795UKMFR9", "Example Home · 美国站"] : ["Example Home · A1PA6795UKMFR9", "Example Home · United States"]);
+          if (world === "same") expect(drawn.heads).toEqual(lang === "zh" ? ["Example Home · 德国站", "Example Home · 美国站"] : ["Example Home · Germany", "Example Home · United States"]);
           if (world === "stores") {
             // Each row's arrow stands at its row's right edge, one column down a card.
             const edges = await browser.evaluate<number[][]>(`[".bb-sum", ".bb-done"].map((box) => [...new Set([...document.querySelectorAll(box + " .bb-prob > svg.icon")].map((one) => Math.round(one.getBoundingClientRect().right)))])`);
