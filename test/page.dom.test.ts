@@ -760,6 +760,28 @@ it("a day Amazon's report has a figure for has its day's files read when the day
   expect(read()).not.toContain(dayOf(atMinute(40, 9, 0)));
 });
 
+it("a past day opened on one listing, then on another: each names its own holder from the one day's file, read once", async () => {
+  const shares = { 2: 90, 3: 80, 4: 90 };
+  const [fileA, rawA] = listing("B000000001", US, { sku: "A-ONE", shares });
+  const [fileB, rawB] = listing("B000000002", US, { sku: "B-TWO", shares });
+  const strip = (raw: string): string => { const { checks: _none, ...one } = JSON.parse(raw) as Record<string, unknown>; return JSON.stringify(one); };
+  const at = atMinute(3, 9, 45), dayFile = `checks/${checkKey(at).slice(0, 10)}.json`;
+  const held = { [fileA.replace(/\.json$/, "")]: { [checkKey(at)]: { won: false, by: "Outlet A" } }, [fileB.replace(/\.json$/, "")]: { [checkKey(at)]: { won: false, by: "Outlet B" } } };
+  const { board } = open({ [fileA]: strip(rawA), [fileB]: strip(rawB), [dayFile]: JSON.stringify(held) });
+  await settle();
+  const named = async (card: HTMLElement): Promise<string> => {
+    blocks(card).at(-4)!.click();
+    await settle();
+    const said = blocks(card)[9]!.getAttribute("aria-label")!;
+    card.querySelector<HTMLButtonElement>(".bb-icon")!.click();
+    await settle();
+    return said;
+  };
+  const card = (sku: string): HTMLElement => cards().find((one) => one.querySelector(".bb-name")!.textContent === sku)!;
+  expect([await named(card("A-ONE")), await named(card("B-TWO"))]).toEqual(["09:00 · Outlet A", "09:00 · Outlet B"]);
+  expect(board.read.mock.calls.filter(([file]) => file === dayFile)).toHaveLength(1);
+});
+
 it("a day whose day file the board refuses is asked for once when opened, and again only at the next load, never at each draw", async () => {
   const own = withDayFiles([[atMinute(3, 9, 5), true, "My Store"], [atMinute(3, 9, 45), false, "Example Outlet"]], { 2: 90, 3: 80, 4: 90 });
   const refusedDay = `checks/${checkKey(atMinute(3, 9, 5)).slice(0, 10)}.json`;
