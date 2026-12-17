@@ -2241,16 +2241,13 @@
       // A day file asked here is asked once until the next load, whose list starts it again: a refused one is not asked at each draw.
       const unread = utcDates(d).map((date) => dayFiles.get(date)).filter((file) => file !== undefined && !kept.has(file) && !dayAsked.has(file));
       for (const file of unread) dayAsked.add(file);
-      if (unread.length > 0) void Promise.all(unread.map((file) => keepFile(file, dayOf))).then(() => {
-        // The strip draws from the listing it was made with: the day's checks go into it, as the next whole draw has them.
-        const name = L.file.replace(/\.json$/, ""), known = new Set(L.checks.map((c) => c.key));
-        for (const file of unread) L.checks.push(...checksIn(kept.get(file)?.value?.[name]).filter((c) => !known.has(c.key) && (known.add(c.key), true)));
-        L.checks.sort((x, y) => x.at - y.at);
-        if (at !== null && keyOf(days[at]) === keyOf(d)) draw();
-      }, () => {});
+      if (unread.length > 0) void Promise.all(unread.map((file) => keepFile(file, dayOf))).then(() => { if (at !== null && keyOf(days[at]) === keyOf(d)) draw(); }, () => {});
       const backButton = labelled(h("button", { type: "button", class: "bb-icon", "aria-label": W.back(), onclick: (event) => close(event.detail === 0) }, icon(BACK)), W.back());
       dayTag.replaceChildren(backButton, h("span", {}, md(d)));
-      const checks = L.checks.filter((one) => keyOf(one.at) === keyOf(d));
+      // The day's checks: the listing's own, and its own in the day's files as read, which any listing opened on that day takes from.
+      const name = L.file.replace(/\.json$/, ""), known = new Set(L.checks.map((c) => c.key));
+      const fromDays = utcDates(d).flatMap((date) => checksIn(kept.get(dayFiles.get(date))?.value?.[name])).filter((c) => !known.has(c.key) && (known.add(c.key), true));
+      const checks = [...L.checks, ...fromDays].filter((one) => keyOf(one.at) === keyOf(d)).sort((x, y) => x.at - y.at);
       const blocks = Array.from({ length: 24 }, (_, hour) => {
         const made = checks.filter((one) => one.at.getHours() === hour && typeof one.won === "boolean");
         const found = made.at(-1);
