@@ -62,7 +62,7 @@ The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
   {"ATVPDKIKX0DER.json":{"inbox":"inbox","listings":{"B000000000":{"shares":{"2026-12-06":71.2},"won":false},"B000000001":{"won":true},"B000000002":{"failed":"no flag"}}}}
   ```
 
-  - The script takes in each date's share and each card's fields over what stood, joins the problems, writes each marketplace's file and each day's file once, takes the check's file away, and prints for each marketplace how many listings and checks it wrote and how many failed, and what it could not take. No `won` needs `failed`, else exit 1.
+  - The script takes in each date's share and each card's fields over what stood, joins the problems, writes each marketplace's file and each day's file once, takes the check's file away, and prints for each marketplace how many listings and checks it wrote and how many failed, and what it could not take. `failed` is only for a request that did not come or an offer with no flag; with neither, exit 1.
   - Each day's checks stand in `checks/<YYYY-MM-DD>.json`, under `<the marketplace file's name without .json>-<ASIN>` and each check's time, `YYYY-MM-DDTHH:MM:SSZ`, with `won` and `by`; days older than the 90 the tab draws go. They are the script's and the tab's alone.
   - A listing's own file of an earlier version, `<marketplaceId>-<ASIN>.json`, is taken into its marketplace's file at the script's next run, its checks into the day files, and goes after; one that does not parse stays, and is named. Until then the tab draws from both.
   - The board's Buy Box tab draws each marketplace's listings from its file and the day files, each under its store, from `store` and `stores.json`.
