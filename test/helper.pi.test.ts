@@ -16,7 +16,7 @@ const MODULES = join(ROOT, "node_modules");
 const PI = join(MODULES, "@earendil-works/pi-coding-agent/dist/cli.js");
 const PACKAGES = [join(MODULES, "@amaster.ai/pi-task-scheduler"), join(MODULES, "pi-subagents"), join(MODULES, "@comchatx/cx-subagents"), join(MODULES, "@comchatx/cx-schedule"), join(MODULES, "@comchatx/cx-board-tasks"), ROOT];
 const BOX_CONFIG = { asyncByDefault: true, toolActivation: "eager", maxActiveAsyncRunsPerSession: 2, enableSlashCommands: false };
-const HELPER = "You are the seller's Buy Box helper";
+const HELPER = "Guard the seller's Buy Box in the scope your task names.";
 const [A, B, C] = ["B000000001", "B000000002", "B000000003"] as const;
 const GUARD_A = `Buy Box guard for ${A}`, GUARD_B = `Weekly Buy Box guard for ${B}`, GUARD_C = `Buy Box guard for ${C}`;
 const guard = (asin: string) => `helper: buy-box\nBuy Box check of ${asin}`;

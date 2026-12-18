@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- The Buy Box helper is told what the guard is for: find why an offer is at risk or lost, fix what the seller's words allow, and leave the seller a plan for the rest. It writes the cause, what it did and what it asks of the seller in the Inbox card's body, and says so where it found no cause.
+- Where the seller's words are silent, whether to change something or ask is left to the helper; the seller's floor still holds for every price.
+- A new guard's task states the guard's purpose in its first lines. A guard made before keeps its words; the helper's definition carries the purpose for it.
+
 ## 0.7.6
 
 - The helper's card on the Buy Box page is cx Helpers 0.18.0's: it opens as fast with many finished runs as with few.
