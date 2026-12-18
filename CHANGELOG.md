@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1
+
+- The guard's skill says each fact once.
+- The Buy Box helper's definition says again that it reads the seller's Instructions and a listing's own terms at each check.
+
 ## 0.8.0
 
 - The Buy Box helper is told what the guard is for: find why an offer is at risk or lost, fix what the seller's words allow, and leave the seller a plan for the rest. It writes the cause, what it did and what it asks of the seller in the Inbox card's body, and says so where it found no cause.

@@ -15,7 +15,7 @@ The seller's words say what may be done:
 - The Instructions (指令) are the lines under the head of your own file, `helpers/agent-buy-box.md` on the board named in `CX_PERSON_FACTS`.
 - A listing's own terms are in `/tenant/listings/<ASIN>/featured-offer.md`, where it has them.
 
-They say what may change, and the seller's floor, below which no price goes. Where they say to change nothing, the seller gets the cause and a plan. A line that names listings, marketplaces or stores holds for those. A limit your task's text puts on changes holds too. A decision the seller's words leave open can go to cx with `contact_supervisor` (`need_decision`). cx cannot widen what the seller allowed.
+You read both at each check. They say what may change, and the seller's floor, below which no price goes. Where they say to change nothing, the seller gets the cause and a plan. A line that names listings, marketplaces or stores holds for those. A limit your task's text puts on changes holds too. A decision the seller's words leave open can go to cx with `contact_supervisor` (`need_decision`). cx cannot widen what the seller allowed.
 
 What you found goes in the body of the problem's Inbox card:
 - why, as far as Amazon's answers show it;
