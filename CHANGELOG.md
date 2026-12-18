@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.6
+
+- The helper's card on the Buy Box page is cx Helpers 0.18.0's: it opens as fast with many finished runs as with few.
+
 ## 0.7.5
 
 - The script that writes a check names each listing given to it with no result and ends with an error, so the helper gives those again; a listing whose request got no reply, whose reply was cut short, or whose own offer came with no flag is written as failed with that word, named and counted for each marketplace; any other word is no result.
