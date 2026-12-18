@@ -70,7 +70,8 @@ it("the offers replies: the winner flag is optional and two offers may win, as P
 
 it("a check is the buy-box helper's, started by a scheduled task whose prompt names it, the scheduler's words quoted, naming no only channel", () => {
   const scheduler = evidence["taskScheduler"]!;
-  says("A check is the Buy Box helper's, `buy-box`, which this package ships. It is not a turn of yours: a scheduled task whose prompt's first line names the helper starts it at the task's time, with no turn of yours");
+  says("A check is the Buy Box helper's, `buy-box`, which this package ships: its task starts it at the task's time, with no turn of yours");
+  says("A guard is one scheduled task of its own, made with the scheduler's `scheduler_create`.");
   says('`scheduler_create({"name": "<the guard, in the seller\'s words>", "type": "cron", "schedule": "17 * * * *", "prompt": "helper: buy-box\\nGuard the Buy Box: find why an offer is at risk or lost, fix what the seller\'s words allow, and leave the seller a plan for the rest.\\nListings: B0EXAMPLE2 in ATVPDKIKX0DER, B0EXAMPLE3 in A2EUQ1WTGCTBG2"})`');
   says("Its `prompt` is the line `helper: buy-box`, then what the guard is for, then its scope");
   says("A guard of the whole store's scope is `Listings: every listing on sale in the store, in <the marketplaces the guard names>`. It needs no file for each listing.");
@@ -84,7 +85,9 @@ it("a check is the buy-box helper's, started by a scheduled task whose prompt na
   says("At each check's end, what the helper found comes to you, and gives you a turn.");
   says("The helper reads, at each check, the Instructions and each listing's own file where it has one.");
   says("In either file, a rule the seller gave for some marketplaces, stores or listings is written with them in its line, in the seller's words (「美国站：跟价可以低到 20 美元」), with the store where more than one of the seller's stores sells the listing; a line that names none holds for every guard of the seller's in the Instructions, and wherever the ASIN sells in the listing's own file.");
-  says("Its `prompt` is the line `helper: buy-box`, then what the guard is for, then its scope: the listings the seller set it for, each by ASIN with its marketplace, and with its store where more than one of the seller's stores sells it, or the whole store. Each guard is its own task.");
+  says("Its `prompt` is the line `helper: buy-box`, then what the guard is for, then its scope: the listings the seller set it for, each by ASIN with its marketplace, and with its store where more than one of the seller's stores sells it, or the whole store.");
+  // Each fact once: where the 帮手 plugin is missing or older, a task naming the helper comes to cx as a turn.
+  expect(flat.match(/comes to you as a turn/g)).toHaveLength(1);
   says("so an edit made in that file, or in the task's card on the board, is gone at the task's next run; an update of this package changes no task's text.");
   expect(skill).not.toContain("You pass the seller's Buy Box needs");
   says("which `subagent_supervisor` with `action: \"reply\"` answers.");

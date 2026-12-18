@@ -14,8 +14,8 @@ description: "Guarding a listing's Buy Box (the Featured Offer): the guard finds
 
 ## A guard
 
-- A check is the Buy Box helper's, `buy-box`, which this package ships. It is not a turn of yours: a scheduled task whose prompt's first line names the helper starts it at the task's time, with no turn of yours, and the helper can ask you on its way.
-- A guard is one such task, made with the scheduler's `scheduler_create`. Its `prompt` is the line `helper: buy-box`, then what the guard is for, then its scope: the listings the seller set it for, each by ASIN with its marketplace, and with its store where more than one of the seller's stores sells it, or the whole store. Each guard is its own task. For a guard of two listings:
+- A check is the Buy Box helper's, `buy-box`, which this package ships: its task starts it at the task's time, with no turn of yours, and the helper can ask you on its way.
+- A guard is one scheduled task of its own, made with the scheduler's `scheduler_create`. Its `prompt` is the line `helper: buy-box`, then what the guard is for, then its scope: the listings the seller set it for, each by ASIN with its marketplace, and with its store where more than one of the seller's stores sells it, or the whole store. For a guard of two listings:
 
   `scheduler_create({"name": "<the guard, in the seller's words>", "type": "cron", "schedule": "17 * * * *", "prompt": "helper: buy-box\nGuard the Buy Box: find why an offer is at risk or lost, fix what the seller's words allow, and leave the seller a plan for the rest.\nListings: B0EXAMPLE2 in ATVPDKIKX0DER, B0EXAMPLE3 in A2EUQ1WTGCTBG2"})`
 
@@ -33,7 +33,7 @@ description: "Guarding a listing's Buy Box (the Featured Offer): the guard finds
 - Its prompt keeps the words it was made with, which may say what to check and not what the guard is for. The helper's own definition says what the guard is for at every check, whatever the task's text. A guard of the whole store made before names its scope `every guarded listing`: every listing on sale in the store, in the marketplaces it names.
 - A guard that stands as an `interval` is moved to the clock with `scheduler_update`: its `taskId`, `type: "cron"`, and the `schedule` at a minute of its own (`"1h"` is `"<minute> * * * *"`). It is the same task; its name, prompt and runs stay. Nothing moves by itself.
 - A guard with no `helper:` line is a scheduled task whose prompt is a turn of yours. It still fires as that turn, and its prompt asks you for the check, as before. It is moved by changing its task, not by deleting it and making another: `scheduler_update` with its `prompt` given the first line `helper: buy-box`, the guard's scope after it. Its name, time and runs stay.
-- Updating this plugin from a version that did not need the 帮手 plugin changes no other plugin, so it may not be there, or may be an earlier version. Where it is not there or is earlier than 0.15.0, a task that names the helper still comes to you as a turn.
+- Updating this plugin from a version that did not need the 帮手 plugin changes no other plugin, so it may not be there, or may be an earlier version.
 
 ## Where a check leaves what it found
 
