@@ -1,11 +1,10 @@
-import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fauxProvider } from "@earendil-works/pi-ai";
 import { createAgentSession, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
 import { expect, it } from "vitest";
 import { OLD_TAB, TAB, takeInOld } from "../extensions/buy-box-folder.js";
-import { nth, takeIn } from "../extensions/take-in.js";
 import { loadPackage, scratch } from "./pi.js";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -23,24 +22,14 @@ it("the tab's folder, as the manifest declares it, is an address part of lowerca
   expect(readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8")).toContain(`\`/tenant/board/<person>/${declared.tab}/<marketplaceId>.json\``);
 });
 
-it("names a file's second copy before its extension", () => {
-  expect([nth("A-B.json", 2), nth("notes", 3)]).toEqual(["A-B-2.json", "notes-3"]);
-});
-
-it("takes a folder in with each file's name, time and bytes, writes over nothing, and takes up a move stopped half way", () => {
-  const root = scratch();
+it("reads a marketplace's file taken in from the old folder as it read there: the same bytes, time and listings", () => {
+  const cwd = scratch();
   const at = Date.UTC(2026, 11, 7, 9, 15);
-  put(join(root, "old", "ATVPDKIKX0DER-B000000001.json"), "mine", at);
-  put(join(root, "old", "b.json"), "B");
-  put(join(root, "old", "same.json"), "S");
-  put(join(root, "new", "ATVPDKIKX0DER-B000000001.json"), "theirs");
-  put(join(root, "new", "same.json"), "S");
-  linkSync(join(root, "old", "b.json"), join(root, "new", "b.json"));
-  takeIn(join(root, "old"), join(root, "new"));
-  const read = (name: string): string => readFileSync(join(root, "new", name), "utf8");
-  expect([names(join(root, "new")), existsSync(join(root, "old"))]).toEqual([["ATVPDKIKX0DER-B000000001-2.json", "ATVPDKIKX0DER-B000000001.json", "b.json", "same.json"], false]);
-  expect([read("ATVPDKIKX0DER-B000000001.json"), read("ATVPDKIKX0DER-B000000001-2.json"), statSync(join(root, "new", "ATVPDKIKX0DER-B000000001-2.json")).mtimeMs]).toEqual(["theirs", "mine", at]);
-  expect(takeIn(join(root, "old"), join(root, "new")).size).toBe(0);
+  const file = JSON.stringify({ marketplace: "ATVPDKIKX0DER", inbox: "inbox", listings: { B000000001: { asin: "B000000001", shares: { "2026-12-06": 71.2 }, problems: [] } } });
+  put(join(cwd, "board", "p1", OLD_TAB, "ATVPDKIKX0DER.json"), file, at);
+  takeInOld(cwd);
+  const now = join(cwd, "board", "p1", TAB, "ATVPDKIKX0DER.json");
+  expect([readFileSync(now, "utf8"), statSync(now).mtimeMs, JSON.parse(readFileSync(now, "utf8"))]).toEqual([file, at, JSON.parse(file)]);
 });
 
 it("takes in the old folder on every board under cx's folder, a person's and the organisation's, and makes nothing where there is none", () => {

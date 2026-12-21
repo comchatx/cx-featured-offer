@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2
+
+- The take-in of the tab's old folder, `Buy Box/` into `buy-box/`, is the library `@comchatx/take-in` 0.1.0, a dependency npm installs with the package, in place of the copy this package held word for word with cx-schedule and cx-subagents. It moves the same files the same way.
+
 ## 0.8.0
 
 - The Buy Box helper is told what the guard is for: find why an offer is at risk or lost, fix what the seller's words allow, and leave the seller a plan for the rest. It writes the cause, what it did and what it asks of the seller in the Inbox card's body, and says so where it found no cause.

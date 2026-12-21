@@ -37,7 +37,10 @@ it("is @comchatx/cx-featured-offer; the Plugins page installs every borrowed plu
   expect(manifest()["comchatx"]["needs"]).toEqual(["@comchatx/cx-schedule"]);
   expect(manifest()["comchatx"]["builds"]).toEqual(["@comchatx/cx-schedule", "cx-listing-playbook", { on: "cx-amazon-sp-api", why: { en: "Reads your offers and changes your prices.", zh: "用于读取报价，并在店铺里改价。" } }, { on: "cx-keepa", need: "optional", why: { en: "Lets cx read the Buy\u00a0Box's history as it looks for why.", zh: "用于让 cx 查原因时也看 Buy\u00a0Box 的历史。" } }, "@comchatx/cx-board", "@comchatx/cx-board-tasks", "@comchatx/cx-subagents"]);
   expect(manifest()["pi"]).toEqual({ extensions: ["./extensions/buy-box-folder.ts", "./extensions/card-from.ts"], skills: ["./skills"], prompts: ["./prompts"] });
-  for (const field of ["dependencies", "bundleDependencies", "bundledDependencies"]) expect(manifest()[field], field).toBeUndefined();
+  // The take-in of the tab's old folder is the library's, pinned, installed with the package: no copy of it is packed.
+  expect(manifest()["dependencies"]).toEqual({ "@comchatx/take-in": "0.1.0" });
+  expect((JSON.parse(readFileSync(join(ROOT, "node_modules", "@comchatx", "take-in", "package.json"), "utf8")) as { version: string }).version).toBe("0.1.0");
+  for (const field of ["bundleDependencies", "bundledDependencies"]) expect(manifest()[field], field).toBeUndefined();
 });
 
 it("ships one helper for pi-subagents, buy-box, named to cx, in the background, with no clock, beside pi's own prompt, the project's context and the skills", () => {
@@ -68,7 +71,7 @@ it("the tarball holds the helper, the template, the skill and its script, the bo
     { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>;
   const packs = Array.isArray(answer) ? answer : Object.values(answer);
   expect(packs).toHaveLength(1);
-  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/buy-box-folder.ts", "extensions/card-from.ts", "extensions/take-in.ts", "package.json", "page/buybox.html", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md", "skills/guard-instruction/add-check.mjs"]);
+  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/buy-box-folder.ts", "extensions/card-from.ts", "package.json", "page/buybox.html", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md", "skills/guard-instruction/add-check.mjs"]);
 }, 60_000);
 
 it("the comchatx field carries no description, which the Plugins page never draws: the card's Chinese line is about", () => {

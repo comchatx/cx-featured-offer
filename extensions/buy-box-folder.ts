@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { takeIn } from "./take-in.js";
+import { takeIn } from "@comchatx/take-in";
 
 /** The tab's folder on a board, as the manifest declares it (`comchatx.board.tab`). */
 export const TAB: string = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { comchatx: { board: { tab: string } } }).comchatx.board.tab;
@@ -10,7 +10,7 @@ export const OLD_TAB = "Buy Box";
 
 /**
  * Each board's old tab under cx's folder taken into the tab: every person's and the organisation's, each file linked in under its own
- * name before it leaves the old folder, nothing written over (`take-in.ts`). It looks and acts at each session start, and nothing records
+ * name before it leaves the old folder, nothing written over (`takeIn`, from the library `@comchatx/take-in`). It looks and acts at each session start, and nothing records
  * that it ran.
  */
 export function takeInOld(cwd: string): void {
