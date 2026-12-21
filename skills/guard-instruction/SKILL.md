@@ -42,7 +42,7 @@ The seller's board is `/tenant/board/<person>/`, as the `cx-board` skill says.
 - **A problem is one card in the seller's Inbox**, in `cx-board-tasks`' format, at `/tenant/board/<person>/<inbox>/<time>-buybox-<marketplaceid>-<asin>.md`.
   - `<inbox>` is the Inbox's directory under the board, as the `cx-board-tasks` skill names it.
   - `<time>` is when it was written, as `YYYYMMDD-HHMMSS` in UTC; `<marketplaceid>` and `<asin>` are the listing's marketplace identifier and ASIN in lowercase. So the same ASIN in two marketplaces, met in the same second, is two cards.
-  - Its head carries `from: "@comchatx/cx-featured-offer"`, which the Inbox shows as where the card came from.
+  - Its head carries `from: "@comchatx/cx-featured-offer"`, this package's name, as the `cx-board-tasks` skill says.
   - Its body is Markdown, as long as it needs: why, as far as Amazon's answers show it, what was done, and what is asked of the seller. The board shows it when the seller opens the card.
   - `level: 3` is drawn 特急 / Very urgent, and `level: 2` 加急 / Urgent.
   - The level a card carries is a judgement of what the seller's words say: the Instructions, and the listing's `featured-offer.md` where it has one. This package sets no threshold.

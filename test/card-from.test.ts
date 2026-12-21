@@ -22,6 +22,12 @@ it("names the package, and the skill's form of a card carries it", () => {
   expect(read(join(ROOT, "skills", "guard-instruction", "SKILL.md"))).toContain('Its head carries `from: "@comchatx/cx-featured-offer"`');
 });
 
+it("leaves what `from` is to the Inbox's skill: the guard's names its own value and points there", () => {
+  const skill = read(join(ROOT, "skills", "guard-instruction", "SKILL.md"));
+  expect(skill).toContain('Its head carries `from: "@comchatx/cx-featured-offer"`, this package\'s name, as the `cx-board-tasks` skill says.');
+  expect(skill).not.toContain("which the Inbox shows as where the card came from");
+});
+
 it("puts from first in a card's head, gives a card with no head one, and leaves a head that names one", () => {
   expect(stamped('---\ntitle: "A"\nlevel: 3\n---\n\nWords\n')).toBe(`---\nfrom: "${FROM}"\ntitle: "A"\nlevel: 3\n---\n\nWords\n`);
   expect(stamped('---\r\ntitle: "A"\r\n---\r\nWords\r\n')).toBe(`---\nfrom: "${FROM}"\ntitle: "A"\r\n---\r\nWords\r\n`);
