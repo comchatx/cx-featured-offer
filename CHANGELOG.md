@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- The skill names the guard's cards' `from` and leaves what it is to the Inbox's own skill (`cx-board-tasks` 0.9.3), which now says it. The cards and the Inbox read as before.
+
 ## 0.8.0
 
 - The Buy Box helper is told what the guard is for: find why an offer is at risk or lost, fix what the seller's words allow, and leave the seller a plan for the rest. It writes the cause, what it did and what it asks of the seller in the Inbox card's body, and says so where it found no cause.
