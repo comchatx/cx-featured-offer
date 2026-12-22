@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0
+
+- The helper's card on the Buy Box page is the one cx Helpers hands out, and its scheduled tasks are cx-schedule's rows, so both change with those plugins: the page no longer carries a copy of either. A job that failed reads 失败 / Failed there, as on the 帮手 tab, where the copy read 出错，已停止 / Stopped by an error.
+- It needs cx Helpers 0.19.0 and 定时任务 0.13.0 or later. With an earlier one the page draws without the helper's card.
+
 ## 0.8.2
 
 - The Buy Box page takes a problem's title, how urgent it is and whether it is done from its card in the Inbox, and reads the card again when it changes: a card marked done or given another urgency in the Inbox shows so on the page at once. It took them from a copy in the guard's own file, which a check brought up to date.
