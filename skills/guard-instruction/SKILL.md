@@ -25,7 +25,7 @@ description: "Guarding a listing's Buy Box (the Featured Offer): the guard finds
   - At each check's end, what the helper found comes to you, and gives you a turn.
   - A change to a guard's listings, time or words is a change to its task, with `scheduler_update`: in the scheduler's words, "Update a scheduled prompt. Can change schedule, prompt text, name, or enable/disable." Its name and its runs stay. The scheduler writes its tasks' file back at each run, so an edit made in that file, or in the task's card on the board, is gone at the task's next run; an update of this package changes no task's text.
 - The helper reads, at each check, the Instructions and each listing's own file where it has one.
-- The helper's ask comes to you as pi-subagents' supervisor request, which `subagent_supervisor` with `action: "reply"` answers.
+- The helper's ask comes to you as a message naming its run, which `helper_message` answers.
 - The helper is started by the 帮手 plugin, `@comchatx/cx-subagents`, from the version that takes a scheduled task's run, 0.15.0. Where it is not installed, or an earlier version is, a task naming the helper comes to you as a turn, its whole prompt, and the check is yours, as that prompt asks.
 
 ### A guard set up before this version

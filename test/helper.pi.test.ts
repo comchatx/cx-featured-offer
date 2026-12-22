@@ -8,14 +8,13 @@ import { fileURLToPath } from "node:url";
 import { afterAll, expect, it } from "vitest";
 import { scratch } from "./pi.js";
 
-// The Buy Box helper on the box's pi, its scheduler and pi-subagents, with the packages a seller's install brings: cx's own pi in RPC
+// The Buy Box helper on the box's pi and its scheduler, with the packages a seller's install brings: cx's own pi in RPC
 // mode as the box starts it, and a scripted model on loopback in place of the vendor. A guard is a scheduled task whose prompt names the
 // helper; cx-schedule hands its run to cx-subagents, which starts the helper.
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const MODULES = join(ROOT, "node_modules");
 const PI = join(MODULES, "@earendil-works/pi-coding-agent/dist/cli.js");
-const PACKAGES = [join(MODULES, "@amaster.ai/pi-task-scheduler"), join(MODULES, "pi-subagents"), join(MODULES, "@comchatx/cx-subagents"), join(MODULES, "@comchatx/cx-schedule"), join(MODULES, "@comchatx/cx-board-tasks"), ROOT];
-const BOX_CONFIG = { asyncByDefault: true, toolActivation: "eager", maxActiveAsyncRunsPerSession: 2, enableSlashCommands: false };
+const PACKAGES = [join(MODULES, "@amaster.ai/pi-task-scheduler"), join(MODULES, "@comchatx/cx-subagents"), join(MODULES, "@comchatx/cx-schedule"), join(MODULES, "@comchatx/cx-board-tasks"), ROOT];
 const HELPER = "Guard the seller's Buy Box in the scope your task names.";
 const [A, B, C] = ["B000000001", "B000000002", "B000000003"] as const;
 const GUARD_A = `Buy Box guard for ${A}`, GUARD_B = `Weekly Buy Box guard for ${B}`, GUARD_C = `Buy Box guard for ${C}`;
@@ -36,16 +35,13 @@ const told: string[] = [];
 const reads: { task: string; asin: string }[] = [];
 
 function cx(body: Body, last: string) {
-  if (last.startsWith("LIST")) return call("subagent", { action: "list" });
   if (last.startsWith("GUARD A")) return call("scheduler_create", { name: GUARD_A, type: "interval", schedule: "1m", prompt: guard(A) });
   if (last.startsWith("GUARD B")) return call("scheduler_create", { name: GUARD_B, type: "cron", schedule: "0 9 * * 1", prompt: guard(B) });
   // A guard as an earlier version made it: a task whose prompt is a turn of cx's.
   if (last.startsWith("OLD C")) return call("scheduler_create", { name: GUARD_C, type: "cron", schedule: "0 9 * * *", prompt: `Check the Buy Box of ${C} as its featured-offer.md says.` });
   if (last.startsWith("MOVE C")) return call("scheduler_update", { taskId: last.split(" ")[2], prompt: guard(C) });
-  const ask = /"requestId"\s*:\s*"([^"]+)"|replyTo[^A-Za-z0-9_-]+([A-Za-z0-9_-]{6,})|request[ _]id[^A-Za-z0-9_-]+([A-Za-z0-9_-]{6,})/i.exec(last);
-  if (ask !== null && /supervisor|need_decision/i.test(last) && !made(body).includes("subagent_supervisor")) {
-    return call("subagent_supervisor", { action: "reply", replyTo: ask[1] ?? ask[2] ?? ask[3], message: "Leave the price; the seller answers on the card." });
-  }
+  const ask = /Answer with helper_message, run ([\w-]+)/.exec(last);
+  if (ask !== null && !made(body).includes("helper_message")) return call("helper_message", { run: ask[1], message: "Leave the price; the seller answers on the card." });
   return say("Noted.");
 }
 
@@ -108,16 +104,15 @@ const tail = (file: string, lines = 20): string => (existsSync(file) ? readFileS
 
 it("a guard is a scheduled task naming buy-box: its time starts the helper with no turn of cx's, which checks its own listing and wakes cx once at its end; an ask gets cx's answer; an older guard moves by changing its task", async () => {
   const home = scratch();
-  const agent = join(home, "agent"), tenant = join(home, "tenant"), sessions = join(tenant, ".pi", "sessions"), board = join(tenant, "board", "p1"), runs = join(home, "data", "pi-subagents"), data = join(tenant, ".pi", "pi-scheduler");
-  for (const directory of [join(agent, "extensions", "subagent"), sessions, ...[A, B, C].map((asin) => join(tenant, "listings", asin)), board, join(home, "tmp")]) mkdirSync(directory, { recursive: true });
+  const agent = join(home, "agent"), tenant = join(home, "tenant"), sessions = join(tenant, ".pi", "sessions"), board = join(tenant, "board", "p1"), runs = join(tenant, ".pi", "cx-helpers", "runs"), data = join(tenant, ".pi", "pi-scheduler");
+  for (const directory of [agent, sessions, ...[A, B, C].map((asin) => join(tenant, "listings", asin)), board, join(home, "tmp")]) mkdirSync(directory, { recursive: true });
   for (const asin of [A, B, C]) writeFileSync(join(tenant, "listings", asin, "featured-offer.md"), "Keep the Buy Box. The price may go down to 19.99 and no lower.\n");
   const started = await model();
   server = started.server;
   writeFileSync(join(agent, "settings.json"), JSON.stringify({ defaultProvider: "google", defaultModel: "gemini-3.6-flash", transport: "sse", quietStartup: true, defaultProjectTrust: "always", retry: { enabled: false }, packages: PACKAGES, "pi-scheduler": { dataDir: data } }));
   writeFileSync(join(agent, "models.json"), JSON.stringify({ providers: { google: { baseUrl: started.url, apiKey: "placeholder" } } }));
-  writeFileSync(join(agent, "extensions", "subagent", "config.json"), JSON.stringify(BOX_CONFIG));
   const facts = `The person in this session has saved no name to be called by: address them without one, never by an id. Their board directory is ${board}/.`;
-  const env = { PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_TELEMETRY: "0", PI_CODING_AGENT_DIR: agent, HOME: agent, PATH: process.env["PATH"] ?? "", TMPDIR: join(home, "tmp"), CX_PERSON_FACTS: facts, PI_SUBAGENTS_TEMP_ROOT: runs };
+  const env = { PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_TELEMETRY: "0", PI_CODING_AGENT_DIR: agent, HOME: agent, PATH: process.env["PATH"] ?? "", TMPDIR: join(home, "tmp"), CX_PERSON_FACTS: facts };
   pi = spawn(process.execPath, [PI, "--mode", "rpc", "--session-dir", sessions], { cwd: tenant, env, stdio: ["pipe", "pipe", "pipe"], detached: true });
   let piErr = "";
   pi.stderr!.on("data", (chunk: Buffer) => { piErr += chunk.toString(); });
@@ -134,26 +129,23 @@ it("a guard is a scheduled task naming buy-box: its time starts the helper with 
     await until(() => (turns(at) > 0 ? true : undefined), 60_000, message);
   };
   const cards = (tab: string) => (existsSync(join(board, tab)) ? readdirSync(join(board, tab)).filter((name) => name.endsWith(".md")).map((name) => readFileSync(join(board, tab, name), "utf8")) : []);
-  type Status = { runId: string; mode: string; state: string; error?: unknown; exitCode?: unknown; steps?: { agent?: string; status?: string; error?: unknown; exitCode?: unknown }[] };
-  const folders = () => (existsSync(join(runs, "async-subagent-runs")) ? readdirSync(join(runs, "async-subagent-runs")).filter((run) => !run.startsWith(".")).map((run) => join(runs, "async-subagent-runs", run)) : []);
-  const statuses = () => folders().map((dir) => join(dir, "status.json")).filter(existsSync).map((file) => JSON.parse(readFileSync(file, "utf8")) as Status);
+  type Status = { agent?: string; state: string; error?: unknown };
+  const folders = () => (existsSync(runs) ? readdirSync(runs).filter((run) => !run.startsWith(".")).map((run) => join(runs, run)) : []);
+  const statuses = () => folders().map((dir) => join(dir, "status.json")).filter(existsSync).map((file) => ({ run: file, ...JSON.parse(readFileSync(file, "utf8")) as Status }));
   const tasksFile = () => (existsSync(data) ? readdirSync(data).find((one) => /^tasks-[0-9a-f]{64}\.json$/.test(one)) : undefined);
   const tasks = () => { const file = tasksFile(); return file === undefined ? [] : JSON.parse(readFileSync(join(data, file), "utf8")) as { id: string; name?: string; prompt: string; lastStatus?: string; runHistory?: unknown[] }[]; };
   // What a failure says: each run's own record, the scheduler's file, and pi's stderr; nothing of the machine beyond these paths.
   explain = () => [
-    ...folders().map((dir) => {
-      const status = existsSync(join(dir, "status.json")) ? JSON.parse(readFileSync(join(dir, "status.json"), "utf8")) as Status : undefined;
-      const steps = (status?.steps ?? []).map((step) => ({ agent: step.agent, status: step.status, error: step.error, exitCode: step.exitCode }));
-      return `run ${status?.runId ?? dir} ${status?.mode} ${status?.state} error=${JSON.stringify(status?.error ?? null)} exitCode=${JSON.stringify(status?.exitCode ?? null)} steps=${JSON.stringify(steps)} events: ${tail(join(dir, "events.jsonl"), 6)}`;
-    }),
+    ...folders().map((dir) => `run ${dir} status: ${tail(join(dir, "status.json"), 1)} events: ${tail(join(dir, "events.jsonl"), 6)}`),
     `tasks: ${JSON.stringify(tasks().map((one) => ({ id: one.id, name: one.name, lastStatus: one.lastStatus })))}`,
+    `cx was told: ${asked.filter((one) => one.role === "cx").slice(-4).map((one) => one.last.slice(-300)).join("\n--\n")}`,
     `pi stderr: ${piErr.trimEnd().split("\n").slice(-20).join("\n")}`,
   ].join("\n");
   // Runs of the helper that ended well; one that failed is said at once.
   const done = (count: number) => {
-    const failed = statuses().find((status) => /fail|error/i.test(status.state));
-    if (failed !== undefined) throw new Error(`run ${failed.runId} ended ${failed.state}\n${explain()}`);
-    return statuses().filter((status) => status.state === "complete").length === count ? true : undefined;
+    const failed = statuses().find((status) => status.state === "failed");
+    if (failed !== undefined) throw new Error(`run ${failed.run} ended ${failed.state}\n${explain()}`);
+    return statuses().filter((status) => status.state === "done").length === count ? true : undefined;
   };
   const idOf = (name: string) => tasks().find((one) => one.name === name)!.id;
   const firstHelper = (since: number) => asked.find((one) => one.role === "helper" && one.at > since)?.at;
@@ -164,8 +156,6 @@ it("a guard is a scheduled task naming buy-box: its time starts the helper with 
   send({ type: "get_state" });
   await until(() => frames.find((frame) => frame.type === "response"), 60_000, "pi's start");
 
-  await turn("LIST the helpers.");
-  expect(asked.filter((one) => one.role === "cx").at(-1)!.last).toContain("buy-box");
   // The helper's own file stands where the skill tells cx to write the guard's Instructions; a rule cx writes under its head stays.
   const own = join(board, "helpers", "agent-buy-box.md");
   await until(() => (existsSync(own) ? true : undefined), 30_000, "the helper's own file");
@@ -198,7 +188,7 @@ it("a guard is a scheduled task naming buy-box: its time starts the helper with 
   await until(() => done(2), 90_000, "B's run, which asks");
   await pause(3_000);
   expect(cxBetween(pressed, firstHelper(pressed)!)).toEqual([]);
-  expect(cxSince(pressed).some((one) => /need_decision|supervisor/i.test(one.last))).toBe(true);
+  expect(cxSince(pressed).some((one) => one.last.includes("(buy-box) asks you"))).toBe(true);
   expect(readsOf(B)).toEqual([B]);
 
   // C: a guard an earlier version made is a turn of cx's; changing its task moves it to the helper, the same task, its id kept.

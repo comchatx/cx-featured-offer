@@ -87,7 +87,7 @@ it("a check is the buy-box helper's, started by a scheduled task whose prompt na
   says("Its `prompt` is the line `helper: buy-box`, then what the guard is for, then its scope: the listings the seller set it for, each by ASIN with its marketplace, and with its store where more than one of the seller's stores sells it, or the whole store. Each guard is its own task.");
   says("so an edit made in that file, or in the task's card on the board, is gone at the task's next run; an update of this package changes no task's text.");
   expect(skill).not.toContain("You pass the seller's Buy Box needs");
-  says("which `subagent_supervisor` with `action: \"reply\"` answers.");
+  says("which `helper_message` answers.");
   says("from the version that takes a scheduled task's run, 0.15.0. Where it is not installed, or an earlier version is, a task naming the helper comes to you as a turn, its whole prompt, and the check is yours, as that prompt asks.");
   says("It still fires as that turn, and its prompt asks you for the check, as before.");
   says("It is moved by changing its task, not by deleting it and making another: `scheduler_update` with its `prompt` given the first line `helper: buy-box`, the guard's scope after it.");
