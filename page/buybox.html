@@ -337,7 +337,7 @@
   const daysNow = () => Array.from({ length: 90 }, (_, n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (89 - n)); return d; });
   /** The files of each UTC day the last list named, by date; and those an opened day has asked for since. */
   let dayFiles = new Map();
-  const dayAsked = new Map();
+  const dayAsked = new Set();
   /**
    * `listings`: each with a line of its own; `others`: listings a card alone names, as before the first check after an update, whose
    * problems are drawn and no strip. `whole`: every file the strips need is read, until when the board's card's figures stand at —; `said`:
@@ -362,12 +362,17 @@
   /** The `modified` of each file the last list named. */
   let listed = new Map();
   /** A file read and kept; refused, the promise is refused and what was kept stands. */
-  const keepFile = (file) => ask(() => board.read(file)).then((raw) => { kept.set(file, { modified: listed.get(file), value: read(file, raw) }); });
+  const keepFile = (file) => ask(() => board.read(file)).then((raw) => { kept.set(file, { modified: listed.get(file), value: read(file, raw) }); behind = true; });
+  /** Whether something was read since the listings were last assembled. */
+  let behind = false;
+  /** A listing as all that is read by now has it: what a card says of a day is asked here as it says it. One no longer there is in order nowhere. */
+  const nowOf = (L) => { if (behind) assemble(); return S.listings.find((one) => one.file === L.file) ?? { ...L, unread: true }; };
   /** The files the strips and today need, as the last list named them. */
   let needed = [];
   const fresh = (file) => kept.has(file) && kept.get(file).modified === listed.get(file);
   /** The listings as read so far: their lines, a later one over an earlier, and their problems. */
   function assemble() {
+    behind = false;
     const byName = new Map();
     const at = (name, from) => { if (!byName.has(name)) byName.set(name, { file: name, asin: from.asin, market: from.market, store: from.store, shares: new Map(), seen: new Map(), problems: [], unsaid: [], unread: false }); return byName.get(name); };
     // The older files' facts first, so a new line stands over them.
@@ -415,6 +420,27 @@
   // draws and its ended loads, `data-draws` and `data-loads`, so a reader of the page sees that a load has been drawn.
   let draws = 0, loads = 0;
   const drawNow = () => { assemble(); draw(); page.dataset.draws = String(++draws); };
+  /**
+   * Past days' files asked for by a day opened, each once until the next load, whose list starts them again. What they hold is more than the
+   * opened day's: other listings' checks, their marks and their stores'. So the page is drawn when they are in, the keyboard staying on its
+   * card: in the strip on the block the strip starts at, else on the same button.
+   */
+  function askDay(files) {
+    const asked = files.filter((file) => !dayAsked.has(file));
+    if (asked.length === 0) return;
+    for (const file of asked) dayAsked.add(file);
+    void Promise.all(asked.map((file) => keepFile(file).then(() => true, () => false))).then((read) => {
+      // A problem's card open in place stays; the page behind it is drawn as it closes.
+      if (!read.includes(true) || shown !== null) return;
+      const on = document.activeElement, card = on?.closest("article.bb-card"), buttons = (one) => [...one.querySelectorAll("button")];
+      const id = card?.getAttribute("aria-labelledby"), n = card ? buttons(card).indexOf(on) : -1, strip = on?.closest(".bb-track") != null, y = scrollY;
+      drawNow();
+      // The page is shorter while its strips are measured, which can move a page read near its end.
+      scrollTo(0, y);
+      const again = n < 0 ? undefined : document.getElementById(id)?.closest("article");
+      (strip ? again?.querySelector('.bb-block[tabindex="0"]') : again && buttons(again)[n])?.focus({ preventScroll: true });
+    });
+  }
   /** How long after a load the board refused part of it the page loads again, one timer at a time. */
   const AGAIN_MS = 3000;
   let againTimer;
@@ -435,6 +461,7 @@
         rows = rows.filter((row) => DAY.test(row.file) || MONTH.test(row.file) || isOlder(row.file));
         listed = new Map(rows.map((row) => [row.file, row.modified]));
         for (const file of [...kept.keys()]) if (!listed.has(file)) kept.delete(file);
+        behind = true;
         dayAsked.clear();
         dayFiles = new Map();
         for (const { file } of rows) { const date = (DAY.exec(file) ?? OLDER_DAY.exec(file))?.[1]; if (date !== undefined) dayFiles.set(date, [...(dayFiles.get(date) ?? []), file]); }
@@ -445,11 +472,11 @@
         // The problems' cards, the newest first: the Inbox is listed once a load, and a card read again only where that list says it changed.
         const readCards = async () => {
           if (!inboxOn()) return;
-          try { inbox = new Map((await ask(() => board.list({ tab: INBOX }))).filter((row) => CARD.test(row.file)).map((row) => [row.file, row.modified])); } catch { refused = true; return; }
+          try { inbox = new Map((await ask(() => board.list({ tab: INBOX }))).filter((row) => CARD.test(row.file)).map((row) => [row.file, row.modified])); behind = true; } catch { refused = true; return; }
           for (const file of [...cards.keys()]) if (!inbox.has(file)) cards.delete(file);
           await Promise.all([...inbox].sort(([a], [b]) => (a < b ? 1 : -1)).map(async ([file, modified]) => {
             if (!every && cards.get(file)?.modified === modified) return;
-            try { cards.set(file, { modified, head: headOf(await ask(() => board.read({ tab: INBOX, file }))) }); took(); } catch { refused = true; }
+            try { cards.set(file, { modified, head: headOf(await ask(() => board.read({ tab: INBOX, file }))) }); behind = true; took(); } catch { refused = true; }
           }));
         };
         // The strips' months, today, and the two newest days, whose checks name every listing guarded now.
@@ -729,24 +756,33 @@
     /** A day's head: its date and percentage; with no percentage, 暂无数据, or the date alone over the day's problems. */
     const dayLine = (d, v, problems) => (v === null && problems.length > 0 ? md(d) : `${md(d)}${dot}${v === null ? W.noData() : `${v}%`}`);
 
+    /** What a day's block, and its card, say: at the draw, and again as the card opens. */
+    const dayNow = (d) => { const v = drawnOf(d), problems = problemsOf(d), c = checksOf(d); return { v, problems, unsaid: unsaidOn(d), head: c === null ? dayLine(d, v, problems) : `${md(d)}${dot}${W.checksToday(c.won, c.made)}` }; };
+    /** The same of an hour: the share of its checks that found the seller holding the Buy Box, and who held it at its last check; where nobody did, how many were won. */
+    const hourNow = (d, hour) => {
+      const made = L.checks.filter((one) => keyOf(one.at) === keyOf(d) && one.at.getHours() === hour && typeof one.won === "boolean"), found = made.at(-1);
+      const won = made.filter((one) => one.won).length, v = found === undefined ? null : Math.round((won / made.length) * 100), problems = problemsOf(d).filter((one) => one.hour === hour);
+      const held = found === undefined ? W.noData() : found.by ?? (found.won ? L.storeName : undefined) ?? W.checksToday(won, made.length);
+      return { v, problems, unsaid: unsaidOn(d, hour), head: v === null && problems.length > 0 ? clock(hour) : `${clock(hour)}${dot}${held}` };
+    };
+    /** A block of `said`, which says it again, of the listing as it is by then, under the pointer or the keyboard. */
+    const blockOf = (said, press) => {
+      const { v, problems, head } = said(), one = block(v, problems.length ? dayKind(problems) : undefined, `${head}${problems.map(told).join("")}`);
+      wire(one, () => { if (!opts.total) L = nowOf(L); return said(); }, press);
+      return one;
+    };
+
     function draw(focus) {
       hide(false);
       track.replaceChildren();
-      // Another listing's opened day may have had this one's checks read since.
-      L = S.listings.find((one) => one.file === L.file) ?? L;
+      if (!opts.total) L = nowOf(L);
       const shown = at === null ? null : keyOf(days[at]);
       days = daysNow();
       if (shown !== null) { at = days.findIndex((d) => keyOf(d) === shown); if (at < 0) at = null; }
       if (at === null) {
         dayTag.replaceChildren();
         const first = days.length - span;
-        const blocks = days.slice(first).map((d, k) => {
-          const v = drawnOf(d), problems = problemsOf(d), c = checksOf(d);
-          const line = c === null ? dayLine(d, v, problems) : `${md(d)}${dot}${W.checksToday(c.won, c.made)}`;
-          const one = block(v, problems.length ? dayKind(problems) : undefined, `${line}${problems.map(told).join("")}`);
-          wire(one, () => ({ head: line, problems, v, unsaid: unsaidOn(d) }), opts.total ? null : (keys) => openDay(first + k, keys ? first + k : undefined));
-          return one;
-        });
+        const blocks = days.slice(first).map((d, k) => blockOf(() => dayNow(d), opts.total ? null : (keys) => openDay(first + k, keys ? first + k : undefined)));
         const mean = meanOf(days.slice(first).map(shareOf));
         const start = focus === undefined ? blocks.length - 1 : Math.max(0, focus - first);
         track.append(strip(blocks, W.days(L.name, span, mean), span, start), spanLine(W.ago(span), W.today()));
@@ -758,27 +794,10 @@
       // A day by the hour, in the seller's own time: an hour's block is the share of its checks that found the seller holding the Buy Box,
       // on the ramp, and names who held it at the hour's last check; an hour with no check is no data.
       const d = days[at], problems = problemsOf(d);
-      // A day file asked here is asked once until the next load, whose list starts it again: a refused one is not asked at each draw.
-      const unread = unreadOn(d);
-      for (const file of unread) if (!dayAsked.has(file)) dayAsked.set(file, keepFile(file).then(() => { assemble(); return true; }, () => false));
-      if (unread.length > 0) void Promise.all(unread.map((file) => dayAsked.get(file))).then((read) => {
-        if (read.includes(true) && track.isConnected && at !== null && keyOf(days[at]) === keyOf(d)) draw(track.contains(document.activeElement) ? at : undefined);
-      });
+      askDay(unreadOn(d));
       const backButton = labelled(h("button", { type: "button", class: "bb-icon", "aria-label": W.back(), onclick: (event) => close(event.detail === 0) }, icon(BACK)), W.back());
       dayTag.replaceChildren(backButton, h("span", {}, md(d)));
-      const checks = L.checks.filter((one) => keyOf(one.at) === keyOf(d));
-      const blocks = Array.from({ length: 24 }, (_, hour) => {
-        const made = checks.filter((one) => one.at.getHours() === hour && typeof one.won === "boolean");
-        const found = made.at(-1);
-        const won = made.filter((one) => one.won).length, v = found === undefined ? null : Math.round((won / made.length) * 100);
-        const here = problems.filter((problem) => problem.hour === hour);
-        // Who held it at the hour's last check; where nobody did, how many of the hour's checks were won.
-        const held = found === undefined ? W.noData() : found.by ?? (found.won ? L.storeName : undefined) ?? W.checksToday(won, made.length);
-        const head = v === null && here.length > 0 ? clock(hour) : `${clock(hour)}${dot}${held}`;
-        const one = block(v, here.length ? dayKind(here) : undefined, `${head}${here.map(told).join("")}`);
-        wire(one, () => ({ head, problems: here, v, unsaid: unsaidOn(d, hour) }), null);
-        return one;
-      });
+      const blocks = Array.from({ length: 24 }, (_, hour) => blockOf(() => hourNow(d, hour), null));
       const last = blocks.findLastIndex((one) => one.dataset.v !== "none");
       const start = problems[0] !== undefined ? problems[0].hour : Math.max(0, last);
       track.append(strip(blocks, `${L.name}${w(": ", "：")}${md(d)}`, 24, start), spanLine(clock(0), clock(23)));
@@ -939,6 +958,7 @@
   }
 
   function draw() {
+    if (behind) assemble();
     current?.hide(false);
     current = undefined;
     if (!S.loaded) { page.replaceChildren(); return; }

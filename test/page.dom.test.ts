@@ -899,10 +899,9 @@ it("a day Amazon's report has a figure for has its checks read when the day is o
   await settle();
   const read = (): string[] => board.read.mock.calls.map(([file]) => String(file)), fileOf = (at: Date): string => `${checkKey(at).slice(0, 10)}.jsonl`;
   for (const n of [5, 40, 120]) expect(read(), String(n)).not.toContain(fileOf(atMinute(n, 9, 5)));
-  const card = cards()[0]!;
-  blocks(card).at(-6)!.click();
+  blocks(cards()[0]!).at(-6)!.click();
   await settle();
-  const hours = blocks(card);
+  const hours = blocks(cards()[0]!);
   expect([hours[9]!.getAttribute("aria-label"), hours[9]!.dataset["v"]]).toEqual(["09:00 · Example Outlet", "part"]);
   expect(read()).toContain(fileOf(atMinute(5, 9, 5)));
   for (const n of [40, 120]) expect(read(), String(n)).not.toContain(fileOf(atMinute(n, 9, 0)));
@@ -913,13 +912,79 @@ it("a past day opened on one listing, then on another: each names its own holder
   const { board } = open(boardOf([listing("B000000001", US, { sku: "A-ONE", shares, checks: [[at, false, "Outlet A"], [day(2), true, "Me"], [day(1), true, "Me"]] }), listing("B000000002", US, { sku: "B-TWO", shares, checks: [[at, false, "Outlet B"]] })]));
   await settle();
   const named = async (sku: string): Promise<string> => {
-    const card = cards().find((one) => one.querySelector(".bb-name")!.textContent === sku)!;
-    blocks(card).at(-6)!.click();
+    const card = (): HTMLElement => cards().find((one) => one.querySelector(".bb-name")!.textContent === sku)!;
+    blocks(card()).at(-6)!.click();
     await settle();
-    return blocks(card)[9]!.getAttribute("aria-label")!;
+    return blocks(card())[9]!.getAttribute("aria-label")!;
   };
-  expect([await named("A-ONE"), await named("B-TWO")]).toEqual(["09:00 · Outlet A", "09:00 · Outlet B"]);
+  // Once A's day has had the file read, B's same day, not opened, says no more than its own check in it: a loss.
+  const word = (): boolean => { blocks(cards().find((one) => one.querySelector(".bb-name")!.textContent === "B-TWO")!).at(-6)!.focus(); return dayCard().includes("ok Operational"); };
+  const before = word(), first = await named("A-ONE");
+  expect([before, word()]).toEqual([false, false]);
+  expect([first, await named("B-TWO")]).toEqual(["09:00 · Outlet A", "09:00 · Outlet B"]);
   expect(board.read.mock.calls.filter(([file]) => file === `${checkKey(at).slice(0, 10)}.jsonl`)).toHaveLength(1);
+});
+
+it("a day opened and closed again before its file is in says what the file holds once it is, with no press more", async () => {
+  const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), at = atMinute(5, 9, 45);
+  const { board } = open(boardOf([listing("B000000001", US, { shares, checks: [[at, false, "Outlet"], [day(2), true, "Me"], [day(1), true, "Me"]] })])), read = board.read.getMockImplementation()!;
+  await loadsEnded(board.list);
+  let goOn = (): void => {};
+  const held = new Promise<void>((done) => { goOn = done; });
+  board.read.mockImplementation(async (file: string | { tab: string; file: string }) => { await held; return read(file); });
+  blocks(cards()[0]!).at(-6)!.click();
+  document.querySelector<HTMLButtonElement>(".bb-at .bb-icon")!.click();
+  goOn();
+  await settle();
+  blocks(cards()[0]!).at(-5)!.focus();
+  blocks(cards()[0]!).at(-6)!.focus();
+  expect(dayCard()).toEqual([expect.stringContaining("90%"), false]);
+});
+
+it("while a load goes on, a day has no word once a new loss's file is in, or its card is listed, though a day's card was opened a moment before", async () => {
+  const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), then = `${checkKey(day(2)).slice(0, 10)}.jsonl`, month = `shares/${dateKey(day(0)).slice(0, 7)}.jsonl`;
+  const now = checkKey(new Date()), today = `${now.slice(0, 10)}.jsonl`;
+  for (const kind of ["file", "card"]) {
+    const { files } = boardOf([listing("B000000001", US, { shares, checks: [[day(2), true, "Me"]] })]), cards_: Record<string, string> = {};
+    for (const file of Object.keys(files)) if (!file.startsWith("shares/") && file !== then) delete files[file];
+    // Today's file is there from the start and holds a win; its loss is written over it.
+    files[today] = `${JSON.stringify({ at: now, marketplace: US, asin: "B000000001", won: true })}\n`;
+    const { board, tell } = open({ files, cards: {} }, cards_), read = board.read.getMockImplementation()!, list = board.list.getMockImplementation()!;
+    await loadsEnded(board.list);
+    const word = (): boolean => { blocks(cards()[0]!).at(-2)!.focus(); blocks(cards()[0]!).at(-1)!.focus(); return dayCard().includes("ok Operational"); };
+    const gate = (): { open: () => void; shut: Promise<void> } => { let go = (): void => {}; const shut = new Promise<void>((done) => { go = done; }); return { open: () => go(), shut }; };
+    const first = gate(), last = gate();
+    if (kind === "file") files[today] = `${JSON.stringify({ at: now, marketplace: US, asin: "B000000001", won: false, by: "Outlet" })}\n`;
+    else cards_[`${now.slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}-buybox-${US.toLowerCase()}-b000000001.md`] = "---\nlevel: 3\n---\n# Lost\n";
+    files[month] += "\n";
+    board.list.mockImplementation(async (given?: { tab?: string }) => { if (kind === "card" && given?.tab === INBOX) await first.shut; return list(given); });
+    board.read.mockImplementation(async (one: string | { tab: string; file: string }) => { await (one === today ? first : last).shut; return read(one); });
+    tell("files");
+    await settle();
+    // Not in yet, and asked: what is read says ✓.
+    expect(word(), kind).toBe(true);
+    first.open();
+    await settle();
+    expect(word(), kind).toBe(false);
+    last.open();
+    await loadsEnded(board.list);
+    expect(word(), kind).toBe(false);
+  }
+});
+
+it("a day opened that shows a listing's last check to be a loss takes its ✓ and its store's away, the keyboard staying in the day", async () => {
+  const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), files = boardOf([
+    listing("B000000001", US, { sku: "GUARDED", store: "two", storeName: "Two", shares, checks: [[day(2), true, "Me"], [day(1), true, "Me"]] }),
+    listing("B000000002", CA, { sku: "STOPPED", store: "one", storeName: "One", shares, checks: [[day(5), false, "Outlet"]] }),
+  ]).files;
+  const { board } = open({ files, cards: {} });
+  await loadsEnded(board.list);
+  const store = (): string | null => [...document.querySelectorAll(".bb-fold")].find((one) => one.textContent!.includes("One"))!.getAttribute("aria-label"), stopped = (): HTMLElement => cards().find((one) => one.textContent!.includes("STOPPED"))!;
+  document.querySelectorAll<HTMLButtonElement>('.bb-fold[aria-expanded="false"]').forEach((one) => one.click());
+  expect([store(), head(stopped())[0]]).toEqual(["One, Operational, 90%", "ok"]);
+  blocks(stopped()).at(-6)!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+  await settle();
+  expect([store(), head(stopped())[0], blocks(stopped()).length, stopped().contains(document.activeElement)]).toEqual(["One, 90%", null, 24, true]);
 });
 
 it("a day whose file the board refuses is asked for once when opened, and again only at the next load, never at each draw", async () => {
