@@ -4,7 +4,7 @@
 //   node add-check.mjs move <a marketplace's file with no store> <its file under the store's word, <word>~<name>.json>
 // The check's file stands in `checks/` beside the marketplaces' files, written by the write tool or by a program, and is taken away. It has
 // the marketplaces' files' shape: under each marketplace file's name, `<marketplaceId>.json` or `<word>~<marketplaceId>.json`, its
-// `inbox` and its `listings`, and under each ASIN what the check has of it (`sku`, `shares`, `problems`, `cards`, `gone`), `won`, and
+// `inbox` and its `listings`, and under each ASIN what the check has of it (`sku`, `shares`, `problems`, `gone`), `won`, and
 // with `won: false` who holds the Buy Box as `holder`, a name or a seller id. Each marketplace's file and each day's file is written once. A listing with no `won`
 // says `failed`, one of the three words of `FAILED`, and is counted and named; one with neither, or another word, is named as having
 // no result and the script ends 1. Under the names stands, once, what a result is. What cannot be taken is named in what the script prints; the rest is written. A listing's own file of before is taken
@@ -164,7 +164,8 @@ for (const [name, given] of Object.entries(found)) {
   let listings = 0, checks = 0, unheld = 0, failed = 0;
   for (const [asin, one] of Object.entries(isObject(given.listings) ? given.listings : {})) {
     if (!ASIN.test(asin) || !isObject(one)) { skipped.push(`${name} ${asin}: not a listing`); continue; }
-    market.listings[asin] = merged(market.listings[asin], { ...one, asin });
+    // A problem's title, urgency and whether it is done are its Inbox card's: a check takes in no copy of them.
+    market.listings[asin] = merged(market.listings[asin], { ...one, asin, cards: undefined });
     listings += 1;
     if (typeof one.won !== "boolean") {
       if (FAILED.has(one.failed)) { failed += 1; failing.push(`failed: ${name} ${asin}: ${one.failed}`); } else missing.push(`no result: ${name} ${asin}`);
