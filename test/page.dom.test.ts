@@ -9,8 +9,10 @@ const PAGE = readFileSync(join(ROOT, "page", "buybox.html"), "utf8");
 const KIT = readFileSync(join(ROOT, "node_modules", "@comchatx", "cx-board", "kit", "kit.js"), "utf8");
 /** The parts' modules the board puts in the page before its own script, of the pinned packages: cx-schedule's rows and cx Helpers' card. */
 const PARTS = [["cx-schedule", "task-row.js"], ["cx-subagents", "helper-card.js"]].map(([name, file]) => readFileSync(join(ROOT, "node_modules", "@comchatx", name!, "page", file!), "utf8"));
-const SCRIPT = /<script>([\s\S]*)<\/script>/.exec(PAGE)![1]!;
-const BODY = /<body[^>]*>([\s\S]*?)<script>/.exec(PAGE)![1]!;
+const drawnBy = (page: string): { SCRIPT: string; BODY: string } => ({ SCRIPT: /<script>([\s\S]*)<\/script>/.exec(page)![1]!, BODY: /<body[^>]*>([\s\S]*?)<script>/.exec(page)![1]! });
+let { SCRIPT, BODY } = drawnBy(PAGE);
+/** Draws what `go` opens by the page 0.9.0 published, which goes from here with the page's reader of its files. */
+const by090 = async <T,>(go: () => Promise<T>): Promise<T> => { ({ SCRIPT, BODY } = drawnBy(readFileSync(join(ROOT, "node_modules", "cx-featured-offer-0.9.0", "page", "buybox.html"), "utf8"))); try { return await go(); } finally { ({ SCRIPT, BODY } = drawnBy(PAGE)); } };
 const US = "ATVPDKIKX0DER", CA = "A2EUQ1WTGCTBG2";
 
 /** The loads the page has ended and the draws it has made, as its element counts them. */
@@ -938,19 +940,20 @@ it("a day whose file the board refuses is asked for once when opened, and again 
 });
 
 /**
- * The same listings as 0.9.0 kept them, to be drawn the same: a marketplace's file, the days' checks, Amazon's names of the stores. `own`
- * is each listing in a file of its own with its checks in it, by the hour, as before 0.7.1. `named` puts the store in the file's name.
+ * The same listings as 0.9.0 kept them, to be drawn the same: a marketplace's file with each listing's shares and its problems' cards by
+ * name, the days' checks, Amazon's names of the stores. `own` is each listing in a file of its own with its checks in it, by the hour, as
+ * before 0.7.1. `named` puts the store in the file's name.
  */
 function older(given: Listed[], { stores, own = false, named = false }: { stores?: object; own?: boolean; named?: boolean } = {}): Record<string, string> {
   type Fact = { marketplace: string; asin: string; sku?: string; store?: string; at?: string; day?: string; share?: number; won?: boolean; by?: string; gone?: boolean };
-  const markets: Record<string, Record<string, Record<string, any>>> = {}, days: Record<string, Record<string, Record<string, object>>> = {};
-  for (const one of given.flatMap(({ lines }) => Object.values(lines).flat()) as Fact[]) {
-    const market = `${named && one.store ? `${one.store}~` : ""}${one.marketplace}`, L = ((markets[market] ??= {})[one.asin] ??= { asin: one.asin, sku: one.sku, shares: {}, checks: {} });
+  const markets: Record<string, { marketplace: string; store?: string; listings: Record<string, Record<string, any>> }> = {}, days: Record<string, Record<string, Record<string, object>>> = {};
+  for (const { lines, cards } of given) for (const one of Object.values(lines).flat() as Fact[]) {
+    const market = `${named && one.store ? `${one.store}~` : ""}${one.marketplace}`, L = ((markets[market] ??= { marketplace: one.marketplace, ...(named && one.store ? { store: one.store } : {}), listings: {} }).listings[one.asin] ??= { asin: one.asin, sku: one.sku, shares: {}, checks: {}, problems: Object.keys(cards) });
     if (one.share !== undefined) L["shares"][one.day!] = one.share;
     else if (one.gone) L["gone"] = true;
     else if (one.won !== undefined) { if (own) L["checks"][one.at!.slice(0, 13)] = { won: one.won, by: one.by }; else ((days[one.at!.slice(0, 10)] ??= {})[`${market}-${one.asin}`] ??= {})[one.at!] = { won: one.won, by: one.by }; }
   }
-  return { ...Object.fromEntries(Object.entries(markets).flatMap(([market, listings]) => (own ? Object.entries(listings).map(([asin, L]) => [`${market}-${asin}.json`, JSON.stringify({ ...L, marketplace: market })]) : [[`${market}.json`, JSON.stringify({ marketplace: market, listings })]]))),
+  return { ...Object.fromEntries(Object.entries(markets).flatMap(([market, { listings, ...of }]) => (own ? Object.entries(listings).map(([asin, L]) => [`${market}-${asin}.json`, JSON.stringify({ ...L, ...of, inbox: INBOX })]) : [[`${market}.json`, JSON.stringify({ ...of, inbox: INBOX, listings })]]))),
     ...Object.fromEntries(Object.entries(days).map(([date, held]) => [`checks/${date}.json`, JSON.stringify(held)])), ...(stores ? { "stores.json": JSON.stringify(stores) } : {}) };
 }
 /** What the page shows of the listings: the figures, and each listing's strip as heard, with its first checked day by the hour. */
@@ -1034,6 +1037,113 @@ it("an older file that is not what it should be holds nothing and is not asked f
   const asked = (file: string): number => board.read.mock.calls.filter(([one]) => one === file).length;
   expect([cards().length, asked(`${US}.json`), asked(`${CA}.json`), asked("stores.json")]).toEqual([1, 2, 1, 1]);
 }, 10_000);
+
+it("a listing that left the store before the update stays out: its older checks, which do not say so, shade its strip and bring neither it nor its problem back, before a day is opened and after", async () => {
+  const given = [listing("B000000001", US, { sku: "ONE", shares: { 1: 80 }, checks: [[day(1, 9), true, "Me"], [day(2, 9), true, "Me"]] }),
+    listing("B000000002", US, { sku: "LEFT", gone: true, shares: { 20: 60 }, checks: [[day(1, 9), true, "Me"], [day(9, 9), true, "Me"]], problems: [{ at: day(9, 8), level: 2, title: "An old warning" }] })];
+  const { board } = open({ files: older(given), cards: boardOf(given).cards });
+  await loadsEnded(board.list);
+  const left = (): HTMLElement => cards().find((one) => one.textContent!.includes("LEFT"))!;
+  const says = (): unknown[] => [sums()[1], sums()[2], rows(".bb-sum"), left().classList.contains("bb-gone")];
+  expect(says()).toEqual(["1", "0", [], true]);
+  expect(blocks(left()).at(-10)!.getAttribute("aria-label")).toContain("1 of 1 check won");
+  blocks(left()).at(-10)!.click();
+  await settle();
+  expect(says()).toEqual(["1", "0", [], true]);
+});
+
+it("a problem 0.9.0's file names whose card is not in the Inbox, moved to the organisation's or past the board's newest 2,000, withholds its listing's ✓, its store's and its day's until a later check finds the Buy Box held", async () => {
+  const stores = { na: { region: "na", names: { [US]: "Home" } }, eu: { region: "eu", names: { A1PA6795UKMFR9: "Euro" } } };
+  // Each: the older checks, a new line's, the problem being yesterday's at nine, and whether the ✓ is lit.
+  for (const [checks, since, lit] of [[[[day(0, 0), false, "Other"]], undefined, false], [[[day(0, 0), true, "Me"]], undefined, true], [[[day(2, 9), true, "Me"]], undefined, false], [[], undefined, false],
+    [[[day(2, 9), true, "Me"]], true, true], [[[day(2, 9), true, "Me"]], false, false]] as [[Date, boolean, string][], boolean | undefined, boolean][]) for (const full of [false, true]) {
+    const files = { ...older([listing("B000000001", US, { shares: { 1: 80 }, problems: [{ at: day(1, 9), level: 3, title: "Lost" }], checks }), listing("B000000002", "A1PA6795UKMFR9", { shares: { 1: 70 } })], { stores }),
+      ...(since === undefined ? {} : { [`${checkKey(atMinute(0, 0, 2)).slice(0, 10)}.jsonl`]: `${JSON.stringify({ at: checkKey(atMinute(0, 0, 2)), marketplace: US, asin: "B000000001", store: "na", storeName: "Home", won: since })}\n` }) };
+    const { board } = open({ files, cards: {} }), list = board.list.getMockImplementation()!;
+    if (full) board.list.mockImplementation((one?: { tab?: string }) => (one?.tab === INBOX ? Promise.resolve(Array.from({ length: 2000 }, (_, n) => ({ file: `newer-${n}.md`, modified: n, size: 1 }))) : list(one)));
+    await loadsEnded(board.list);
+    const store = [...document.querySelectorAll<HTMLButtonElement>(".bb-fold")].find((one) => one.textContent!.includes("Home"))!, why = JSON.stringify([checks, since, full]);
+    expect(store.getAttribute("aria-label"), why).toBe(lit ? "Home, Operational, 80%" : "Home, 80%");
+    store.click();
+    expect([sums()[2], rows(".bb-sum"), head(cards()[0]!)[0]], why).toEqual(["0", [], lit ? "ok" : null]);
+    blocks(cards()[0]!).at(-2)!.focus();
+    expect(dayCard().slice(1), why).toEqual([false]);
+    document.body.replaceChildren();
+  }
+});
+
+it("a day whose checks are not read shows its share and no word on the day: before it is opened, while it is read and where the board refuses it; opened and closed again, it says what its checks found; a day nothing was checked on says ✓", async () => {
+  const L = listing("B000000001", US, { shares: Object.fromEntries(Array.from({ length: 91 }, (_, n) => [n, 80])), checks: [[day(1, 12), true, "Me"], [day(3, 12), true, "Me"], [day(12, 12), false, "Other"], [day(16, 12), true, "Me"], [day(20, 12), true, "Me"]] });
+  for (const files of [boardOf([L]).files, older([L])]) {
+    // The two newest days with a file, in UTC, are read; whether the third day back is one of them is the time zone's.
+    const third = Object.keys(files).filter((file) => /\d{4}-\d{2}-\d{2}\.json/.test(file)).sort().slice(-2).some((file) => file.includes(checkKey(day(3, 12)).slice(0, 10)));
+    const { board } = open({ files, cards: {} }), read = board.read.getMockImplementation()!;
+    await loadsEnded(board.list);
+    let goOn = (): void => {}, refuse = false;
+    const held = new Promise<void>((done) => { goOn = done; });
+    board.read.mockImplementation(async (file: string | { tab: string; file: string }) => { if (refuse) throw new Error("unavailable"); await held; return read(file); });
+    const card = (): HTMLElement => cards()[0]!;
+    const word = (back: number): boolean => { blocks(card()).at(-1 - back)!.focus(); return dayCard().includes("ok Operational"); };
+    expect([1, 7, 3, 12, 16, 20].map(word)).toEqual([true, true, third, false, false, false]);
+    blocks(card()).at(-1 - 12)!.focus();
+    expect(dayCard()[0]).toContain("80%");
+    for (const back of [12, 16]) {
+      blocks(card()).at(-1 - back)!.click();
+      blocks(card())[12]!.focus();
+      expect(dayCard().includes("ok Operational"), `${back} while it is read`).toBe(false);
+      goOn();
+      await settle();
+      blocks(card())[12]!.focus();
+      expect(dayCard().includes("ok Operational"), `${back} read`).toBe(back === 16);
+      document.querySelector<HTMLButtonElement>(".bb-at .bb-icon")!.click();
+      expect(word(back), `${back} closed again`).toBe(back === 16);
+    }
+    refuse = true;
+    blocks(card()).at(-1 - 20)!.click();
+    await settle();
+    document.querySelector<HTMLButtonElement>(".bb-at .bb-icon")!.click();
+    expect(word(20)).toBe(false);
+    document.body.replaceChildren();
+  }
+});
+
+it("two stores of one listing in one marketplace, from 0.9.0: drawn as 0.9.0 drew them, a card that names no store under the store whose file names it", async () => {
+  const stores = { "c-one": { region: "na", names: { [US]: "North" } }, "c-two": { region: "na", names: { [US]: "South" } } };
+  const given = [
+    listing("B000000001", US, { sku: "N", store: "c-one", shares: { 1: 80, 2: 90 }, checks: [[day(1, 9), true, "North"], [day(2, 9), true, "North"], [day(5, 9), false, "Other"]], problems: [{ at: day(1, 10), level: 3, title: "North lost" }, { at: day(3, 9), level: 2, title: "North settled", done: "read", doneAt: day(3, 10) }] }),
+    listing("B000000001", US, { sku: "S", store: "c-two", shares: { 1: 60, 3: 70 }, checks: [[day(1, 9), true, "South"], [day(4, 9), false]], problems: [{ at: day(2, 11), level: 2, title: "South warned" }] }),
+    listing("B000000002", US, { sku: "S2", store: "c-two", shares: { 1: 100 }, checks: [[day(1, 9), true, "South"]] }),
+  ];
+  const cardsOf = Object.fromEntries(Object.entries(boardOf(given).cards).map(([name, raw]) => [name, raw.replace(/^store: .*\n/m, "")]));
+  const draw = async (): Promise<unknown> => {
+    const { board } = open({ files: older(given, { stores, named: true }), cards: cardsOf });
+    await loadsEnded(board.list);
+    const shown = [await drawnAll(), cards().map((card) => feet(card).slice(-6))];
+    document.body.replaceChildren();
+    return shown;
+  };
+  const before = await by090(draw), after = await draw();
+  expect(after).toEqual(before);
+  expect(JSON.stringify(after)).toContain("North lost");
+});
+
+it("a new card that names no store, where two stores have its listing, stands on both and leaves neither in order", async () => {
+  const both = ["one", "two"].map((store) => listing("B000000001", US, { store, storeName: store, sku: store, shares: { 1: 80 }, checks: [[day(1, 9), true, "Me"]] }));
+  const name = cardName(day(1, 10), US, "B000000001");
+  const { board } = open({ files: boardOf(both).files, cards: { [name]: "---\ntitle: Lost at ten\nlevel: 3\n---\nWhy.\n" } });
+  await loadsEnded(board.list);
+  document.querySelectorAll<HTMLButtonElement>('.bb-fold[aria-expanded="false"]').forEach((one) => one.click());
+  expect(cards().map((card) => [head(card)[0], feet(card).at(-2)])).toEqual([["now", "now"], ["now", "now"]]);
+});
+
+it("a share that is not a number is no share: it is not drawn or reckoned with, and leaves the one that stands", async () => {
+  const good = listing("B000000001", US, { shares: { 1: 80, 2: 60 } }), files = boardOf([good]).files;
+  const bad = (n: number, share: unknown): void => { const at = dateKey(day(n)), file = `shares/${at.slice(0, 7)}.jsonl`; files[file] = `${files[file] ?? ""}${JSON.stringify({ day: at, marketplace: US, asin: "B000000001", share })}\n`; };
+  for (const [n, share] of [[1, null], [2, "60"], [3, "80"], [4, "80%"], [5, true], [6, []]] as [number, unknown][]) bad(n, share);
+  const { board } = open({ files, cards: {} });
+  await loadsEnded(board.list);
+  expect([cards()[0]!.querySelector(".bb-pct")!.textContent, blocks(cards()[0]!).slice(-7, -1).map((one) => one.dataset["v"])]).toEqual(["70%", ["none", "none", "none", "none", "part", "part"]]);
+});
 
 it("a past day's older file is asked for only when that day is opened, where every day has Amazon's figure", async () => {
   const given = [listing("B000000001", US, { sku: "ONE", shares: Object.fromEntries(Array.from({ length: 91 }, (_, n) => [n, 90])), checks: [[day(1, 12), true, "Me"], [day(3, 12), true, "Me"], [day(20, 12), false, "Other"]] })];
