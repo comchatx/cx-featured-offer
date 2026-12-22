@@ -9,6 +9,8 @@ import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 const ROOT = process.cwd();
 const PAGE = readFileSync(join(ROOT, "page", "buybox.html"), "utf8");
 const KIT = readFileSync(join(ROOT, "node_modules", "@comchatx", "cx-board", "kit", "kit.js"), "utf8");
+/** The parts' modules the board puts in the page before its own script, of the pinned packages: cx-schedule's rows and cx Helpers' card. */
+const PARTS = [["cx-schedule", "task-row.js"], ["cx-subagents", "helper-card.js"]].map(([name, file]) => readFileSync(join(ROOT, "node_modules", "@comchatx", name!, "page", file!), "utf8"));
 const SCRIPT = /<script>([\s\S]*)<\/script>/.exec(PAGE)![1]!;
 const BODY = /<body[^>]*>([\s\S]*?)<script>/.exec(PAGE)![1]!;
 const US = "ATVPDKIKX0DER", CA = "A2EUQ1WTGCTBG2";
@@ -96,6 +98,7 @@ function open(own: Record<string, string>, inbox: Record<string, string> = {}, l
   // The board's frame as narrow as its first width, or 全屏 past 63rem where `wide`.
   Object.defineProperty(window, "matchMedia", { configurable: true, value: (query: string) => ({ media: query, matches: reach?.wide === true, addEventListener: () => {}, removeEventListener: () => {} }) });
   new Function(KIT)();
+  for (const part of PARTS) new Function(part)();
   new Function(SCRIPT)();
   return { board, most: () => most, tell: (name: string) => { for (const one of hearing[name] ?? []) one(); } };
 }
@@ -749,6 +752,17 @@ it("where the board lets the page reach no 帮手 tab, the page draws as it does
   expect(document.querySelector(".bb-helper")).toBeNull();
 });
 
+it("where the board puts one of the parts' modules on the page and not the other, the page draws without the card", async () => {
+  const kept = (window as unknown as { cxTaskRow: unknown }).cxTaskRow;
+  const last = PARTS.shift()!;
+  delete (window as unknown as { cxTaskRow?: unknown }).cxTaskRow;
+  try {
+    open(GUARDED, {}, "zh", 400, 0, { helpers: Object.fromEntries([helperFile(["每天查一次"])]) });
+    await settle();
+    expect([order(), document.querySelector(".bb-helper")]).toEqual([["entry", "bb-list", "bb-done"], null]);
+  } finally { PARTS.unshift(last); (window as unknown as { cxTaskRow: unknown }).cxTaskRow = kept; }
+});
+
 it("「已完成 N 项」 and a finished job open inside the card on this page, nothing asks the board to turn, and Escape brings the keyboard back to the press", async () => {
   const { board } = open(GUARDED, {}, "en", 400, 0, { helpers: Object.fromEntries([helperFile([]), job("1", "Morning check", "done", T0, T0 + 60_000), job("2", "Noon check", "done", T0 + 120_000, T0 + 180_000)]) });
   await settle();
@@ -1003,8 +1017,8 @@ it("a card the Inbox does not give at the press opens with main's line in the fa
   expect([view(), document.activeElement!.closest(".bb-done") !== null]).toEqual([[], true]);
 });
 
-it("the classes the opened card borrows stand in the helper's card the page takes in, so a later helper-card.js cannot take them away unseen", () => {
-  const region = /\/\* helper-card\.js: from here[\s\S]*?\/\* helper-card\.js: end \*\//.exec(PAGE)![0];
+it("the classes the opened card borrows stand in the part of cx Helpers the tests pin", () => {
+  const region = PARTS[1]!;
   const style = /const STYLE = `([\s\S]*?)`;/.exec(region)![1]!;
   for (const name of ["hc-all", "hc-back", "hc-whole", "hc-quiet", "hc-name", "hc-line"]) expect(style, name).toMatch(new RegExp(`\\.${name}\\b`));
   expect(style).toMatch(/\.hc-all\[data-state="failed"\] \.hc-line/);

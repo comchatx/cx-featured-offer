@@ -107,20 +107,15 @@ it("declares its board page: the tab's folder buy-box, drawn by page/buybox.html
   expect(manifest()["comchatx"]["board"]).toEqual({ tab: "buy-box", page: "page/buybox.html", name: { zh: "Buy Box", en: "Buy Box" }, commands: ["cron"] });
 });
 
-/** What the page's region named `name` holds, between its marks as the owning package's fill script writes them. */
-function region(name: string): string | undefined {
-  const page = readFileSync(join(ROOT, "page", "buybox.html"), "utf8");
-  const start = `/* ${name}: from here to its end mark, written by scripts/fill-${name.replace(/\.js$/, "")}.mjs */`, end = `/* ${name}: end */`;
-  const from = page.indexOf(start), to = page.indexOf(end);
-  return from < 0 || to < from ? undefined : page.slice(from + start.length, to).replace(/^\n/, "").replace(/\n$/, "");
-}
-
-it("the page holds cx-schedule's task row and then cx Helpers' card, each byte for byte the pinned package's file, in that order, in its one script", () => {
+it("the page carries no copy of another package's module: it places cx Helpers' part once and no other, and the packages that hand out what it needs are named in builds", () => {
   const page = readFileSync(join(ROOT, "page", "buybox.html"), "utf8");
   expect(page.match(/<script>/g)).toHaveLength(1);
-  expect(page.indexOf("/* task-row.js: end */")).toBeLessThan(page.indexOf("/* helper-card.js: from here"));
-  expect(region("task-row.js")).toBe(readFileSync(join(ROOT, "node_modules", "@comchatx", "cx-schedule", "page", "task-row.js"), "utf8").trimEnd());
-  expect(region("helper-card.js")).toBe(readFileSync(join(ROOT, "node_modules", "@comchatx", "cx-subagents", "page", "helper-card.js"), "utf8").trimEnd());
+  expect(page).not.toMatch(/window\.cx(TaskRow|TaskRows|HelperCard) =[^=]|from here to its end mark/);
+  expect(page).not.toContain('"cx-schedule-tasks"');
+  const parts = (name: string): Record<string, string> => JSON.parse(readFileSync(join(ROOT, "node_modules", "@comchatx", name, "package.json"), "utf8")).comchatx.parts;
+  expect(parts("cx-subagents")["cx-subagents-helper-card"]).toBe("page/helper-card.js");
+  expect(parts("cx-schedule")["cx-schedule-tasks"]).toBe("page/task-row.js");
+  expect(manifest()["comchatx"]["builds"]).toEqual(expect.arrayContaining(["@comchatx/cx-schedule", "@comchatx/cx-subagents"]));
 });
 
 it("at each session's start the package says its helper's name on pi's bus, in both languages, and names it nowhere else", async () => {

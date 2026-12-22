@@ -109,6 +109,8 @@ const json = (response: ServerResponse, status: number, body: unknown) => respon
 const THEME = JSON.parse(readFileSync(join(import.meta.dirname, "theme.json"), "utf8")) as Record<"light" | "dark", Record<string, string>>;
 const KIT = join(ROOT, "node_modules", "@comchatx", "cx-board", "kit");
 const kitCss = readFileSync(join(KIT, "kit.css"), "utf8"), kitJs = readFileSync(join(KIT, "kit.js"), "utf8");
+/** The parts' modules as the board puts them in the page, before its own script. */
+const parts = [["cx-schedule", "task-row.js"], ["cx-subagents", "helper-card.js"]].map(([name, file]) => `<script>${readFileSync(join(ROOT, "node_modules", "@comchatx", name!, "page", file!), "utf8")}</script>`).join("");
 const bridge = (locale: string, theme: "light" | "dark") => `<script>
 (() => {
   document.documentElement.dataset.locale = ${JSON.stringify(locale)};
@@ -133,7 +135,7 @@ const bridge = (locale: string, theme: "light" | "dark") => `<script>
     draft: async () => "drafted",
   };
 })();
-</script><style>:root { ${Object.entries(THEME[theme]).map(([name, value]) => `${name}: ${value};`).join(" ")} } body { margin: 0; padding: 16px; background: var(--ground); color: var(--ink); }</style><style>${kitCss}</style><script>${kitJs}</script>`;
+</script><style>:root { ${Object.entries(THEME[theme]).map(([name, value]) => `${name}: ${value};`).join(" ")} } body { margin: 0; padding: 16px; background: var(--ground); color: var(--ink); }</style><style>${kitCss}</style><script>${kitJs}</script>${parts}`;
 
 let server: Server;
 let address = "";
