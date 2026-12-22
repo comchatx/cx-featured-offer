@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.2
+
+- The Buy Box page takes a problem's title, how urgent it is and whether it is done from its card in the Inbox, and reads the card again when it changes: a card marked done or given another urgency in the Inbox shows so on the page at once. It took them from a copy in the guard's own file, which a check brought up to date.
+- What cx did to settle a problem is a line of the card's head, `did`. A problem settled before keeps the line its file holds.
+- A card the seller set to 常规 / Routine is an open problem still, with the gold mark, and is named so to a screen reader.
+- Where the Inbox is off, or a card is gone or not read yet, the page says no more than it knows: no colour under that day, no ✓ on that listing or its store, and 「—」 in place of a count.
+
 ## 0.8.1
 
 - The skill names the guard's cards' `from` and leaves what it is to the Inbox's own skill (`cx-board-tasks` 0.9.3), which now says it. The cards and the Inbox read as before.

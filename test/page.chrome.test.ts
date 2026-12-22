@@ -90,6 +90,17 @@ function helpersTab(rules: readonly string[]): Files {
 }
 const RULES = ["Ask me before a price cut over 10%", "Tell me at once when a Buy Box is lost", "Never go under the floor price", "Restock reminders by email", "Check twice on weekends"];
 
+/** The Inbox's cards of the problems the listings' files hold, each as the Inbox writes one, what cx did in its head. */
+function inboxOf(files: Files): Files {
+  const cards: Files = new Map();
+  for (const [file, raw] of files) {
+    if (!/^[^/]*A[A-Z0-9]{8,13}(-[A-Z0-9]{10})?\.json$/.test(file)) continue;
+    const held = JSON.parse(raw) as { cards?: Record<string, Problem>; listings?: Record<string, { cards?: Record<string, Problem> } | null> };
+    for (const one of [held, ...Object.values(held.listings ?? {})]) for (const [name, card] of Object.entries(one?.cards ?? {}))
+      cards.set(name, `---\n${(["title", "level", "done", "doneAt", "did"] as const).filter((key) => card[key] !== undefined).map((key) => `${key}: ${JSON.stringify(card[key])}`).join("\n")}\n---\nWhy.\n`);
+  }
+  return cards;
+}
 /** The computer as the page meets it through the board: list and read take a while, and a list may be refused. */
 const box = { files: new Map() as Files, helpers: new Map() as Files, listMs: 0, readMs: 0, listFails: false, lists: 0, commands: [] as string[] };
 const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
@@ -110,7 +121,7 @@ const bridge = (locale: string, theme: "light" | "dark") => `<script>
   window.shown = []; window.quoted = [];
   const tabbed = (at) => (typeof at === "string" ? "file=" + encodeURIComponent(at) : "tab=" + encodeURIComponent(at.tab) + "&file=" + encodeURIComponent(at.file));
   window.cxBoard = {
-    context: { locale: ${JSON.stringify(locale)}, theme: ${JSON.stringify(theme)}, reaches: ["helpers"] },
+    context: { locale: ${JSON.stringify(locale)}, theme: ${JSON.stringify(theme)}, reaches: ["helpers", "inbox"] },
     on: () => {},
     list: (given) => asked("/box/list" + (given?.tab ? "?tab=" + encodeURIComponent(given.tab) : "")).then((one) => one.json()),
     read: (at) => asked("/box/read?" + tabbed(at)).then((one) => one.text()),
@@ -134,6 +145,7 @@ async function served(request: IncomingMessage, response: ServerResponse, html: 
     return;
   }
   if (url.pathname === "/box/list" && url.searchParams.get("tab") === "helpers") { json(response, 200, [...box.helpers.keys()].map((file) => ({ file, modified: 1, size: 1 }))); return; }
+  if (url.pathname === "/box/list" && url.searchParams.get("tab") === "inbox") { await pause(box.listMs); json(response, 200, [...inboxOf(box.files).keys()].map((file) => ({ file, modified: 1, size: 1 }))); return; }
   if (url.pathname === "/box/command") { box.commands.push(`${url.searchParams.get("name")} ${url.searchParams.get("args")}`); json(response, 200, "handled"); return; }
   if (url.pathname === "/box/list") {
     box.lists += 1;
@@ -144,7 +156,7 @@ async function served(request: IncomingMessage, response: ServerResponse, html: 
   }
   if (url.pathname === "/box/read") {
     await pause(box.readMs);
-    const text = (url.searchParams.get("tab") === "helpers" ? box.helpers : box.files).get(url.searchParams.get("file") ?? "");
+    const text = (url.searchParams.get("tab") === "helpers" ? box.helpers : url.searchParams.get("tab") === "inbox" ? inboxOf(box.files) : box.files).get(url.searchParams.get("file") ?? "");
     if (text === undefined) { json(response, 404, { error: "no_file" }); return; }
     response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(text);
     return;
@@ -413,3 +425,36 @@ it.skipIf(at === undefined || !process.env["MEASURE_MIXED"])("a mixed folder, ea
   }
   writeFileSync(process.env["MEASURE_MIXED"]!, JSON.stringify(out, null, 1));
 }, 300_000);
+
+/** 40 listings in one marketplace's file, five old problems each, all done but the newest of every fourth listing. */
+function oldCards(): Files {
+  const old: Files = new Map(), listings: Record<string, unknown> = {};
+  for (let k = 0; k < 40; k += 1) listing(old, `B0${String(k + 1).padStart(8, "0")}`, US, `SKU-${k + 1}`, { problems: Array.from({ length: 5 }, (_, n) => ({ at: day(n * 9 + (k % 9), 1 + (k % 20)), level: 2 + (k % 2), title: `SKU-${k + 1} lost its Buy Box, ${n + 1}`,
+    ...(n === 0 && k % 4 === 0 ? {} : { done: "read", doneAt: day(n * 9 + (k % 9), 22) }) })) });
+  for (const raw of old.values()) { const { marketplace: _market, inbox: _inbox, ...one } = JSON.parse(raw) as Record<string, unknown>; listings[String(one["asin"])] = one; }
+  return new Map([[`${US}.json`, JSON.stringify({ marketplace: US, inbox: "inbox", listings })]]);
+}
+
+it.skipIf(at === undefined || !process.env["MEASURE_CARDS"])("measured, not held: the first opening with 200 old cards in the Inbox, each ask 100 ms and 300 ms, and what stands meanwhile", async () => {
+  const out: Record<string, unknown> = {};
+  for (const ms of [100, 300]) {
+    box.listMs = ms; box.readMs = ms; box.listFails = false; box.files = oldCards();
+    const browser = await chrome(at!, 384, 900);
+    try {
+      const started = Date.now(), seen: { ms: number; rows: number; figures: string[]; open: number; feet: number; ticks: number }[] = [];
+      await browser.open(`${address}?measure`);
+      let loads = 0;
+      while (Date.now() - started < 60_000 && loads === 0) {
+        const now = await browser.evaluate<{ rows: number; figures: string[]; open: number; feet: number; ticks: number; loads: number }>(`({ rows: document.querySelectorAll("article.bb-card").length, figures: [...document.querySelectorAll(".bb-sum dd")].map((one) => one.textContent),
+          open: document.querySelectorAll(".bb-top .bs-icon:is([data-k=now], [data-k=warn])").length, feet: document.querySelectorAll("article .bb-block[data-p]").length, ticks: document.querySelectorAll(".bb-top .bs-icon[data-k=ok]").length, loads: Number(document.getElementById("page")?.dataset.loads ?? 0) })`);
+        loads = now.loads;
+        const { loads: _loads, ...shown } = now, last = seen.at(-1);
+        if (last === undefined || JSON.stringify({ ...last, ms: 0 }) !== JSON.stringify({ ms: 0, ...shown })) seen.push({ ms: Date.now() - started, ...shown });
+        await pause(25);
+      }
+      out[`${ms} ms an ask`] = { endedMs: Date.now() - started, seen, longTasks: await browser.evaluate<number[]>("window.measured.long") };
+      if (ms === 300) await browser.shot(process.env["MEASURE_CARDS"]!.replace(/json$/, "png"));
+    } finally { await browser.close(); }
+  }
+  writeFileSync(process.env["MEASURE_CARDS"]!, JSON.stringify(out, null, 1));
+}, 180_000);

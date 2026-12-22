@@ -38,7 +38,7 @@ it("writes the listing into its marketplace's one file from what the helper wrot
   expect(existsSync(join(dir, "checks", "listing.json"))).toBe(false);
   expect(json(join(dir, `${US}.json`))).toEqual({ marketplace: US, inbox: "inbox", listings: {
     B000000001: { asin: "B000000001", sku: "ONE", shares: { [daysAgo(2)]: 96.4 } },
-    B000000002: { asin: "B000000002", problems: ["20261217-091500-buybox-atvpdkikx0der-b000000002.md"], cards: { "20261217-091500-buybox-atvpdkikx0der-b000000002.md": { level: 3, title: "Lost" } } },
+    B000000002: { asin: "B000000002", problems: ["20261217-091500-buybox-atvpdkikx0der-b000000002.md"] },
   } });
   const day = json(dayPath(dir, today()));
   expect(Object.keys(day).sort()).toEqual([`${US}-B000000001`, `${US}-B000000002`]);
@@ -46,13 +46,14 @@ it("writes the listing into its marketplace's one file from what the helper wrot
   for (const key of Object.keys(day[`${US}-B000000001`])) expect(key).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
 });
 
-it("takes each date's share and each card's fields over what stood, joins the problems' names oldest first, and keeps what the helper did not give", () => {
+it("takes each date's share over what stood, joins the problems' names oldest first, keeps what the helper did not give, and takes in no copy of a problem's card, a copy of before left as it is", () => {
   const dir = tab();
-  run(dir, `${US}.json`, "B000000001", true, { sku: "ONE", shares: { "2026-12-01": 80 }, problems: ["20261202-000000-b.md"], cards: { "20261202-000000-b.md": { level: 2, title: "B" } } });
+  writeFileSync(join(dir, `${US}.json`), JSON.stringify({ marketplace: US, listings: { B000000001: { asin: "B000000001", problems: ["20261202-000000-b.md"], cards: { "20261202-000000-b.md": { level: 2, title: "B" } } } } }));
+  run(dir, `${US}.json`, "B000000001", true, { sku: "ONE", shares: { "2026-12-01": 80 }, problems: ["20261202-000000-b.md"] });
   run(dir, `${US}.json`, "B000000001", true, { shares: { "2026-12-01": 81, "2026-12-02": 90 }, problems: ["20261201-000000-a.md"], cards: { "20261202-000000-b.md": { done: "read", doneAt: "2026-12-03T00:00:00Z" }, "20261201-000000-a.md": { level: 3, title: "A" } } });
   run(dir, `${US}.json`, "B000000001", true);
   expect(json(join(dir, `${US}.json`))["listings"]["B000000001"]).toEqual({ asin: "B000000001", sku: "ONE", shares: { "2026-12-01": 81, "2026-12-02": 90 }, problems: ["20261201-000000-a.md", "20261202-000000-b.md"],
-    cards: { "20261202-000000-b.md": { level: 2, title: "B", done: "read", doneAt: "2026-12-03T00:00:00Z" }, "20261201-000000-a.md": { level: 3, title: "A" } } });
+    cards: { "20261202-000000-b.md": { level: 2, title: "B" } } });
 });
 
 it("takes every listing's own file of before into its marketplace's file at its next run, its checks into the day files over none, and the old files go after", () => {
