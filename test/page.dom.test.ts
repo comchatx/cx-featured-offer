@@ -328,17 +328,36 @@ it("where the Inbox is off, the page says no problem and nothing in its place: n
   expect([sums()[2], rows(".bb-sum")]).toEqual(["—", []]);
 });
 
-it("a card gone from the Inbox is no problem of the page's: it counts nowhere, its day says no ✓, and its listing's ✓ waits for a check that found the Buy Box held", async () => {
-  for (const won of [false, true]) {
-    const own = Object.fromEntries([listing("B000000001", US, { shares: { 1: 80 }, problems: [{ at: day(1, 9), level: 3, title: "Lost" }], checks: [[day(0, 0), won, "Other"]] })]);
+it("a card gone from the Inbox is not counted, its day says no ✓, and its listing's and store's ✓ wait for a check after that problem that found the Buy Box held", async () => {
+  // Each: the listing's checks, the problem being yesterday's at nine, and whether the ✓ is lit.
+  for (const [checks, lit] of [[[[day(0, 0), false, "Other"]], false], [[[day(0, 0), true, "Me"]], true], [[[day(2, 9), true, "Me"]], false], [[[day(0, 0), true, "Me"], [day(0, 1), false, "Other"]], false], [[], false]] as [[Date, boolean, string][], boolean][]) {
+    const own = Object.fromEntries([stores({ na: ["na", { [US]: "Home" }], eu: ["eu", { A1PA6795UKMFR9: "Euro" }] }),
+      listing("B000000001", US, { shares: { 1: 80 }, problems: [{ at: day(1, 9), level: 3, title: "Lost" }], checks }), listing("B000000002", "A1PA6795UKMFR9", { shares: { 1: 70 } })]);
     const { board, tell } = open(own, {}, "en", 400, 0, undefined, true);
     await loadsEnded(board.list);
-    expect([sums()[2], rows(".bb-sum"), feet(cards()[0]!).filter(Boolean), head(cards()[0]!)[0]]).toEqual(["0", [], [], won ? "ok" : null]);
+    const store = [...document.querySelectorAll<HTMLButtonElement>(".bb-fold")].find((one) => one.textContent!.includes("Home"))!;
+    expect([store.getAttribute("aria-label"), store.querySelector(".bs-icon")!.getAttribute("data-k")]).toEqual(lit ? ["Home, Operational, 80%", "ok"] : ["Home, 80%", null]);
+    store.click();
+    expect([sums()[2], rows(".bb-sum"), feet(cards()[0]!).filter(Boolean), head(cards()[0]!)[0]]).toEqual(["0", [], [], lit ? "ok" : null]);
     blocks(cards()[0]!).at(-2)!.focus();
     expect(dayCard().slice(1)).toEqual([false]);
     // It is not asked for by name, at this load or the next.
     await noticed(tell);
     expect(board.read.mock.calls.some(([file]) => typeof file !== "string")).toBe(false);
+  }
+});
+
+it("a card open in place closes to its listing, the keyboard on it, when its file goes from the Inbox or the Inbox is switched off", async () => {
+  for (const how of ["gone", "off"]) {
+    const at = day(1, 9), name = cardName(at, US, "B000000001"), inbox: Record<string, string> = { [name]: "---\ntitle: Lost at nine\nlevel: 3\n---\nWhy.\n" };
+    const { board, tell } = open(Object.fromEntries([listing("B000000001", US, { problems: [{ at, level: 3, title: "Lost at nine" }], checks: [[day(2, 9), true, "Me"]] }), listing("B000000002", US, {})]), inbox, "en", 400, 0, undefined, true);
+    await loadsEnded(board.list);
+    document.querySelector<HTMLButtonElement>(".bb-sum .bb-prob")!.click();
+    await settle();
+    expect(view()).toEqual(["", "Lost at nine", "Very urgent", "Why."]);
+    if (how === "gone") { delete inbox[name]; await noticed(tell); } else { board.context["reaches"] = []; tell("context"); }
+    expect([view(), document.body.textContent!.includes("Lost at nine"), sums()[2]]).toEqual([[], false, how === "gone" ? "0" : "—"]);
+    expect(document.activeElement!.closest("article")!.querySelector(".bb-name")!.textContent).toBe("B000000001");
   }
 });
 
