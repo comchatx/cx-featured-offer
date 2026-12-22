@@ -268,8 +268,13 @@ it.skipIf(at === undefined)("every state at the board's widths, zh and en, light
             }))`), null, 2));
           }
           if (world === "stores") {
-            await browser.evaluate(`document.querySelector(".bb-fold").click(); document.querySelector(".bb-sum .bb-more, .bb-done .bb-more")?.click(); document.querySelector(".bb-done .bb-more")?.click();`);
+            await browser.evaluate(`document.querySelector(".bb-fold").click(); document.querySelector(".bb-sum .bb-more")?.click(); document.querySelector(".bb-done .bb-more").click();`);
             await pause(300);
+            // 「收起」 folds 已处理 with its press where it was in view, as far as the page can scroll; then it is opened again.
+            const folded = await browser.evaluate<{ rows: number[]; moved: number; focus: boolean }>(`(() => { const press = () => document.querySelector(".bb-done .bb-more"), rows = () => document.querySelectorAll(".bb-done .bb-lines > li").length, open = rows();
+              press().scrollIntoView({ block: "end" }); const top = press().getBoundingClientRect().top; press().click();
+              const got = { rows: [open, rows()], moved: window.scrollY === 0 ? 0 : Math.abs(press().getBoundingClientRect().top - top), focus: document.activeElement === press() }; press().click(); return got; })()`);
+            expect([folded.rows[0]! > 4, folded.rows[1], folded.moved < 2, folded.focus], `${width} ${lang} ${theme}`).toEqual([true, 4, true, true]);
             const opened = await browser.evaluate<Drawn>(DRAWN);
             expect(opened.cards).toBeGreaterThan(0);
             expect(opened.wide, `${world} opened ${width} ${lang} ${theme}`).toBe(false);

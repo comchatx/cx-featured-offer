@@ -9,6 +9,7 @@
 - The skill says again that a day's share is in the report of that day alone, and that a problem cx settled carries `doneAt`. The holder in its example line is a place to fill.
 - An hour of a day says what its checks found: held, lost or not checked. In 0.9.0 an hour lost with no card said 正常 / Operational, and an hour when nobody held the Buy Box said 暂无数据 / No data.
 - A day the seller opened stays open when a file changes.
+- A list opened by 「查看其余 N 项」 / View N more ends in 「收起」 / Show less, which folds it again.
 - Switching the Inbox off or on shows on an open page without a reload.
 - The page reads sixteen files at once, eight before. The listings keep their places while the problems' cards are read, and take their order once, when all are.
 - When an open card goes from the Inbox and its listing's store is folded, the keyboard goes to that store's head. It went to the first store's.

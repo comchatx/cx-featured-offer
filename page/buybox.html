@@ -191,6 +191,7 @@
     dismissed: () => w("Dismissed", "已忽略"),                                        // cx-board-tasks W.how.dismissed
     at: (how, when) => w(`${how} · ${when}`, `${when} ${how}`),                       // cx-board-tasks W.at
     more: (n) => w(`View ${n} more`, `查看其余 ${n} 项`),                             // Claude Bl9rY5tDcQ
+    less: () => w("Show less", "收起"),                                               // main strings.ts, and cx-board-tasks W.less
     share: () => w("Buy Box percentage", "Buy Box 百分比"),                            // the sheet's figure (brief 2108 item 2)
     guarded: () => w("Guarded listings", "守护中的 listing"),                          // the sheet's figure (brief 2108 item 2)
     todo: () => w("To do", "待处理"),                                                 // the sheet's figure (brief 2108 item 2)
@@ -805,23 +806,28 @@
   // ---- Rows that open in place ----
   /** The day each listing stands open at, by the listing's name. */
   const openDays = new Map();
-  /** The lists whose 「查看其余 N 项」 was pressed, by name: each stays open through a redraw, and none folds again. */
+  /** The lists whose 「查看其余 N 项」 was pressed, by name, until its 「收起」 is: each stands so through a redraw. */
   const opened = new Set();
   const SHOWN = 3;
   /**
    * Rows, three of them and then 「查看其余 N 项」, which opens the rest in place with the keyboard on the first row that was hidden, as the
-   * 指令 fold on the helper's card does.
+   * 指令 fold on the helper's card does. 「收起」 then stands in its place and folds them, the keyboard on the press, which stays where it was in
+   * view as far as the page can scroll.
    */
   function rowsInPlace(cls, items, row, name) {
     const list = h("ul", { class: cls });
     const fill = () => {
-      const all = opened.has(name) || items.length <= SHOWN;
+      const all = opened.has(name);
       list.replaceChildren(...(all ? items : items.slice(0, SHOWN)).map(row));
-      if (!all) list.append(h("li", {}, h("button", { type: "button", class: "bb-prob bb-more", onclick: () => {
-        opened.add(name);
+      if (items.length > SHOWN) list.append(h("li", {}, h("button", { type: "button", class: "bb-prob bb-more", onclick: (event) => {
+        const { top } = event.currentTarget.getBoundingClientRect();
+        if (all) opened.delete(name); else opened.add(name);
         fill();
-        list.children[SHOWN]?.querySelector("button")?.focus();
-      } }, h("span", { class: cls === "bb-lines" ? "bb-line-words" : undefined }, W.more(items.length - SHOWN)))));
+        if (!all) { list.children[SHOWN].querySelector("button").focus(); return; }
+        const press = list.lastElementChild.querySelector("button");
+        press.focus({ preventScroll: true });
+        window.scrollBy(0, press.getBoundingClientRect().top - top);
+      } }, h("span", { class: cls === "bb-lines" ? "bb-line-words" : undefined }, all ? W.less() : W.more(items.length - SHOWN)))));
     };
     fill();
     return list;

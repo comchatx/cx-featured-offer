@@ -476,12 +476,35 @@ it("past three open problems, the board's card's 查看其余 opens the rest in 
   await settle();
   expect(sumLines()).toEqual(["Warning 1", "Warning 2", "Warning 3", "查看其余 2 项"]);
   document.querySelector<HTMLButtonElement>(".bb-sum .bb-more")!.click();
-  expect(sumLines()).toEqual(["Warning 1", "Warning 2", "Warning 3", "Warning 4", "Warning 5"]);
+  expect(sumLines()).toEqual(["Warning 1", "Warning 2", "Warning 3", "Warning 4", "Warning 5", "收起"]);
   expect(document.activeElement!.textContent).toBe("Warning 4");
   expect(board.show).not.toHaveBeenCalled();
   tell("files");
   await settle();
-  expect(sumLines()).toHaveLength(5);
+  expect(sumLines()).toHaveLength(6);
+});
+
+it("收起 / Show less folds each list back to its three rows, the keyboard on 查看其余 where the press stood in view; a redraw keeps it folded, and it opens again", async () => {
+  const problems = (done: boolean) => [1, 2, 3, 4, 5].map((n) => ({ at: day(n + (done ? 10 : 0), 9), level: 2, title: `P${n}`, ...(done ? { done: "read", doneAt: day(n + 10, 10) } : {}) }));
+  const { tell } = open(boardOf([listing("B000000001", US, { problems: [...problems(false), ...problems(true)] })]));
+  await settle();
+  const by = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+  onTestFinished(() => { vi.restoreAllMocks(); });
+  // Each row 40 px high, the press under the last.
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) { const row = this.closest("li"); return { top: row === null ? 0 : [...row.parentElement!.children].indexOf(row) * 40 } as DOMRect; });
+  for (const box of [".bb-sum", ".bb-done"]) {
+    const lines = (): string[] => [...document.querySelectorAll(`${box} .bb-lines > li`)].map((one) => one.textContent!), press = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>(`${box} .bb-more`)!;
+    press().click();
+    expect([lines().length, press().textContent], box).toEqual([6, "Show less"]);
+    press().click();
+    expect([lines().length, press().textContent, document.activeElement === press(), by.mock.calls.at(-1)], box).toEqual([4, "View 2 more", true, [0, -80]]);
+    tell("files");
+    await settle();
+    expect(lines().length, box).toBe(4);
+    press().click();
+    expect(lines().length, box).toBe(6);
+  }
+  expect(by).toHaveBeenCalledTimes(2);
 });
 
 const doneLines = (): string[] => [...document.querySelectorAll(".bb-done .bb-lines > li")].map((one) => one.textContent!);
@@ -528,7 +551,7 @@ it("past three settled, 已处理's 查看其余 opens the rest in place and the
   await settle();
   expect(doneLines().at(-1)).toBe("View 1 more");
   document.querySelector<HTMLButtonElement>(".bb-done .bb-more")!.click();
-  expect(doneLines()).toHaveLength(4);
+  expect(doneLines()).toHaveLength(5);
   expect(document.activeElement!.textContent).toContain("Done 4");
   (document.activeElement as HTMLButtonElement).click();
   await settle();
