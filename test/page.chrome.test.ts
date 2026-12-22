@@ -437,10 +437,10 @@ function oldCards(): Files {
 
 it.skipIf(at === undefined || !process.env["MEASURE_CARDS"])("measured, not held: the first opening with 200 old cards in the Inbox, each ask 100 ms and 300 ms, and what stands meanwhile", async () => {
   const out: Record<string, unknown> = {};
-  for (const ms of [100, 300]) {
-    box.listMs = ms; box.readMs = ms; box.listFails = false; box.files = oldCards();
-    const browser = await chrome(at!, 384, 900);
-    try {
+  const browser = await chrome(at!, 384, 900);
+  try {
+    for (const ms of [100, 300]) {
+      box.listMs = ms; box.readMs = ms; box.listFails = false; box.files = oldCards();
       const started = Date.now(), seen: { ms: number; rows: number; figures: string[]; open: number; feet: number; ticks: number }[] = [];
       await browser.open(`${address}?measure`);
       let loads = 0;
@@ -454,7 +454,7 @@ it.skipIf(at === undefined || !process.env["MEASURE_CARDS"])("measured, not held
       }
       out[`${ms} ms an ask`] = { endedMs: Date.now() - started, seen, longTasks: await browser.evaluate<number[]>("window.measured.long") };
       if (ms === 300) await browser.shot(process.env["MEASURE_CARDS"]!.replace(/json$/, "png"));
-    } finally { await browser.close(); }
-  }
+    }
+  } finally { await browser.close(); }
   writeFileSync(process.env["MEASURE_CARDS"]!, JSON.stringify(out, null, 1));
 }, 180_000);
