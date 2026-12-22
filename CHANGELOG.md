@@ -2,18 +2,16 @@
 
 ## 0.9.0
 
-- The helper's card on the Buy Box page is the one cx Helpers hands out, and its scheduled tasks are cx-schedule's rows, so both change with those plugins: the page no longer carries a copy of either. A job that failed reads 失败 / Failed there, as on the 帮手 tab, where the copy read 出错，已停止 / Stopped by an error.
-- It needs cx Helpers 0.20.0 and 定时任务 0.13.0 or later. Where either does not hand out its part, the page draws without the helper's card.
-- The skill names the tool that answers the helper's question, `helper_message`. The one it named went with cx Helpers 0.20.0.
-
-## 0.8.2
-
 - The Buy Box page takes a problem's title, how urgent it is and whether it is done from its card in the Inbox, and reads the card again when it changes: a card marked done or given another urgency in the Inbox shows so on the page at once. It took them from a copy in the guard's own file, which a check brought up to date.
+- The page reads those cards each time it opens. Until they are read, the days' colours and the counts fill in, and a listing with an open problem moves up when its card is read.
 - What cx did to settle a problem is a line of the card's head, `did`. A problem settled before keeps the line its file holds.
 - A card the seller set to 常规 / Routine is an open problem still, with the gold mark, and is named so to a screen reader.
 - Where the Inbox is off, or a card is not read yet, the page says no more than it knows: no colour under that day, no ✓ on that listing or its store, and 「—」 in place of a count.
 - A card gone from the Inbox is not counted, and its day has no colour. Its listing's ✓, and its store's, wait for a check after that problem that found the Buy Box held.
 - A card open on the page closes to its listing when it goes from the Inbox, or the Inbox is switched off.
+- The helper's card on the page is the one cx Helpers hands out, and its scheduled tasks are cx-schedule's rows, so both change with those plugins: the page no longer carries a copy of either. A job that failed reads 失败 / Failed there, as on the 帮手 tab, where the copy read 出错，已停止 / Stopped by an error.
+- The skill names the tool that answers the helper's question, `helper_message`. The one it named was removed in cx Helpers 0.20.0.
+- It needs cx Helpers 0.20.0 and 定时任务 0.13.0 or later. Where either does not hand out its part, the page draws without the helper's card.
 
 ## 0.8.1
 
