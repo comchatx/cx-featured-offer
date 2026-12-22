@@ -257,13 +257,13 @@
     return head;
   }
   /** A problem as its Inbox card says it: the title, how urgent (`urgency`, 1 to 3), whether it is done, and `did`, what cx did to settle it. */
-  function problemOf(file, head) {
+  function problemOf(file, head, before) {
     const at = timeOf(file.split("/").at(-1)), urgency = ["2", "3"].includes(head.level) ? Number(head.level) : 1;
     const done = DONE.has(head.done) ? head.done : undefined;
     const doneAt = done === undefined ? undefined : Date.parse(head.doneAt ?? "");
-    const did = done === undefined ? undefined : text(head.did);
+    const did = done === undefined ? undefined : text(head.did) ?? before?.did;
     return { file, at, hour: at.getHours(), urgency, level: urgency === 3 ? "now" : "warn", title: text(head.title) ?? text(head.heading) ?? file.replace(/\.md$/i, ""), done,
-      doneAt: Number.isFinite(doneAt) ? new Date(doneAt) : undefined, byCx: did !== undefined, did };
+      doneAt: Number.isFinite(doneAt) ? new Date(doneAt) : undefined, byCx: did !== undefined || (done !== undefined && before?.byCx === true), did };
   }
   /** Whether a listing may be said to be in order: every card read, none open, and its last check no loss, unless a card since the Buy Box was last held speaks for that loss. */
   const inOrder = (L) => { const held = L.checks.findLast((one) => one.won === true)?.at ?? 0, last = L.checks.findLast((one) => one.won !== undefined); return !L.unread && openOf(L).length === 0 && (last?.won !== false || L.problems.some((one) => one.at > held)); };
@@ -284,21 +284,64 @@
     }
     return found;
   }
+  // ---- 0.9.0's files, read where they stand and never written: the days before the update, and what cx did about a problem settled then.
+  // This piece, down to its end mark, and what asks `isOlder`, `placed` or `before`, goes in the first release 90 days after no computer
+  // runs a version before 0.10.0. A marketplace's file is `<marketplaceId>.json`, or `<store>~<marketplaceId>.json`; before 0.7.1 a
+  // listing had one of its own, `-<ASIN>` after that, with its checks in it. `checks/<YYYY-MM-DD>.json` is a UTC day's checks of every
+  // listing, and `stores.json` Amazon's names for each store.
+  const OLDER = /^(?:([^~/]+)~)?(A[A-Z0-9]{8,13})(?:-([A-Z0-9]{10}))?(?:\.json)?$/, OLDER_DAY = /^checks\/(\d{4}-\d{2}-\d{2})\.json$/, OLDER_STORES = "stores.json";
+  const isOlder = (file) => file.endsWith(".json") && (OLDER.test(file) || OLDER_DAY.test(file) || file === OLDER_STORES);
+  const objectOf = (value) => (value !== null && typeof value === "object" && !Array.isArray(value) ? value : {});
+  let olderStores = {};
+  /** A check's time from its key: to the second, or, in the oldest files, its hour alone. */
+  const checkOf = (key) => { const at = Date.parse(/^\d{4}-\d{2}-\d{2}T\d{2}$/.test(key) ? `${key}:00:00Z` : key); return Number.isFinite(at) ? new Date(at) : undefined; };
+  /** An older file as the facts new lines give; one that is no JSON holds none. */
+  function olderOf(file, raw) {
+    let held = {};
+    try { held = objectOf(JSON.parse(raw)); } catch { /* it holds none */ }
+    if (file === OLDER_STORES) { olderStores = held; return new Map(); }
+    const checksIn = (all) => Object.entries(objectOf(all)).map(([key, one]) => ({ at: checkOf(key), won: typeof one?.won === "boolean" ? one.won : undefined, by: text(one?.by) })).filter((one) => one.at !== undefined);
+    const facts = (name, one) => {
+      const [, store, market, asin] = OLDER.exec(name) ?? [];
+      if (asin === undefined || one === null || typeof one !== "object") return [];
+      const did = Object.entries(objectOf(one.cards)).map(([card, was]) => [card, { did: text(was?.did), byCx: was?.by === "cx" }]);
+      return [[name, { asin, market, store, sku: text(one.sku), gone: one.gone === true, did, checks: checksIn(one.checks), shares: Object.entries(objectOf(one.shares)).filter(([, share]) => share >= 0 && share <= 100) }]];
+    };
+    const base = file.slice(0, -5);
+    if (OLDER_DAY.test(file)) return new Map(Object.entries(held).flatMap(([name, checks]) => facts(name, { checks })));
+    return new Map(OLDER.exec(file)[3] !== undefined ? facts(base, held) : Object.entries(objectOf(held.listings)).flatMap(([asin, one]) => facts(`${base}-${asin}`, one)));
+  }
+  /**
+   * The older files' facts, each under the name its listing has now: the store its file names, else the one store Amazon's names put in its
+   * marketplace; and where a new line has that listing under a store of the same Amazon name, that line's.
+   */
+  function placed(older, now) {
+    const nameIn = (store, market) => text(olderStores[store]?.names?.[market]), key = (one) => `${one.storeName} ${one.market}-${one.asin}`;
+    const holds = new Map([...new Set(older.map((one) => one.market))].map((market) => [market, Object.keys(olderStores).filter((store) => nameIn(store, market) !== undefined)]));
+    const same = new Map(now.filter(([, one]) => one.storeName !== undefined).map(([name, one]) => [key(one), name]));
+    return older.map((one) => {
+      const store = one.store ?? (holds.get(one.market).length === 1 ? holds.get(one.market)[0] : undefined), fact = { ...one, store, storeName: store === undefined ? undefined : nameIn(store, one.market) };
+      return [same.get(key(fact)) ?? `${store === undefined ? "" : `${store}~`}${one.market}-${one.asin}`, fact];
+    });
+  }
+  // ---- the end of 0.9.0's files ----
+  /** A file's facts, by listing. */
+  const read = (file, raw) => (isOlder(file) ? olderOf(file, raw) : factsOf(raw));
   /** A UTC day's checks, and a month's shares. */
   const DAY = /^(\d{4}-\d{2}-\d{2})\.jsonl$/, MONTH = /^shares\/(\d{4}-\d{2})\.jsonl$/;
   /** The UTC dates a local day touches: the one of its start and the one of its end. */
   const utcDates = (d) => { const start = new Date(d); start.setHours(0, 0, 0, 0); const end = new Date(start); end.setDate(end.getDate() + 1); end.setTime(end.getTime() - 1); return [...new Set([start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)])]; };
   /** The 90 days drawn, the last today, each at noon. */
   const daysNow = () => Array.from({ length: 90 }, (_, n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (89 - n)); return d; });
-  /** The day files the last list named, by date; and those an opened day has asked for since. */
+  /** The files of each UTC day the last list named, by date; and those an opened day has asked for since. */
   let dayFiles = new Map();
   const dayAsked = new Map();
   /**
    * `listings`: each with a line of its own; `others`: listings a card alone names, as before the first check after an update, whose
    * problems are drawn and no strip. `whole`: every file the strips need is read, until when the board's card's figures stand at —; `said`:
-   * every problem's card is. `older`: 0.9.0's files are there. `waits`: the listings with a problem open when the cards were last all read.
+   * every problem's card is. `waits`: the listings with a problem open when the cards were last all read.
    */
-  const S = { listings: [], others: [], loaded: false, whole: false, said: false, older: false, waits: new Set() };
+  const S = { listings: [], others: [], loaded: false, whole: false, said: false, waits: new Set() };
   // The board answers a page's asks out at once up to a bound (the proxy's 32) and refuses past it, so this page keeps few out.
   const MOST = 16;
   let out = 0;
@@ -316,12 +359,8 @@
   const kept = new Map();
   /** The `modified` of each file the last list named. */
   let listed = new Map();
-  /** A file read and kept; refused or unreadable, the promise is refused and what was kept stands. */
-  const keepFile = (file, parse) => ask(() => board.read(file)).then((raw) => {
-    const value = parse(raw);
-    if (value === null) throw new Error("unreadable");
-    kept.set(file, { modified: listed.get(file), value });
-  });
+  /** A file read and kept; refused, the promise is refused and what was kept stands. */
+  const keepFile = (file) => ask(() => board.read(file)).then((raw) => { kept.set(file, { modified: listed.get(file), value: read(file, raw) }); });
   /** The files the strips and today need, as the last list named them. */
   let needed = [];
   const fresh = (file) => kept.has(file) && kept.get(file).modified === listed.get(file);
@@ -329,26 +368,30 @@
   function assemble() {
     const byName = new Map();
     const at = (name, from) => { if (!byName.has(name)) byName.set(name, { file: name, asin: from.asin, market: from.market, store: from.store, shares: new Map(), seen: new Map(), problems: [], unread: false }); return byName.get(name); };
-    const files = [...kept].sort(([a], [b]) => (a < b ? -1 : 1));
+    // The older files' facts first, so a new line stands over them.
+    const files = [...kept].sort(([a], [b]) => isOlder(b) - isOlder(a) || (a < b ? -1 : 1)), now = files.flatMap(([file, { value }]) => (isOlder(file) ? [] : [...value]));
+    const facts = [...placed(files.flatMap(([file, { value }]) => (isOlder(file) ? [...value.values()] : [])), now), ...now], before = new Map();
     // Lines from before the seller's second store name none: they are of the one store that has the listing, where one has.
     const keyed = new Map();
-    for (const [, { value }] of files) for (const [name, one] of value) if (one.store !== undefined) keyed.set(`${one.market}-${one.asin}`, (keyed.get(`${one.market}-${one.asin}`) ?? new Set()).add(name));
+    for (const [name, one] of facts) if (one.store !== undefined) keyed.set(`${one.market}-${one.asin}`, (keyed.get(`${one.market}-${one.asin}`) ?? new Set()).add(name));
     const whose = (market, asin) => { const all = [...(keyed.get(`${market}-${asin}`) ?? [])]; return all.length === 1 ? all[0] : `${market}-${asin}`; };
-    for (const [, { value }] of files) for (const [name, one] of value) {
+    for (const [name, one] of facts) {
       const L = at(one.store === undefined ? whose(one.market, one.asin) : name, one);
       L.sku = one.sku ?? L.sku; L.storeName = one.storeName ?? L.storeName; L.store ??= one.store;
       for (const [day, share] of one.shares) L.shares.set(day, share);
       for (const check of one.checks) L.seen.set(+check.at, check);
+      if (one.gone !== undefined) L.gone = one.gone;
+      for (const [card, was] of one.did ?? []) before.set(card, was);
     }
     const lined = new Set(byName.keys()), on = inboxOn() && inbox !== undefined;
     for (const file of on ? inbox.keys() : []) {
       const [, m, a] = CARD.exec(file), market = m.toUpperCase(), asin = a.toUpperCase(), head = cards.get(file)?.head, store = text(head?.store);
       const L = at(store !== undefined && byName.has(`${store}~${market}-${asin}`) ? `${store}~${market}-${asin}` : whose(market, asin), { asin, market, store });
-      if (head === undefined) L.unread = true; else L.problems.push(problemOf(file, head));
+      if (head === undefined) L.unread = true; else L.problems.push(problemOf(file, head, before.get(file.split("/").at(-1))));
     }
     const all = [...byName.values()].sort((a, b) => (a.file < b.file ? -1 : 1)).map(({ seen, ...L }) => {
       const checks = [...seen.values()].sort((a, b) => a.at - b.at);
-      return { ...L, name: L.sku ?? L.asin, gone: checks.at(-1)?.gone === true, checks, unread: !on || L.unread };
+      return { ...L, name: L.sku ?? L.asin, gone: checks.at(-1)?.gone ?? L.gone === true, checks, unread: !on || L.unread };
     });
     S.listings = all.filter((L) => lined.has(L.file));
     S.others = all.filter((L) => !lined.has(L.file));
@@ -380,16 +423,16 @@
         readAll = false;
         let rows;
         try { rows = await ask(() => board.list()); } catch { readAgain(); continue; }
-        rows = rows.filter((row) => DAY.test(row.file) || MONTH.test(row.file) || row.file.endsWith(".json"));
+        rows = rows.filter((row) => DAY.test(row.file) || MONTH.test(row.file) || isOlder(row.file));
         listed = new Map(rows.map((row) => [row.file, row.modified]));
         for (const file of [...kept.keys()]) if (!listed.has(file)) kept.delete(file);
         dayAsked.clear();
-        dayFiles = new Map(rows.map((row) => [DAY.exec(row.file)?.[1], row.file]).filter(([date]) => date !== undefined));
-        S.older = rows.some((row) => row.file.endsWith(".json"));
+        dayFiles = new Map();
+        for (const { file } of rows) { const date = (DAY.exec(file) ?? OLDER_DAY.exec(file))?.[1]; if (date !== undefined) dayFiles.set(date, [...(dayFiles.get(date) ?? []), file]); }
         let refused = false;
         let taken = 0, drawAt = 8;
         const took = () => { taken += 1; if (taken === drawAt) { drawAt *= 2; drawNow(); } };
-        const take = (file) => (!every && fresh(file) ? Promise.resolve() : keepFile(file, factsOf).then(took, () => { refused = true; }));
+        const take = (file) => (!every && fresh(file) ? Promise.resolve() : keepFile(file).then(took, () => { refused = true; }));
         // The problems' cards, the newest first: the Inbox is listed once a load, and a card read again only where that list says it changed.
         const readCards = async () => {
           if (!inboxOn()) return;
@@ -403,13 +446,13 @@
         // The strips' months, today, and the two newest days, whose checks name every listing guarded now.
         const days = daysNow().map((d) => ({ key: keyOf(d), dates: utcDates(d) })), months = new Set(days.map(({ key }) => key.slice(0, 7)));
         const newest = [...dayFiles.keys()].sort().slice(-2);
-        needed = [...new Set([...rows.map((row) => row.file).filter((file) => months.has(MONTH.exec(file)?.[1])), ...[...newest, ...days.at(-1).dates].map((date) => dayFiles.get(date)).filter(Boolean)])];
+        needed = [...new Set([...rows.map((row) => row.file).filter((file) => months.has(MONTH.exec(file)?.[1]) || (isOlder(file) && !OLDER_DAY.test(file))), ...[...newest, ...days.at(-1).dates].flatMap((date) => dayFiles.get(date) ?? [])])];
         const reading = readCards();
         await Promise.all(needed.map(take));
         // A past day's checks, where a listing has no figure of Amazon's for a day they touch: they shade it. The newest first.
         assemble();
         const past = new Set(S.listings.filter((L) => !L.gone).flatMap((L) => days.filter(({ key }) => !L.shares.has(key)).flatMap(({ dates }) => dates)));
-        await Promise.all([reading, ...[...past].sort().reverse().map((date) => dayFiles.get(date)).filter((file) => file !== undefined && !needed.includes(file)).map(take)]);
+        await Promise.all([reading, ...[...past].sort().reverse().flatMap((date) => dayFiles.get(date) ?? []).filter((file) => !needed.includes(file)).map(take)]);
         if (refused) readAgain(); else { clearTimeout(againTimer); againTimer = undefined; }
         drawNow();
         page.dataset.loads = String(++loads);
@@ -705,8 +748,8 @@
       // on the ramp, and names who held it at the hour's last check; an hour with no check is no data.
       const d = days[at], problems = problemsOf(d);
       // A day file asked here is asked once until the next load, whose list starts it again: a refused one is not asked at each draw.
-      const unread = utcDates(d).map((date) => dayFiles.get(date)).filter((file) => file !== undefined && !kept.has(file));
-      for (const file of unread) if (!dayAsked.has(file)) dayAsked.set(file, keepFile(file, factsOf).then(() => { assemble(); return true; }, () => false));
+      const unread = utcDates(d).flatMap((date) => dayFiles.get(date) ?? []).filter((file) => !kept.has(file));
+      for (const file of unread) if (!dayAsked.has(file)) dayAsked.set(file, keepFile(file).then(() => { assemble(); return true; }, () => false));
       if (unread.length > 0) void Promise.all(unread.map((file) => dayAsked.get(file))).then((read) => {
         if (read.includes(true) && track.isConnected && at !== null && keyOf(days[at]) === keyOf(d)) draw(track.contains(document.activeElement) ? at : undefined);
       });
@@ -883,7 +926,7 @@
     current?.hide(false);
     current = undefined;
     if (!S.loaded) { page.replaceChildren(); return; }
-    if (S.listings.length === 0 && S.others.length === 0 && !S.older) { page.classList.remove("bb-room", "bb-cols"); page.replaceChildren(empty()); return; }
+    if (S.listings.length === 0 && S.others.length === 0) { page.classList.remove("bb-room", "bb-cols"); page.replaceChildren(empty()); return; }
     const every = [...S.listings, ...S.others];
     // A card opened in place stands as the Inbox has it now; one the Inbox no longer has, or an Inbox that is off, closes it to its listing.
     let closed;

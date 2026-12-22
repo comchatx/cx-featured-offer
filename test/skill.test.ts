@@ -26,6 +26,7 @@ it("Sales and Traffic: a share is of page views, as Amazon's schema says, and a 
   expect(report["buyBoxPercentage"]).toMatch(/^The percentage of page views where the buy box/);
   says("`buyBoxPercentage` is a share of page views, not of time.");
   expect(report["byAsin"]).toEqual({ type: "array", items: { $ref: "#/definitions/SalesAndTrafficByAsin" } });
+  says("A report over several days gives a listing one figure for them all, so a day's share is in the report of that day alone.");
   says("A report without the listing's row leaves its share unknown, not zero.");
 });
 
@@ -44,13 +45,17 @@ it("a guard is a scheduled task whose first line names the helper; a problem is 
   says("A guard is a scheduled task whose first line is `helper: buy-box`;");
   says("named `<YYYYMMDD-HHMMSS>-buybox-<marketplace>-<asin>.md`, the time in UTC");
   says("The card alone says the problem's title, how urgent it is and whether it is done.");
+  says("`did` in its head, with `done: read` and `doneAt`, the time it was settled, is what you changed that brought the Buy Box back");
   says("A card done with no `did` is the seller's.");
   says("A new loss, a Buy Box that came back and a listing that could not be checked are news to the seller. A check that found nothing changed leaves no card and no message.");
 });
 
-it("the older files are named as what their days and `did` lines are brought from, and no code of the package reads one", () => {
-  says("The `.json` files in `buy-box/` and `buy-box/checks/` are the page's older form, which it no longer reads: the days in them belong in the new form, and a `did` under a listing's `cards` there belongs in the head of the Inbox card it is under.");
+it("the files are the guard's own record, to which each check adds its lines, one that found nothing changed too; the older files are named as what they hold", () => {
+  says("These files are the guard's own record, and each check adds its lines, also one that found nothing changed.");
+  says("The `.json` files in `buy-box/` and `buy-box/checks/` hold the days before this form, and what was done about problems settled then. The page reads them too.");
   expect(flat).not.toMatch(/\.mjs|\bnode\b/);
+  // The holder in the example is a place to fill: a model copied a name that stood there.
+  expect(/"by":"([^"]*)"/.exec(skill)![1]).toMatch(/^<.*nobody.*>$/);
 });
 
 it("as a lint, not as the facts: the skill picks no source, orders no step and sets no rule", () => {

@@ -914,17 +914,113 @@ it("a day whose file the board refuses is asked for once when opened, and again 
   expect(asked()).toBeLessThanOrEqual(2);
 });
 
-it("a seller who comes from 0.9.0, before the first check: its waiting problem stands, by its card's name alone, with no strip, no count and no start; after it, its days", async () => {
-  const older = { "ATVPDKIKX0DER.json": '{"marketplace":"ATVPDKIKX0DER","listings":{}}', "checks/2026-12-01.json": "{}" };
-  const listed = listing("B000000001", US, { sku: "ONE", shares: { 1: 80 }, checks: [[day(1, 9), false, "Other"]], problems: [{ at: day(1, 9), level: 3, title: "Lost at nine" }, { at: day(4, 9), level: 2, title: "Settled", done: "read", did: "Price to $18.99" }] });
-  const own: Made = { files: { ...older }, cards: listed.cards };
-  const { board, tell } = open(own);
+/**
+ * The same listings as 0.9.0 kept them, to be drawn the same: a marketplace's file, the days' checks, Amazon's names of the stores. `own`
+ * is each listing in a file of its own with its checks in it, by the hour, as before 0.7.1. `named` puts the store in the file's name.
+ */
+function older(given: Listed[], { stores, own = false, named = false }: { stores?: object; own?: boolean; named?: boolean } = {}): Record<string, string> {
+  type Fact = { marketplace: string; asin: string; sku?: string; store?: string; at?: string; day?: string; share?: number; won?: boolean; by?: string; gone?: boolean };
+  const markets: Record<string, Record<string, Record<string, any>>> = {}, days: Record<string, Record<string, Record<string, object>>> = {};
+  for (const one of given.flatMap(({ lines }) => Object.values(lines).flat()) as Fact[]) {
+    const market = `${named && one.store ? `${one.store}~` : ""}${one.marketplace}`, L = ((markets[market] ??= {})[one.asin] ??= { asin: one.asin, sku: one.sku, shares: {}, checks: {} });
+    if (one.share !== undefined) L["shares"][one.day!] = one.share;
+    else if (one.gone) L["gone"] = true;
+    else if (one.won !== undefined) { if (own) L["checks"][one.at!.slice(0, 13)] = { won: one.won, by: one.by }; else ((days[one.at!.slice(0, 10)] ??= {})[`${market}-${one.asin}`] ??= {})[one.at!] = { won: one.won, by: one.by }; }
+  }
+  return { ...Object.fromEntries(Object.entries(markets).flatMap(([market, listings]) => (own ? Object.entries(listings).map(([asin, L]) => [`${market}-${asin}.json`, JSON.stringify({ ...L, marketplace: market })]) : [[`${market}.json`, JSON.stringify({ marketplace: market, listings })]]))),
+    ...Object.fromEntries(Object.entries(days).map(([date, held]) => [`checks/${date}.json`, JSON.stringify(held)])), ...(stores ? { "stores.json": JSON.stringify(stores) } : {}) };
+}
+/** What the page shows of the listings: the figures, and each listing's strip as heard, with its first checked day by the hour. */
+const drawnAll = async (): Promise<unknown> => {
+  document.querySelectorAll<HTMLButtonElement>('.bb-fold[aria-expanded="false"]').forEach((one) => one.click());
+  const said = [];
+  for (const card of cards()) {
+    const strip = blocks(card).map((one) => one.getAttribute("aria-label"));
+    blocks(card).at(-2)!.click();
+    await settle();
+    said.push([head(card), strip, blocks(card).map((one) => one.getAttribute("aria-label"))]);
+  }
+  return [sums(), heads().map((one) => one.replace(/ (true|false)$/, "")), rows(".bb-sum"), rows(".bb-done"), said];
+};
+
+it("a seller who comes from an earlier version sees the days before the update as they were, from the first opening on, by the older files alone: from 0.9.0, and from before 0.7.1", async () => {
+  const given = [
+    listing("B000000001", US, { sku: "ONE", shares: { 2: 80, 3: 100, 40: 70 }, checks: [[day(1, 9), true, "Me"], [day(1, 10), false, "Other"], [day(5, 9), true, "Me"]], problems: [{ at: day(1, 10), level: 3, title: "Lost at ten" }] }),
+    listing("B000000002", US, { sku: "TWO", shares: { 2: 90 }, checks: [[day(1, 9), true, "Me"]], problems: [{ at: day(4, 9), level: 2, title: "Settled", done: "read", did: "Price to $18.99" }] }),
+    listing("B000000003", CA, { sku: "OUT", gone: true, shares: { 2: 60 } }),
+  ];
+  const whole = boardOf(given), seen: unknown[] = [];
+  for (const files of [whole.files, older(given), older(given, { own: true })]) {
+    const { board } = open({ files, cards: whole.cards });
+    await loadsEnded(board.list);
+    seen.push(await drawnAll());
+    document.body.replaceChildren();
+  }
+  expect(seen[1]).toEqual(seen[0]);
+  expect(seen[2]).toEqual(seen[0]);
+  expect(JSON.stringify(seen[0])).toContain("10:00 · Other. Lost at ten (to do)");
+});
+
+it("the first check after the update adds to the older days and stands over them: the day of the update holds both, a share and a listing come back are the new line's", async () => {
+  const before = [listing("B000000001", US, { sku: "ONE", shares: { 1: 50, 2: 80 }, checks: [[atMinute(0, 0, 1), false, "Other"]] }), listing("B000000002", US, { sku: "TWO", gone: true })];
+  const after = boardOf([listing("B000000001", US, { sku: "ONE", shares: { 1: 60 }, checks: [[atMinute(0, 0, 2), true, "Me"]] }), listing("B000000002", US, { sku: "TWO", checks: [[atMinute(0, 0, 3), true, "Me"]] })]);
+  const { board } = open({ files: { ...older(before), ...after.files }, cards: {} });
   await loadsEnded(board.list);
-  expect([sums(), rows(".bb-sum"), rows(".bb-done"), cards().length, document.querySelector(".bb-empty")]).toEqual([["—", "—", "1"], [["now", "Lost at nine", undefined]], [["done", "Settled", "Price to $18.99"]], 0, null]);
-  expect(board.read.mock.calls.some(([file]) => String(file).endsWith(".json"))).toBe(false);
-  Object.assign(own.files, boardOf([listed]).files);
-  await noticed(tell);
-  expect([sums(), rows(".bb-sum"), cards().length, head(cards()[0]!)]).toEqual([["80%", "1", "1"], [["now", "Lost at nine", undefined]], 1, ["now", "ONE, Very urgent"]]);
+  expect([cards().length, sums()[1]]).toEqual([2, "2"]);
+  const strip = blocks(cards()[0]!).map((one) => one.getAttribute("aria-label")!);
+  expect([strip.at(-1)!.includes("1 of 2 checks won"), strip.at(-2)!.includes("60%"), strip.at(-3)!.includes("80%")]).toEqual([true, true, true]);
+});
+
+it("older days stand under the store they were of, as 0.9.0 drew them, and with the new lines of the same store, whatever word those name it by", async () => {
+  const stores = { "c-one": { region: "na", names: { [US]: "North" } }, "c-two": { region: "na", names: { [US]: "South" } }, eu: { region: "eu", names: { A1PA6795UKMFR9: "Euro" } } };
+  const before = { ...older([listing("B000000001", US, { sku: "N", store: "c-one", shares: { 2: 80 } }), listing("B000000001", US, { sku: "S", store: "c-two", shares: { 2: 60 } })], { named: true }), ...older([listing("B000000002", "A1PA6795UKMFR9", { sku: "E", shares: { 2: 90 } })], { stores }) };
+  for (const word of [undefined, "c-one", "another-word"]) {
+    const after = word === undefined ? { files: {} } : boardOf([listing("B000000001", US, { sku: "N", store: word, storeName: "North", shares: { 1: 100 } })]);
+    const { board } = open({ files: { ...before, ...after.files }, cards: {} });
+    await loadsEnded(board.list);
+    expect(heads().map((one) => one.split(" ")[1]), String(word)).toEqual(["Euro90%", word === undefined ? "North80%" : "North90%", "South60%"]);
+    expect(document.querySelectorAll(".bb-group")).toHaveLength(0);
+    document.body.replaceChildren();
+  }
+});
+
+it("what cx did about a problem settled before stands from the older file where the card's head has none; the head's own stands over it", async () => {
+  const files = older([listing("B000000001", US)]), name = (n: number): string => cardName(day(n, 9), US, "B000000001");
+  const market = JSON.parse(files[`${US}.json`]!);
+  market.listings.B000000001.cards = { [name(1)]: { by: "cx", did: "Older one" }, [name(2)]: { by: "cx", did: "Older two" }, [name(3)]: { by: "cx" }, [name(4)]: { by: "person-1" }, [name(5)]: { by: "cx", did: "Not settled" } };
+  files[`${US}.json`] = JSON.stringify(market);
+  const card = (n: number, more = "done: read\n"): string => `---\ntitle: P${n}\nlevel: 2\n${more}---\nWhy.\n`;
+  Object.defineProperty(window, "CxCharacter", { configurable: true, value: { MARK_W: 22, BODY_BOX: { x: 0, y: 0, w: 113, h: 77 }, mount: () => ({ element: document.createElementNS("http://www.w3.org/2000/svg", "svg") }) } });
+  const { board } = open({ files, cards: { [name(1)]: card(1), [name(2)]: card(2, "done: read\ndid: From the head\n"), [name(3)]: card(3), [name(4)]: card(4), [name(5)]: card(5, "") } });
+  await loadsEnded(board.list);
+  document.querySelector<HTMLButtonElement>(".bb-done .bb-more")?.click();
+  expect([rows(".bb-sum"), rows(".bb-done").map(([, title, did]) => [title, did])]).toEqual([[["warn", "P5", undefined]], [["P1", "Older one"], ["P2", "From the head"], ["P3", undefined], ["P4", undefined]]]);
+  expect(document.querySelectorAll(".bb-done .bb-who")).toHaveLength(3);
+  Object.defineProperty(window, "CxCharacter", { configurable: true, value: undefined });
+});
+
+it("an older file that is not what it should be holds nothing and is not asked for again; one the board refuses is", async () => {
+  const given = [listing("B000000001", US, { sku: "ONE", shares: Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), checks: [[day(1, 12), true, "Me"], [day(3, 12), true, "Me"], [day(30, 12), false, "Other"]] })];
+  const files: Record<string, string> = { ...older(given), [`${CA}.json`]: '{"marketplace":', "stores.json": "[]", "A1PA6795UKMFR9.json": '{"listings":{"B000000009":null,"no":{}}}' };
+  const { board } = open({ files, cards: {} }), read = board.read.getMockImplementation()!;
+  let refused = 1;
+  board.read.mockImplementation((file: string | { tab: string; file: string }) => (file === `${US}.json` && refused-- > 0 ? Promise.reject(new Error("unavailable")) : read(file)));
+  await loadsEnded(board.list);
+  while (ownLists(board.list) < 2) await new Promise((done) => setTimeout(done, 20));
+  await loadsEnded(board.list);
+  const asked = (file: string): number => board.read.mock.calls.filter(([one]) => one === file).length;
+  expect([cards().length, asked(`${US}.json`), asked(`${CA}.json`), asked("stores.json")]).toEqual([1, 2, 1, 1]);
+}, 10_000);
+
+it("a past day's older file is asked for only when that day is opened, where every day has Amazon's figure", async () => {
+  const given = [listing("B000000001", US, { sku: "ONE", shares: Object.fromEntries(Array.from({ length: 91 }, (_, n) => [n, 90])), checks: [[day(1, 12), true, "Me"], [day(3, 12), true, "Me"], [day(20, 12), false, "Other"]] })];
+  const { board } = open({ files: older(given), cards: {} }), old = `checks/${checkKey(day(20, 12)).slice(0, 10)}.json`;
+  const asked = (): number => board.read.mock.calls.filter(([one]) => one === old).length;
+  await loadsEnded(board.list);
+  expect(asked()).toBe(0);
+  blocks(cards()[0]!).at(-21)!.click();
+  await settle();
+  expect([asked(), blocks(cards()[0]!).some((one) => one.getAttribute("aria-label")!.includes("12:00 · Other"))]).toEqual([1, true]);
 });
 
 it("the skill's own example lines and card name are what the page reads: a listing lost to who holds it, and its day's share", async () => {

@@ -20,25 +20,27 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 
 - A problem is a card in the seller's Inbox, in the `cx-board-tasks` skill's form, named `<YYYYMMDD-HHMMSS>-buybox-<marketplace>-<asin>.md`, the time in UTC: the Buy Box page finds the listing by that name. Its head has `from: "@comchatx/cx-featured-offer"` and, where the seller has several stores, `store`.
 - The card alone says the problem's title, how urgent it is and whether it is done.
-- `did` in its head, with `done: read`, is what you changed that brought the Buy Box back, in the seller's language. A card done with no `did` is the seller's.
+- `did` in its head, with `done: read` and `doneAt`, the time it was settled, is what you changed that brought the Buy Box back, in the seller's language. A card done with no `did` is the seller's.
 - A new loss, a Buy Box that came back and a listing that could not be checked are news to the seller. A check that found nothing changed leaves no card and no message.
 
 ## What the Buy Box page reads
 
+These files are the guard's own record, and each check adds its lines, also one that found nothing changed.
+
 - `buy-box/<YYYY-MM-DD>.jsonl` on the seller's board, the day in UTC, a line for each listing of each check:
 
-  {"at":"2026-12-22T08:17:00Z","marketplace":"ATVPDKIKX0DER","asin":"B000000000","sku":"KETTLE-1","won":false,"by":"Another Seller"}
+  {"at":"2026-12-22T08:17:00Z","marketplace":"ATVPDKIKX0DER","asin":"B000000000","sku":"KETTLE-1","won":false,"by":"<who holds the Buy Box, the seller id or name Amazon gives; with nobody, or nobody known, the line has no by>"}
 
-- `won` is the check's finding, and `by` is who holds the Buy Box, absent where nobody does. In place of `won`, `failed` says why there is no finding, and `gone: true` that the listing is no longer in the store.
+- `won` is the check's finding. In place of `won`, `failed` says why there is no finding, and `gone: true` that the listing is no longer in the store.
 - `buy-box/shares/<YYYY-MM>.jsonl`, the day's month, a line for each day's share of a listing, Amazon's `buyBoxPercentage` for that one day:
 
   {"day":"2026-12-20","marketplace":"ATVPDKIKX0DER","asin":"B000000000","share":96.4}
 
 - Where the seller has several stores, `store` stands on each line, and `storeName`, Amazon's name for it.
-- The `.json` files in `buy-box/` and `buy-box/checks/` are the page's older form, which it no longer reads: the days in them belong in the new form, and a `did` under a listing's `cards` there belongs in the head of the Inbox card it is under.
+- The `.json` files in `buy-box/` and `buy-box/checks/` hold the days before this form, and what was done about problems settled then. The page reads them too.
 
 ## Amazon's replies
 
-- `buyBoxPercentage` is a share of page views, not of time. A report without the listing's row leaves its share unknown, not zero.
+- `buyBoxPercentage` is a share of page views, not of time. A report over several days gives a listing one figure for them all, so a day's share is in the report of that day alone. A report without the listing's row leaves its share unknown, not zero.
 - `IsBuyBoxWinner` may be absent, and two offers may win at once. The seller's own offer (`MyOffer`) flagged `true` holds the Buy Box.
 - A reply that lists fewer offers than it counts, and not the seller's own, does not say the seller lost.

@@ -4,14 +4,16 @@
 
 - The Buy Box helper is told what the guard is for, whose words hold and what is news to the seller, and how it looks and what it does first are its own. The script that wrote its checks is gone.
 - Where nothing changed since the last check, there is no card and no message. This needs cx Helpers 0.22.0 or later, whose helper keeps one conversation.
-- The Buy Box page reads a check as a line of the day's file, `buy-box/<YYYY-MM-DD>.jsonl`, and Amazon's daily figure as a line of the month's, `buy-box/shares/<YYYY-MM>.jsonl`, which the helper writes with any tool. The files of 0.9.0 and before are not read: the skill names them, and the helper brings their days over at its first check. Until then a problem that waits stands on the page, from its Inbox card, and the strips do not. The skill's line that names the older files goes at 0.12.0.
+- The Buy Box page reads a check as a line of the day's file, `buy-box/<YYYY-MM-DD>.jsonl`, and Amazon's daily figure as a line of the month's, `buy-box/shares/<YYYY-MM>.jsonl`, which the helper writes with any tool. The page reads the files of 0.9.0 and before as well, where they stand, so the days before the update are as they were. A later release stops reading them, and a problem settled before 0.10.0 then loses its line of what cx did.
+- Every check leaves its lines, one that found nothing changed too.
+- The skill says again that a day's share is in the report of that day alone, and that a problem cx settled carries `doneAt`. The holder in its example line is a place to fill.
 - An hour of a day says what its checks found: held, lost or not checked. In 0.9.0 an hour lost with no card said 正常 / Operational, and an hour when nobody held the Buy Box said 暂无数据 / No data.
 - A day the seller opened stays open when a file changes.
 - Switching the Inbox off or on shows on an open page without a reload.
 - The page reads sixteen files at once, eight before. The listings keep their places while the problems' cards are read, and take their order once, when all are.
 - When an open card goes from the Inbox and its listing's store is folded, the keyboard goes to that store's head. It went to the first store's.
 - A helper's background command can be stopped from this page.
-- What moved the tab's folder of before 0.3.3, put `from` on older cards, and took in the listings' files of before 0.7.1 is gone.
+- What moved the tab's folder of before 0.3.3 and put `from` on older cards is gone.
 
 ## 0.9.0
 
