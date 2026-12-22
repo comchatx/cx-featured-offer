@@ -1,11 +1,11 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { afterAll, expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { scratch } from "./pi.js";
 
 // The Buy Box helper on the box's pi and its scheduler, with the packages a seller's install brings: cx's own pi in RPC
@@ -81,15 +81,29 @@ function model(): Promise<{ server: Server; url: string }> {
 
 let pi: ChildProcess | undefined;
 let server: Server | undefined;
-afterAll(async () => {
+let home = "";
+/** The processes whose command names this test's folder, none before it has one: a helper's run is one of its own, which outlives the pi that started it. */
+const running = (): number[] => { if (!/pi-package-\w{6}$/.test(home)) return []; try { return execFileSync("pgrep", ["-f", basename(home)], { encoding: "utf8" }).trim().split("\n").map(Number); } catch { return []; } };
+// Before the folder goes (`scratch`'s own `afterEach`, which runs after this one), everything the test started has ended: cx's pi first, so
+// it starts no further run, then the runs.
+afterEach(async () => {
   if (pi?.pid !== undefined && pi.exitCode === null) {
     const gone = new Promise((done) => pi!.once("exit", done));
     process.kill(-pi.pid, "SIGTERM");
     await gone;
   }
+  // A run leads a group of its own, its pi in it under a name that says no folder: the group is told to end, and waited for whole.
+  const groups = new Set<number>();
+  const told = (group: number, signal: NodeJS.Signals | 0): boolean => { try { process.kill(-group, signal); return true; } catch { return false; } };
+  for (;;) {
+    const left = running();
+    for (const pid of left) if (told(pid, "SIGTERM")) groups.add(pid);
+    if (left.length === 0 && ![...groups].some((group) => told(group, 0))) break;
+    await pause(100);
+  }
   server?.closeAllConnections();
   server?.close();
-});
+}, 30_000);
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 let explain = (): string => "";
@@ -103,7 +117,7 @@ async function until<T>(read: () => T | undefined, ms: number, what: string): Pr
 const tail = (file: string, lines = 20): string => (existsSync(file) ? readFileSync(file, "utf8").trimEnd().split("\n").slice(-lines).join("\n") : "(none)");
 
 it("a guard is a scheduled task naming buy-box: its time starts the helper with no turn of cx's, which checks its own listing and wakes cx once at its end; an ask gets cx's answer; an older guard moves by changing its task", async () => {
-  const home = scratch();
+  home = scratch();
   const agent = join(home, "agent"), tenant = join(home, "tenant"), sessions = join(tenant, ".pi", "sessions"), board = join(tenant, "board", "p1"), runs = join(tenant, ".pi", "cx-helpers", "runs"), data = join(tenant, ".pi", "pi-scheduler");
   for (const directory of [agent, sessions, ...[A, B, C].map((asin) => join(tenant, "listings", asin)), board, join(home, "tmp")]) mkdirSync(directory, { recursive: true });
   for (const asin of [A, B, C]) writeFileSync(join(tenant, "listings", asin, "featured-offer.md"), "Keep the Buy Box. The price may go down to 19.99 and no lower.\n");
