@@ -284,8 +284,8 @@
     }
     return { ...L, problems, unsaid, unread };
   }
-  /** Whether a listing with no open problem may be said to be in order: every card read, or, where one is gone, its last check won. */
-  const inOrder = (L) => !L.unread && (L.unsaid.length === 0 || L.checks.at(-1)?.won === true);
+  /** Whether a listing with no open problem may be said to be in order: every card read, or, where one is gone, its last check won and came after that problem. */
+  const inOrder = (L) => { const last = L.checks.at(-1); return !L.unread && L.unsaid.every((at) => last?.won === true && last.at > at); };
   /**
    * The listings of a file: a marketplace's, `<marketplaceId>.json` or `<word>~<marketplaceId>.json`, each listing under its ASIN; or one
    * listing's file of before, `<marketplaceId>-<ASIN>.json`, until the skill's script takes it in. A listing is named as its file of
@@ -926,8 +926,12 @@
     current = undefined;
     if (!S.loaded) { page.replaceChildren(); return; }
     if (S.listings.length === 0) { page.classList.remove("bb-room", "bb-cols"); page.replaceChildren(empty()); return; }
-    // A card opened in place stands as the Inbox has it now.
-    if (shown !== null) shown.problem = S.listings.flatMap((L) => L.problems).find((one) => one.file === shown.problem.file && one.inbox === shown.problem.inbox) ?? shown.problem;
+    // A card opened in place stands as the Inbox has it now; one the Inbox no longer has, or an Inbox that is off, closes it to its listing.
+    let closed;
+    if (shown !== null) {
+      const { file, inbox } = shown.problem, now = S.listings.flatMap((L) => L.problems).find((one) => one.file === file && one.inbox === inbox);
+      if (now === undefined) { closed = S.listings.find((L) => L.inbox === inbox && L.names.includes(file)); shown = null; } else shown.problem = now;
+    }
     if (shown !== null) { page.classList.remove("bb-cols"); arrange([cardView(shown)]); page.querySelector(".hc-all h2")?.focus({ preventScroll: true }); return; }
     const made = [];
     page.classList.add("bb-room");
@@ -1016,6 +1020,11 @@
     const shared = {};
     for (const one of made) one.measure(shared);
     for (const one of made) one.start();
+    if (closed !== undefined) {
+      const at = document.getElementById(`bb-${closed.file.replace(/[^A-Za-z0-9]/g, "-")}`)?.closest("article") ?? page.querySelector(".bb-stores");
+      at?.querySelector("button")?.focus({ preventScroll: true });
+      at?.scrollIntoView({ block: "nearest" });
+    }
   }
   board.on("files", () => void load());
   // The context names the tabs the page reaches: with the Inbox gone from them no problem is said, and with it back its cards are read.
