@@ -10,7 +10,7 @@ const SENTENCE = "Guard the Buy Box of [ASINs]. What you may change, and the low
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const manifest = (): Record<string, any> => JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 
-it("the pinned pi loads one template, /featured-offer-guard, one skill, guard-instruction, and one extension, the take-in of the tab's old folder", async () => {
+it("the pinned pi loads one template, /featured-offer-guard, one skill, guard-instruction, and one extension, which says the helper's name", async () => {
   const { loader } = await loadPackage(ROOT);
   const prompts = loader.getPrompts();
   expect(prompts.diagnostics).toEqual([]);
@@ -19,7 +19,7 @@ it("the pinned pi loads one template, /featured-offer-guard, one skill, guard-in
   expect(skills.diagnostics).toEqual([]);
   expect(skills.skills.map((skill) => [skill.name, skill.filePath])).toEqual([["guard-instruction", join(ROOT, "skills", "guard-instruction", "SKILL.md")]]);
   expect(manifest()["comchatx"]["skills"]).toEqual({ "guard-instruction": { zh: "说明 Buy Box 守护怎么设置，指令和检查结果各在哪里。", en: "How a Buy Box guard is set up, and where its instructions and findings are kept." } });
-  expect(loader.getExtensions().extensions.map((one) => one.path)).toEqual([join(ROOT, "extensions", "buy-box-folder.ts"), join(ROOT, "extensions", "card-from.ts")]);
+  expect(loader.getExtensions().extensions.map((one) => one.path)).toEqual([join(ROOT, "extensions", "helper-name.ts")]);
 });
 
 it("/featured-offer-guard reaches the model as its sentence, and with words after it as the sentence then the words", async () => {
@@ -36,7 +36,7 @@ it("is @comchatx/cx-featured-offer; the Plugins page installs every borrowed plu
   expect([manifest()["name"], manifest()["repository"]["url"]]).toEqual(["@comchatx/cx-featured-offer", "git+https://github.com/comchatx/cx-featured-offer.git"]);
   expect(manifest()["comchatx"]["needs"]).toEqual(["@comchatx/cx-schedule"]);
   expect(manifest()["comchatx"]["builds"]).toEqual(["@comchatx/cx-schedule", "cx-listing-playbook", { on: "cx-amazon-sp-api", why: { en: "Reads your offers and changes your prices.", zh: "用于读取报价，并在店铺里改价。" } }, { on: "cx-keepa", need: "optional", why: { en: "Lets cx read the Buy\u00a0Box's history as it looks for why.", zh: "用于让 cx 查原因时也看 Buy\u00a0Box 的历史。" } }, "@comchatx/cx-board", "@comchatx/cx-board-tasks", "@comchatx/cx-subagents"]);
-  expect(manifest()["pi"]).toEqual({ extensions: ["./extensions/buy-box-folder.ts", "./extensions/card-from.ts"], skills: ["./skills"], prompts: ["./prompts"] });
+  expect(manifest()["pi"]).toEqual({ extensions: ["./extensions/helper-name.ts"], skills: ["./skills"], prompts: ["./prompts"] });
   for (const field of ["dependencies", "bundleDependencies", "bundledDependencies"]) expect(manifest()[field], field).toBeUndefined();
 });
 
@@ -48,27 +48,26 @@ it("ships one helper for pi-subagents, buy-box, named to cx, in the background, 
   expect(Object.keys(facts)).toEqual(["name", "description", "advertise", "async", "timeoutMs", "systemPromptMode", "inheritProjectContext", "inheritSkills"]);
   expect(facts).toMatchObject({ name: "buy-box", advertise: "true", async: "true", timeoutMs: "2147483647", systemPromptMode: "append", inheritProjectContext: "true", inheritSkills: "true" });
   const words = body(file).replace(/\s+/g, " ");
-  for (const said of ["Guard the seller's Buy Box in the scope your task names. Find out why an offer is at risk or lost. Fix what the seller allows, and follow through. Leave the seller a plan for what needs them or Amazon.", "The Instructions (指令) are the lines under the head of your own file, `helpers/agent-buy-box.md` on the board named in `CX_PERSON_FACTS`.", "`/tenant/listings/<ASIN>/featured-offer.md`", "the seller's floor, below which no price goes. Where they say to change nothing, the seller gets the cause and a plan.", "A line that names listings, marketplaces or stores holds for those. A limit your task's text puts on changes holds too.", "`contact_supervisor` (`need_decision`)", "why, as far as Amazon's answers show it;", "A cause you did not find is written as not found, with what you looked at.", "The listing's entry in its marketplace's Buy Box file is written by the skill's script", "also where your task's text is older", "What you keep under `/tenant/` is there at the next run"]) expect(words).toContain(said);
-  // Where the seller's words are silent, whether to change or to ask is the helper's judgement: no line of ours decides it.
-  for (const gone of ["ask the seller", "make no change", "Otherwise the check ends", "in one line"]) expect(words).not.toContain(gone);
+  // What the guard is for, whose words hold, and what is news; how to look and what to do first are the helper's.
+  for (const said of ["When it is lost or at risk, find out why, change in the shop what the seller allows, and leave a plan for what needs the seller or Amazon.", "`helpers/agent-buy-box.md`", "`/tenant/listings/<ASIN>/featured-offer.md`", "no price goes below it.",
+    "Where they say to change nothing, the seller gets the cause and a plan.", "What may cost the Buy Box later, such as stock or a shipment on its way, is a warning and is news too. How urgent a problem is follows what this seller said.", "A cause you did not find is told as not found, with what you looked at."]) expect(words).toContain(said);
+  expect(words).not.toMatch(/ask the seller|make no change|in one line|\.jsonl?\b|script|out_of_scope/);
 });
 
-it("the guard's purpose stands where a model reads before it opens a file: the helper's description, a guard's first lines and the skill's description", () => {
-  const purpose = /find(s)? why an offer is at risk or lost, fix(es)? what the seller's words allow, and leave(s)? the seller a plan for the rest/;
-  expect(/^description: (.*)$/m.exec(readFileSync(join(ROOT, "agents", "buy-box.md"), "utf8"))![1]).toMatch(purpose);
-  const skill = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8");
-  expect(/^description: (.*)$/m.exec(skill)![1]).toMatch(purpose);
-  expect(/"prompt": "helper: buy-box\\n([^\\]*)\\n/.exec(skill)![1]).toMatch(purpose);
+it("the guard's purpose stands where a model reads before it opens a file: the helper's description and its definition's first line", () => {
+  const file = readFileSync(join(ROOT, "agents", "buy-box.md"), "utf8");
+  expect(/^description: (.*)$/m.exec(file)![1]).toMatch(/finds why an offer is at risk or lost, fixes what the seller's words allow, and leaves the seller a plan for the rest/);
+  expect(body(file).trim().split("\n")[0]).toMatch(/^You guard the seller's Buy Box\. When it is lost or at risk, find out why/);
 });
 
-it("the tarball holds the helper, the template, the skill and its script, the board page, the README and the licence alone", () => {
+it("the tarball holds the helper, the template, the skill, the extension, the board page, the README and the licence alone", () => {
   const out = scratch();
   // npm 11 answers an array of packs and npm 12 an object keyed by the package's name.
   const answer = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts", "--pack-destination", out], { cwd: ROOT, encoding: "utf8" })) as
     { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>;
   const packs = Array.isArray(answer) ? answer : Object.values(answer);
   expect(packs).toHaveLength(1);
-  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/buy-box-folder.ts", "extensions/card-from.ts", "extensions/take-in.ts", "package.json", "page/buybox.html", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md", "skills/guard-instruction/add-check.mjs"]);
+  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/helper-name.ts", "package.json", "page/buybox.html", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
 }, 60_000);
 
 it("the comchatx field carries no description, which the Plugins page never draws: the card's Chinese line is about", () => {
@@ -94,17 +93,14 @@ it("the README names no other plugin: what the package builds on is its manifest
   for (const readme of ["README.md", "README.zh-CN.md"]) expect(readFileSync(join(ROOT, readme), "utf8")).not.toMatch(/npmjs\.com\/package/);
 });
 
-it("the skill says the guard's Instructions are the body of the helper's own file, written by cx, its head left; a listing's own words stay in its own file; the seller can read and change both", () => {
+it("the skill says where the seller's words are: the Instructions under the head of the helper's own file, one listing's terms in its own; written in the seller's words, and changed when they change them", () => {
   const text = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8").replace(/\s+/g, " ");
-  expect(text).toContain("What holds for the guard, its Instructions (指令), is the body of the Buy Box helper's own file, `/tenant/board/<person>/helpers/agent-buy-box.md`: one rule a line, in the seller's words.");
-  expect(text).toContain("You write a rule there with the write or edit tool when the seller says it, and change or take away its line when they do. The head, between the `---` lines, is cx Helpers' and stays as it stands.");
-  expect(text).toContain("What the seller said of one listing alone is the file `/tenant/listings/<ASIN>/featured-offer.md`, under the listing's ASIN. The file holds the seller's own words for that listing.");
-  expect(text).toContain("Both files are in the seller's files: the seller can read each and change it.");
-  expect(text).not.toContain("standing instruction");
+  for (const said of ["What holds for every listing is the Instructions, the lines under the head of `helpers/agent-buy-box.md` on the seller's board. The head is cx Helpers'.", "One listing's own terms are in `/tenant/listings/<ASIN>/featured-offer.md`.",
+    "What the seller says of the guard is written there in their words, and changed when they change it.", "A line that names listings, marketplaces or stores holds for those."]) expect(text).toContain(said);
 });
 
-it("declares its board page: the tab's folder buy-box, drawn by page/buybox.html, named Buy Box in both languages, and the scheduler's cron as a command its keys send", () => {
-  expect(manifest()["comchatx"]["board"]).toEqual({ tab: "buy-box", page: "page/buybox.html", name: { zh: "Buy Box", en: "Buy Box" }, commands: ["cron"] });
+it("declares its board page: the tab's folder buy-box, drawn by page/buybox.html, named Buy Box in both languages, and the commands its keys send: the scheduler's cron, and cx-background, which stops a helper's background command", () => {
+  expect(manifest()["comchatx"]["board"]).toEqual({ tab: "buy-box", page: "page/buybox.html", name: { zh: "Buy Box", en: "Buy Box" }, commands: ["cron", "cx-background"] });
 });
 
 it("the page carries no copy of another package's module: it places cx Helpers' part once and no other, and the packages that hand out what it needs are named in builds", () => {
@@ -119,7 +115,7 @@ it("the page carries no copy of another package's module: it places cx Helpers' 
 });
 
 it("at each session's start the package says its helper's name on pi's bus, in both languages, and names it nowhere else", async () => {
-  const { default: extension, HELPER_NAME } = await import("../extensions/buy-box-folder.js");
+  const { default: extension, HELPER_NAME } = await import("../extensions/helper-name.js");
   const heard: unknown[] = [], starts: ((event: unknown, ctx: { cwd: string }) => void)[] = [];
   extension({ on: (name: string, run: (event: unknown, ctx: { cwd: string }) => void) => { if (name === "session_start") starts.push(run); }, events: { emit: (name: string, data: unknown) => heard.push([name, data]) } } as never);
   expect(heard).toEqual([]);

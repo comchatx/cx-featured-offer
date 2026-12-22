@@ -20,38 +20,40 @@ const day = (n: number, hour = 12): Date => { const d = new Date(); d.setDate(d.
 const dateKey = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const cardName = (d: Date, market: string, asin: string): string =>
   `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}-${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00-buybox-${market.toLowerCase()}-${asin.toLowerCase()}.md`;
-const hourKey = (d: Date): string => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}`;
-type Problem = { at: Date; level: number; title: string; done?: string; doneAt?: Date; by?: string; did?: string };
+const timeKey = (d: Date): string => `${d.toISOString().slice(0, 19)}Z`;
+type Problem = { at: Date; level: number; title: string; done?: string; doneAt?: Date; did?: string };
 type Files = Map<string, string>;
-function listing(files: Files, asin: string, market: string, sku: string, given: { store?: string; low?: number; problems?: Problem[] } = {}): void {
-  const problems = given.problems ?? [];
-  const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [dateKey(day(n + 1)), n % 11 === 3 ? (given.low ?? 72) : 100]));
-  files.set(`${given.store ? `${given.store}~` : ""}${market}-${asin}.json`, JSON.stringify({
-    asin, marketplace: market, sku, inbox: "inbox", ...(given.store ? { store: given.store } : {}), shares,
-    problems: problems.map((one) => cardName(one.at, market, asin)),
-    cards: Object.fromEntries(problems.map((one) => [cardName(one.at, market, asin), { level: one.level, title: one.title, ...(one.done ? { done: one.done } : {}),
-      ...(one.doneAt ? { doneAt: one.doneAt.toISOString() } : {}), ...(one.by ? { by: one.by } : {}), ...(one.did ? { did: one.did } : {}) }])),
-    checks: Object.fromEntries([1, 2, 3].map((h) => [hourKey(day(0, 8 + h)), { won: h !== 2, by: h !== 2 ? "Example Shop" : "Example Outlet" }])),
-  }));
+/** The Inbox's cards of a made-up shop's problems, by the shop's files. */
+const CARDS = new WeakMap<Files, Files>();
+const inboxOf = (files: Files): Files => CARDS.get(files) ?? new Map();
+/** A listing's lines, added to the files they stand in as the skill has them written, and its problems' cards. */
+function listing(files: Files, asin: string, market: string, sku: string, given: { store?: string; storeName?: string; low?: number; problems?: Problem[] } = {}): void {
+  const who = { marketplace: market, asin, sku, ...(given.store ? { store: given.store } : {}), ...(given.storeName ? { storeName: given.storeName } : {}) };
+  const put = (file: string, fact: object): void => { files.set(file, `${files.get(file) ?? ""}${JSON.stringify({ ...who, ...fact })}\n`); };
+  for (let n = 1; n <= 90; n += 1) put(`shares/${dateKey(day(n)).slice(0, 7)}.jsonl`, { day: dateKey(day(n)), share: n % 11 === 3 ? (given.low ?? 72) : 100 });
+  for (const h of [1, 2, 3]) put(`${timeKey(day(0, 8 + h)).slice(0, 10)}.jsonl`, { at: timeKey(day(0, 8 + h)), won: h !== 2, by: h !== 2 ? "Example Shop" : "Example Outlet" });
+  const cards = inboxOf(files);
+  CARDS.set(files, cards);
+  for (const one of given.problems ?? []) cards.set(cardName(one.at, market, asin), front({ title: one.title, level: one.level, store: given.store, done: one.done, doneAt: one.doneAt?.toISOString(), did: one.did }, "Why.\n"));
 }
+const front = (facts: Record<string, unknown>, body = ""): string => `---\n${Object.entries(facts).filter(([, value]) => value !== undefined).map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join("\n")}\n---\n${body}`;
 /** Every seller, store, ASIN and line here is invented. */
 const WORLDS: Record<string, () => Files> = {
   stores: () => {
     const files: Files = new Map();
-    files.set("stores.json", JSON.stringify({ "c-exampna1": { region: "na", names: { [US]: "Example Home", [CA]: "Example Home", [MX]: "Example Casa" } }, "c-exampna2": { region: "na", names: { [US]: "Second Example" } }, fe: { region: "fe", names: { A1VC38T7YXB528: "Example Japan" } } }));
-    listing(files, "B0EXAMPLE1", US, "YM-10-BLU", { store: "c-exampna1", low: 64, problems: [
+    listing(files, "B0EXAMPLE1", US, "YM-10-BLU", { store: "c-exampna1", storeName: "Example Home", low: 64, problems: [
       { at: day(0, 9), level: 3, title: "Another seller holds YM-10-BLU's Buy Box on Amazon.com since 09:00" },
-      { at: day(2, 15), level: 2, title: "YM-10-BLU's price is 4% above the Buy Box", done: "read", doneAt: day(2, 16), by: "cx", did: "Price changed from $26.99 to $25.79; Buy Box back at 16:00." },
+      { at: day(2, 15), level: 2, title: "YM-10-BLU's price is 4% above the Buy Box", done: "read", doneAt: day(2, 16), did: "Price changed from $26.99 to $25.79; Buy Box back at 16:00." },
     ] });
-    listing(files, "B0EXAMPLE2", CA, "YM-6-PUR", { store: "c-exampna1", problems: [{ at: day(1, 10), level: 2, title: "YM-6-PUR's stock is low on Amazon.ca" }] });
-    listing(files, "B0EXAMPLE3", MX, "YM-8-RED", { store: "c-exampna1" });
-    listing(files, "B0EXAMPLE1", US, "SE-1", { store: "c-exampna2", problems: [
+    listing(files, "B0EXAMPLE2", CA, "YM-6-PUR", { store: "c-exampna1", storeName: "Example Home", problems: [{ at: day(1, 10), level: 2, title: "YM-6-PUR's stock is low on Amazon.ca" }] });
+    listing(files, "B0EXAMPLE3", MX, "YM-8-RED", { store: "c-exampna1", storeName: "Example Casa" });
+    listing(files, "B0EXAMPLE1", US, "SE-1", { store: "c-exampna2", storeName: "Second Example", problems: [
       { at: day(4, 9), level: 3, title: "SE-1 lost the Buy Box to Amazon", done: "answered", doneAt: day(4, 11) },
       { at: day(6, 9), level: 2, title: "SE-1's shipping is slower than the winner's", done: "dismissed", doneAt: day(6, 12) },
     ] });
-    listing(files, "B0EXAMPLE4", US, "SE-2", { store: "c-exampna2", problems: [{ at: day(3, 9), level: 2, title: "SE-2 shared the Buy Box", done: "read", doneAt: day(3, 18) }] });
-    listing(files, "B0EXAMPLE5", "A1VC38T7YXB528", "JP-1", { problems: [{ at: day(0, 7), level: 2, title: "JP-1's Buy Box is held by another seller", }] });
-    listing(files, "B0EXAMPLE6", "A1VC38T7YXB528", "JP-2", { problems: [{ at: day(5, 7), level: 2, title: "JP-2 back after a lower price", done: "read", doneAt: day(5, 9), by: "cx", did: "Price lowered by 3%; Buy Box back at 09:00." }] });
+    listing(files, "B0EXAMPLE4", US, "SE-2", { store: "c-exampna2", storeName: "Second Example", problems: [{ at: day(3, 9), level: 2, title: "SE-2 shared the Buy Box", done: "read", doneAt: day(3, 18) }] });
+    listing(files, "B0EXAMPLE5", "A1VC38T7YXB528", "JP-1", { store: "fe", storeName: "Example Japan", problems: [{ at: day(0, 7), level: 2, title: "JP-1's Buy Box is held by another seller", }] });
+    listing(files, "B0EXAMPLE6", "A1VC38T7YXB528", "JP-2", { store: "fe", storeName: "Example Japan", problems: [{ at: day(5, 7), level: 2, title: "JP-2 back after a lower price", done: "read", doneAt: day(5, 9), did: "Price lowered by 3%; Buy Box back at 09:00." }] });
     return files;
   },
   one: () => {
@@ -64,9 +66,8 @@ const WORLDS: Record<string, () => Files> = {
   /** Two stores whose Amazon names read the same: each head adds its own listings' marketplaces. */
   same: () => {
     const files: Files = new Map();
-    files.set("stores.json", JSON.stringify({ na: { region: "na", names: { [US]: "Example Home" } }, eu: { region: "eu", names: { A1PA6795UKMFR9: "Example Home" } } }));
-    listing(files, "B0EXAMPLE1", US, "YM-10-BLU", { problems: [{ at: day(0, 9), level: 2, title: "YM-10-BLU's price is above the Buy Box" }] });
-    listing(files, "B0EXAMPLE1", "A1PA6795UKMFR9", "YM-10-DE");
+    listing(files, "B0EXAMPLE1", US, "YM-10-BLU", { store: "na", storeName: "Example Home", problems: [{ at: day(0, 9), level: 2, title: "YM-10-BLU's price is above the Buy Box" }] });
+    listing(files, "B0EXAMPLE1", "A1PA6795UKMFR9", "YM-10-DE", { store: "eu", storeName: "Example Home" });
     return files;
   },
 };
@@ -74,7 +75,6 @@ const WORLDS: Record<string, () => Files> = {
 /** The 帮手 tab as cx Helpers writes it for the Buy Box helper: its own file, three scheduled tasks, one job at work, two finished. */
 const T0 = Date.now() - 3 * 3_600_000;
 const iso = (ms: number): string => new Date(ms).toISOString();
-const front = (facts: Record<string, unknown>, body = ""): string => `---\n${Object.entries(facts).map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join("\n")}\n---\n${body}`;
 function helpersTab(rules: readonly string[]): Files {
   const files: Files = new Map();
   files.set("agent-buy-box.md", front({ kind: "agent", agent: "buy-box", title: { zh: "Buy Box 帮手", en: "Buy Box helper" }, face: 3, since: iso(T0) }, rules.map((one) => `${one}\n`).join("")));
@@ -90,17 +90,6 @@ function helpersTab(rules: readonly string[]): Files {
 }
 const RULES = ["Ask me before a price cut over 10%", "Tell me at once when a Buy Box is lost", "Never go under the floor price", "Restock reminders by email", "Check twice on weekends"];
 
-/** The Inbox's cards of the problems the listings' files hold, each as the Inbox writes one, what cx did in its head. */
-function inboxOf(files: Files): Files {
-  const cards: Files = new Map();
-  for (const [file, raw] of files) {
-    if (!/^[^/]*A[A-Z0-9]{8,13}(-[A-Z0-9]{10})?\.json$/.test(file)) continue;
-    const held = JSON.parse(raw) as { cards?: Record<string, Problem>; listings?: Record<string, { cards?: Record<string, Problem> } | null> };
-    for (const one of [held, ...Object.values(held.listings ?? {})]) for (const [name, card] of Object.entries(one?.cards ?? {}))
-      cards.set(name, `---\n${(["title", "level", "done", "doneAt", "did"] as const).filter((key) => card[key] !== undefined).map((key) => `${key}: ${JSON.stringify(card[key])}`).join("\n")}\n---\nWhy.\n`);
-  }
-  return cards;
-}
 /** The computer as the page meets it through the board: list and read take a while, and a list may be refused. */
 const box = { files: new Map() as Files, helpers: new Map() as Files, listMs: 0, readMs: 0, listFails: false, lists: 0, commands: [] as string[] };
 const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
@@ -337,28 +326,19 @@ new PerformanceObserver((list) => { for (const one of list.getEntries()) {
 addEventListener("DOMContentLoaded", () => new MutationObserver(() => window.measured.draws.push({ at: Math.round(performance.now()), rows: document.querySelectorAll("article.bb-card").length }))
   .observe(document.getElementById("page"), { attributes: true, attributeFilter: ["data-draws"] }));
 </script>`;
-/** A made-up large shop after 0.7.0, 600 listings, in 10 marketplaces, as 600 files of before or as 10 of now; every share of 90 days, the day's checks in the listings' files. */
-function shopFiles(shape: "old" | "new"): Files {
+/** A made-up large shop, 600 listings in 10 marketplaces: every share of 90 days, and the day's checks. */
+function shopFiles(): Files {
   const TEN = ["ATVPDKIKX0DER", "A2EUQ1WTGCTBG2", "A1AM78C64UM0Y8", "A2Q3Y263D00KWC", "A28R8C7NBKEWEA", "A1RKKUPIHCS9HS", "A1F83G8C2ARO7P", "A13V1IB3VIYZZH", "AMEN7PMS3EDWL", "A1805IZSGTT6HS"];
-  const old: Files = new Map();
-  for (let k = 0; k < 600; k += 1) listing(old, `B0${String(k + 1).padStart(8, "0")}`, TEN[k % 10]!, `SKU-${k + 1}`);
-  if (shape === "old") return old;
-  const markets = new Map<string, Record<string, unknown>>();
-  for (const [file, raw] of old) {
-    const { marketplace, checks: _checks, ...one } = JSON.parse(raw) as Record<string, unknown>;
-    const listings = markets.get(marketplace as string) ?? {};
-    listings[one["asin"] as string] = one;
-    markets.set(marketplace as string, listings);
-    void file;
-  }
-  return new Map([...markets].map(([market, listings]) => [`${market}.json`, JSON.stringify({ marketplace: market, inbox: "inbox", listings })]));
+  const files: Files = new Map();
+  for (let k = 0; k < 600; k += 1) listing(files, `B0${String(k + 1).padStart(8, "0")}`, TEN[k % 10]!, `SKU-${k + 1}`);
+  return files;
 }
 
-it.skipIf(at === undefined || !process.env["MEASURE_LARGE"])("measured, not held: a large shop at 1440 px, each read 100 ms, as 10 files and as 600 of before", async () => {
+it.skipIf(at === undefined || !process.env["MEASURE_LARGE"])("measured, not held: a large shop at 1440 px, each read 100 ms", async () => {
   const out: Record<string, unknown> = {};
-  for (const shape of ["new", "old"] as const) {
+  {
     box.listMs = 0; box.readMs = 100; box.listFails = false;
-    box.files = shopFiles(shape);
+    box.files = shopFiles();
     const browser = await chrome(at!, 1440, 900);
     try {
       const started = Date.now();
@@ -382,59 +362,18 @@ it.skipIf(at === undefined || !process.env["MEASURE_LARGE"])("measured, not held
         const step = () => { frames += 1; scrollBy(0, 200); if (scrollY >= end || frames > 2000) done({ frames, ms: Math.round(performance.now() - t0) }); else requestAnimationFrame(step); };
         requestAnimationFrame(step);
       })`);
-      out[shape] = { files: box.files.size, firstRowsMs: first, lastRowMs: last, longTasks: long.length, longestTaskMs: Math.max(0, ...long), heapMB: heap, scrollFps: Math.round(scroll.frames / (scroll.ms / 1000)), scrollFrames: scroll.frames, rowHeight, draws, frames };
+      out["600 listings"] = { files: box.files.size, firstRowsMs: first, lastRowMs: last, longTasks: long.length, longestTaskMs: Math.max(0, ...long), heapMB: heap, scrollFps: Math.round(scroll.frames / (scroll.ms / 1000)), scrollFrames: scroll.frames, rowHeight, draws, frames };
     } finally { await browser.close(); }
   }
   writeFileSync(process.env["MEASURE_LARGE"]!, JSON.stringify(out, null, 1));
 }, 600_000);
 
-/** A made-up shop's folder as several versions leave it: stores under a word beside files with none, a region's entry in stores.json,
- * a card the Inbox no longer has, listings with no shares, a marketplace file beside its old listings' files, odd values. */
-function mixedFiles(withChecks: boolean): Files {
-  const files: Files = new Map();
-  const DE = "A1PA6795UKMFR9";
-  files.set("stores.json", JSON.stringify({ "c-red": { region: "na", names: { [US]: "Red Store", [CA]: "Red Store" } }, eu: { region: "eu", names: { [DE]: "Euro Store" } } }));
-  for (let k = 0; k < 30; k += 1) listing(files, `B0MIX${String(k).padStart(5, "0")}`, k % 2 ? US : CA, `OLD-${k}`, { ...(k % 3 === 0 ? { store: "c-red" } : {}), problems: k % 7 === 0 ? [{ at: day(1, 9), level: 3, title: `Lost ${k}` }] : [] });
-  const listings: Record<string, unknown> = {};
-  for (let k = 0; k < 30; k += 1) listings[`B0NEW${String(k).padStart(5, "0")}`] = { sku: k % 5 === 0 ? 12345 : `NEW-${k}`, ...(k % 4 === 0 ? {} : { shares: { [dateKey(day(2))]: k % 6 === 0 ? "n/a" : 88 } }), problems: k % 9 === 0 ? ["gone-card.md"] : k % 10 === 0 ? "none" : [], cards: k % 8 === 0 ? null : {}, ...(k % 11 === 0 ? { gone: true } : {}) };
-  files.set(`c-red~${US}.json`, JSON.stringify({ marketplace: US, store: "c-red", inbox: "inbox", listings }));
-  files.set(`${DE}.json`, JSON.stringify({ marketplace: DE, inbox: "inbox", listings: { B0EURO0001: null, B0EURO0002: { sku: "EU-2", shares: {} } } }));
-  files.set(`${CA}.json`, JSON.stringify({ marketplace: CA, listings: [] }));
-  files.set("notes.json", JSON.stringify(["not", "a", "listing"]));
-  if (withChecks) {
-    files.set(`checks/${dateKey(day(0))}.json`, JSON.stringify({ [`c-red~${US}-B0NEW00001`]: { [`${dateKey(day(0))}T01:00:00Z`]: { won: false, by: null } } }));
-    files.set(`checks/${dateKey(day(1))}.json`, "[]");
-    files.set(`checks/${dateKey(day(2))}.json`, "{}");
-  }
-  return files;
-}
-
-it.skipIf(at === undefined || !process.env["MEASURE_MIXED"])("a mixed folder, each read 100 ms and the list 3 s late: what the page says to the console, and whether it ends drawn", async () => {
-  const out: Record<string, unknown> = {};
-  for (const withChecks of [true, false]) {
-    box.listMs = 3000; box.readMs = 100; box.listFails = false;
-    box.files = mixedFiles(withChecks);
-    const browser = await chrome(at!, 1440, 900);
-    try {
-      await browser.open(`${address}?measure`);
-      await browser.evaluate("window.addEventListener('error', (e) => window.measured.errors.push(String(e.message)), true); window.addEventListener('unhandledrejection', (e) => window.measured.errors.push('rejection: ' + String(e.reason && e.reason.stack || e.reason)))");
-      const started = Date.now();
-      let state: { loads: number; rows: number; heads?: string[]; text?: string } = { loads: 0, rows: 0 };
-      while (Date.now() - started < 60_000 && state.loads === 0) { await pause(200); state = await browser.evaluate(`({ loads: Number(document.getElementById("page").dataset.loads ?? 0), rows: document.querySelectorAll("article.bb-card").length, heads: [...document.querySelectorAll(".bb-fold")].map((one) => one.textContent), text: document.getElementById("page").innerText.slice(0, 300) })`); }
-      await pause(1000);
-      out[withChecks ? "with checks/" : "no checks/"] = { ...state, ms: Date.now() - started, errors: await browser.evaluate<string[]>("window.measured.errors"), empty: await browser.evaluate<boolean>(`document.querySelector(".bb-empty") !== null`) };
-    } finally { await browser.close(); }
-  }
-  writeFileSync(process.env["MEASURE_MIXED"]!, JSON.stringify(out, null, 1));
-}, 300_000);
-
-/** 40 listings in one marketplace's file, five old problems each, all done but the newest of every fourth listing. */
+/** 40 listings, five old problems each, all done but the newest of every fourth listing. */
 function oldCards(): Files {
-  const old: Files = new Map(), listings: Record<string, unknown> = {};
-  for (let k = 0; k < 40; k += 1) listing(old, `B0${String(k + 1).padStart(8, "0")}`, US, `SKU-${k + 1}`, { problems: Array.from({ length: 5 }, (_, n) => ({ at: day(n * 9 + (k % 9), 1 + (k % 20)), level: 2 + (k % 2), title: `SKU-${k + 1} lost its Buy Box, ${n + 1}`,
+  const files: Files = new Map();
+  for (let k = 0; k < 40; k += 1) listing(files, `B0${String(k + 1).padStart(8, "0")}`, US, `SKU-${k + 1}`, { problems: Array.from({ length: 5 }, (_, n) => ({ at: day(n * 9 + (k % 9), 1 + (k % 20)), level: 2 + (k % 2), title: `SKU-${k + 1} lost its Buy Box, ${n + 1}`,
     ...(n === 0 && k % 4 === 0 ? {} : { done: "read", doneAt: day(n * 9 + (k % 9), 22) }) })) });
-  for (const raw of old.values()) { const { marketplace: _market, inbox: _inbox, ...one } = JSON.parse(raw) as Record<string, unknown>; listings[String(one["asin"])] = one; }
-  return new Map([[`${US}.json`, JSON.stringify({ marketplace: US, inbox: "inbox", listings })]]);
+  return files;
 }
 
 it.skipIf(at === undefined || !process.env["MEASURE_CARDS"])("measured, not held: the first opening with 200 old cards in the Inbox, each ask 100 ms and 300 ms, and what stands meanwhile", async () => {

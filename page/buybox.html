@@ -4,18 +4,17 @@
 <meta charset="utf-8">
 <title>Buy Box</title>
 <!--
-  The Buy Box guard's page: the board draws it in the tab Buy Box, the folder `buy-box`, while this package is installed. It draws each guarded listing from
-  its own file in the tab, `<marketplaceId>-<ASIN>.json`, as the guard-instruction skill lays it down, and writes nothing. A listing is one
-  card: its days as a strip of equal blocks, the share of each day its shade, a problem met that day a band at the day's foot (red for an
-  urgent problem still open, gold for a warning still open, the theme's settled purple where every problem of the day is handled), the
-  problems still open as lines under the strip, the label over a day, and a day by the hour. The level, title and `done` of a problem are
-  the ones the helper copied beside its name in the listing's file, which it brings up to date at each check; a problem's line opens its
-  card in the Inbox, in the folder the listing's file names as `inbox`. Its parts are status pages' (status.claude.com's strip and label,
-  Better Stack's row, cells and feet) and GitHub's contribution graph's keyboard.
+  The Buy Box guard's page: the board draws it in the tab Buy Box, the folder `buy-box`, while this package is installed. It reads and never
+  writes. A listing's checks are lines of `<YYYY-MM-DD>.jsonl` and its days' shares lines of `shares/<YYYY-MM>.jsonl`, as the
+  guard-instruction skill lays them down; a problem is a card in the Inbox, found by its file's name, and that card alone says its title, how
+  urgent it is and whether it is done. A listing is one card: its days as a strip of equal blocks, the share of each day its shade, a
+  problem met that day a band at the day's foot (red for an urgent problem still open, gold for a warning still open, the theme's settled
+  purple where every problem of the day is handled), the label over a day, and a day by the hour. Its parts are status pages'
+  (status.claude.com's strip and label, Better Stack's row, cells and feet) and GitHub's contribution graph's keyboard.
   Above the listings stands the board's card: three figures (the Buy Box percentage of every listing together, how many are guarded, how
   many problems are open), the strip of every listing together and the problems still open. Past one store, each store's listings stand
-  under its head, folded (a store is one connected Amazon account: `store` in a file, Amazon's names in `stores.json`). Under them,
-  已处理: what was settled, by cx (its line of what it did, cx's mark) or by the seller. Every 查看其余 opens its rows in place.
+  under its head, folded (a store is one connected Amazon account, which a line names as `store`). Under them, 已处理: what was settled,
+  by cx (its line of what it did, cx's mark) or by the seller. Every 查看其余 opens its rows in place.
 -->
 <style>
 
@@ -237,17 +236,16 @@
   const keyOf = (date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
   /** A card's time from its name, `YYYYMMDD-HHMMSS` in UTC. */
   const timeOf = (name) => { const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(name); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6])) : undefined; };
-  /** A check's time, `YYYY-MM-DDTHH:MM:SSZ` in UTC; a key of before, `YYYY-MM-DDTHH`, is that hour's one check. */
-  const checkOf = (key) => {
-    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})(?::(\d{2}):(\d{2})Z)?$/.exec(key);
-    return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +(m[5] ?? 0), +(m[6] ?? 0))) : undefined;
-  };
   const DONE = new Set(["read", "answered", "dismissed"]);
   const text = (value) => (typeof value === "string" && value.trim() !== "" ? value.replace(/\s+/g, " ").trim() : undefined);
-  /**
-   * The Inbox's cards the listings name, by folder and name, as last read: `modified`, the time its list gave, and `head`, what the card
-   * says; a `null` head is a card the folder no longer holds. One not here is not read yet.
-   */
+  /** The Inbox's tab, as cx-board-tasks declares it, and whether this page may read it: not where the Inbox is off. */
+  const INBOX = "inbox";
+  const inboxOn = () => board.context?.reaches?.includes(INBOX) === true;
+  /** A problem's card by its file's name, as the skill has it named: when it was written, and its listing's marketplace and ASIN. */
+  const CARD = /(?:^|\/)\d{8}-\d{6}-buybox-([a-z0-9]{9,14})-([a-z0-9]{10})\.md$/i;
+  /** The problems' cards the Inbox's last list named, by file, each with its `modified`; none while that list is not read. The list holds the board's newest 2,000 files. */
+  let inbox;
+  /** Each of those cards as last read, by file: the `modified` it was read at, and its head. */
   const cards = new Map();
   /** A card's front matter by key, each value as the Inbox reads it, and its first heading as `heading`. */
   function headOf(raw) {
@@ -258,84 +256,51 @@
     }
     return head;
   }
-  /**
-   * A problem as its Inbox card says it, `head`: the title, how urgent (`urgency`, 1 to 3) and whether it is done are the card's alone.
-   * What cx did to settle it is the card's `did`; one settled before the card held that has it in the listing's file, `held`.
-   */
-  function problemOf(name, head, held, inbox) {
-    const at = timeOf(name), urgency = ["2", "3"].includes(head.level) ? Number(head.level) : 1;
+  /** A problem as its Inbox card says it: the title, how urgent (`urgency`, 1 to 3), whether it is done, and `did`, what cx did to settle it. */
+  function problemOf(file, head) {
+    const at = timeOf(file.split("/").at(-1)), urgency = ["2", "3"].includes(head.level) ? Number(head.level) : 1;
     const done = DONE.has(head.done) ? head.done : undefined;
     const doneAt = done === undefined ? undefined : Date.parse(head.doneAt ?? "");
-    const did = done === undefined ? undefined : text(head.did) ?? (held?.by === "cx" ? text(held.did) : undefined);
-    return { file: name, inbox, at, hour: at.getHours(), urgency, level: urgency === 3 ? "now" : "warn", title: text(head.title) ?? text(head.heading) ?? name.replace(/\.md$/i, ""), done,
-      doneAt: Number.isFinite(doneAt) ? new Date(doneAt) : undefined, byCx: did !== undefined || (done !== undefined && held?.by === "cx"), did };
+    const did = done === undefined ? undefined : text(head.did);
+    return { file, at, hour: at.getHours(), urgency, level: urgency === 3 ? "now" : "warn", title: text(head.title) ?? text(head.heading) ?? file.replace(/\.md$/i, ""), done,
+      doneAt: Number.isFinite(doneAt) ? new Date(doneAt) : undefined, byCx: did !== undefined, did };
   }
-  /**
-   * A listing with the problems the Inbox's cards say. A card not read yet, or in an Inbox that is off, leaves the listing `unread`; one the
-   * Inbox no longer holds does not. Neither says how its problem stands: `unsaid` holds its time, so nothing there is drawn as in order.
-   */
-  function withProblems(L) {
-    const problems = [], unsaid = [];
-    let unread = false;
-    for (const name of L.names) {
-      const head = board.context?.reaches?.includes(L.inbox) ? cards.get(`${L.inbox}/${name}`)?.head : undefined;
-      if (head) problems.push(problemOf(name, head, L.held[name], L.inbox));
-      else { unsaid.push(timeOf(name)); if (head === undefined) unread = true; }
+  /** Whether a listing may be said to be in order: every card read, none open, and its last check no loss, unless a card since the Buy Box was last held speaks for that loss. */
+  const inOrder = (L) => { const held = L.checks.findLast((one) => one.won === true)?.at ?? 0, last = L.checks.findLast((one) => one.won !== undefined); return !L.unread && openOf(L).length === 0 && (last?.won !== false || L.problems.some((one) => one.at > held)); };
+  /** The facts of a file by listing: a line a fact, a check's finding or a day's share. A line that is not one, as a check cut off leaves, is passed over. */
+  function factsOf(raw) {
+    const found = new Map();
+    for (const line of raw.split("\n")) {
+      let one;
+      try { one = JSON.parse(line); } catch { continue; }
+      if (one === null || typeof one !== "object" || typeof one.marketplace !== "string" || typeof one.asin !== "string") continue;
+      const store = text(one.store) ?? text(one.storeName), name = `${store === undefined ? "" : `${store}~`}${one.marketplace}-${one.asin}`;
+      if (!found.has(name)) found.set(name, { asin: one.asin, market: one.marketplace, store, shares: [], checks: [] });
+      const L = found.get(name), at = Date.parse(one.at);
+      L.sku = text(one.sku) ?? L.sku;
+      L.storeName = text(one.storeName) ?? L.storeName;
+      if (typeof one.day === "string" && one.share >= 0 && one.share <= 100) L.shares.push([one.day, one.share]);
+      else if (Number.isFinite(at)) L.checks.push({ at: new Date(at), won: typeof one.won === "boolean" ? one.won : undefined, by: text(one.by), gone: one.gone === true });
     }
-    return { ...L, problems, unsaid, unread };
+    return found;
   }
-  /** Whether a listing with no open problem may be said to be in order: every card read, or, where one is gone, its last check won and came after that problem. */
-  const inOrder = (L) => { const last = L.checks.at(-1); return !L.unread && L.unsaid.every((at) => last?.won === true && last.at > at); };
-  /**
-   * The listings of a file: a marketplace's, `<marketplaceId>.json` or `<word>~<marketplaceId>.json`, each listing under its ASIN; or one
-   * listing's file of before, `<marketplaceId>-<ASIN>.json`, until the skill's script takes it in. A listing is named as its file of
-   * before was, `<the marketplace file's name>-<ASIN>.json`, which keys its checks in the day files.
-   */
-  function listingsOf(file, raw) {
-    let held;
-    try { held = JSON.parse(raw); } catch { return null; }
-    if (held === null || typeof held !== "object") return null;
-    if (held.listings === undefined) { const one = listingOf(file, held); return one === undefined ? null : [one]; }
-    if (typeof held.marketplace !== "string" || held.listings === null || typeof held.listings !== "object") return null;
-    const base = file.replace(/\.json$/, "");
-    return Object.entries(held.listings).map(([asin, one]) => listingOf(`${base}-${asin}.json`, { asin, ...one, marketplace: held.marketplace, store: held.store, inbox: held.inbox })).filter(Boolean);
-  }
-  function listingOf(file, one) {
-    if (one === null || typeof one !== "object" || typeof one.asin !== "string" || typeof one.marketplace !== "string") return undefined;
-    const shares = new Map(Object.entries(one.shares ?? {}).filter(([, v]) => typeof v === "number" && v >= 0 && v <= 100));
-    const held = one.cards !== null && typeof one.cards === "object" ? one.cards : {};
-    const inbox = typeof one.inbox === "string" ? one.inbox : undefined;
-    const names = (Array.isArray(one.problems) ? one.problems : []).filter((name) => typeof name === "string" && timeOf(name) !== undefined);
-    const checks = checksIn(one.checks);
-    return { file, asin: one.asin, market: one.marketplace, name: text(one.sku) ?? one.asin, gone: one.gone === true, store: text(one.store), shares, inbox, names, held, checks };
-  }
-  /** Checks as a listing's file of before or a day's file holds them, each under its time, oldest first. */
-  const checksIn = (held) => Object.entries(held !== null && typeof held === "object" ? held : {}).map(([key, found]) => ({ key, at: checkOf(key), won: found?.won, by: text(found?.by) })).filter((one) => one.at !== undefined).sort((a, b) => a.at - b.at);
-  /** A UTC day's checks of every listing, `checks/<YYYY-MM-DD>.json`, each listing's under its file's name without `.json`. */
-  const dayFile = /^checks\/(\d{4}-\d{2}-\d{2})\.json$/;
+  /** A UTC day's checks, and a month's shares. */
+  const DAY = /^(\d{4}-\d{2}-\d{2})\.jsonl$/, MONTH = /^shares\/(\d{4}-\d{2})\.jsonl$/;
   /** The UTC dates a local day touches: the one of its start and the one of its end. */
   const utcDates = (d) => { const start = new Date(d); start.setHours(0, 0, 0, 0); const end = new Date(start); end.setDate(end.getDate() + 1); end.setTime(end.getTime() - 1); return [...new Set([start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)])]; };
+  /** The 90 days drawn, the last today, each at noon. */
+  const daysNow = () => Array.from({ length: 90 }, (_, n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (89 - n)); return d; });
   /** The day files the last list named, by date; and those an opened day has asked for since. */
   let dayFiles = new Map();
-  const dayAsked = new Set();
-  /** The local days of the 90 drawn that a day file touches and the listing's report has no figure for: their checks shade them. */
-  const unfigured = (L) => Array.from({ length: 90 }, (_, n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; })
-    .filter((d) => !L.shares.has(keyOf(d)) && utcDates(d).some((date) => dayFiles.has(date)));
-  /** The stores the skill has read Amazon's names for, `stores.json`: each store's key, its region, and its name in each marketplace. */
-  const STORES_FILE = "stores.json";
-  function storesOf(raw) {
-    let all;
-    try { all = JSON.parse(raw); } catch { return new Map(); }
-    if (all === null || typeof all !== "object" || Array.isArray(all)) return new Map();
-    return new Map(Object.entries(all).filter(([, one]) => one !== null && typeof one === "object").map(([key, one]) => [key, {
-      region: text(one.region),
-      names: new Map(Object.entries(one.names !== null && typeof one.names === "object" ? one.names : {}).map(([market, name]) => [market, text(name)]).filter(([, name]) => name !== undefined)),
-    }]));
-  }
-  /** `whole`: every listings' file the last list named is read as it stands; until then the board's card's figures stand at —. */
-  const S = { listings: [], stores: new Map(), loaded: false, whole: false, unreadStores: new Set([null]) };
+  const dayAsked = new Map();
+  /**
+   * `listings`: each with a line of its own; `others`: listings a card alone names, as before the first check after an update, whose
+   * problems are drawn and no strip. `whole`: every file the strips need is read, until when the board's card's figures stand at —; `said`:
+   * every problem's card is. `older`: 0.9.0's files are there. `waits`: the listings with a problem open when the cards were last all read.
+   */
+  const S = { listings: [], others: [], loaded: false, whole: false, said: false, older: false, waits: new Set() };
   // The board answers a page's asks out at once up to a bound (the proxy's 32) and refuses past it, so this page keeps few out.
-  const MOST = 8;
+  const MOST = 16;
   let out = 0;
   const waiting = [];
   async function ask(go) {
@@ -357,28 +322,42 @@
     if (value === null) throw new Error("unreadable");
     kept.set(file, { modified: listed.get(file), value });
   });
-  const dayOf = (raw) => { const held = JSON.parse(raw); return held !== null && typeof held === "object" ? held : null; };
-  const isListing = (file) => /^[^/]+\.json$/.test(file) && file !== STORES_FILE;
-  const isMarket = (file) => /^(?:[^~/]+~)?A[A-Z0-9]{8,13}\.json$/.test(file);
-  /** The listings as read so far, each with its checks from the day files read. */
+  /** The files the strips and today need, as the last list named them. */
+  let needed = [];
+  const fresh = (file) => kept.has(file) && kept.get(file).modified === listed.get(file);
+  /** The listings as read so far: their lines, a later one over an earlier, and their problems. */
   function assemble() {
-    const days = [...dayFiles.values()].map((file) => kept.get(file)?.value).filter(Boolean);
-    // A marketplace's file stands over a listing's file of before that names the same listing.
     const byName = new Map();
-    for (const [file, one] of [...kept].filter(([file]) => isListing(file)).sort(([a], [b]) => Number(isMarket(a)) - Number(isMarket(b)))) for (const L of one.value) byName.set(L.file, L);
-    S.listings = [...byName].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, L]) => {
-      const name = L.file.replace(/\.json$/, ""), known = new Set(L.checks.map((c) => c.key));
-      const more = days.flatMap((held) => checksIn(held[name])).filter((c) => !known.has(c.key) && (known.add(c.key), true));
-      return withProblems(more.length === 0 ? L : { ...L, checks: [...L.checks, ...more].sort((x, y) => x.at - y.at) });
+    const at = (name, from) => { if (!byName.has(name)) byName.set(name, { file: name, asin: from.asin, market: from.market, store: from.store, shares: new Map(), seen: new Map(), problems: [], unread: false }); return byName.get(name); };
+    const files = [...kept].sort(([a], [b]) => (a < b ? -1 : 1));
+    // Lines from before the seller's second store name none: they are of the one store that has the listing, where one has.
+    const keyed = new Map();
+    for (const [, { value }] of files) for (const [name, one] of value) if (one.store !== undefined) keyed.set(`${one.market}-${one.asin}`, (keyed.get(`${one.market}-${one.asin}`) ?? new Set()).add(name));
+    const whose = (market, asin) => { const all = [...(keyed.get(`${market}-${asin}`) ?? [])]; return all.length === 1 ? all[0] : `${market}-${asin}`; };
+    for (const [, { value }] of files) for (const [name, one] of value) {
+      const L = at(one.store === undefined ? whose(one.market, one.asin) : name, one);
+      L.sku = one.sku ?? L.sku; L.storeName = one.storeName ?? L.storeName; L.store ??= one.store;
+      for (const [day, share] of one.shares) L.shares.set(day, share);
+      for (const check of one.checks) L.seen.set(+check.at, check);
+    }
+    const lined = new Set(byName.keys()), on = inboxOn() && inbox !== undefined;
+    for (const file of on ? inbox.keys() : []) {
+      const [, m, a] = CARD.exec(file), market = m.toUpperCase(), asin = a.toUpperCase(), head = cards.get(file)?.head, store = text(head?.store);
+      const L = at(store !== undefined && byName.has(`${store}~${market}-${asin}`) ? `${store}~${market}-${asin}` : whose(market, asin), { asin, market, store });
+      if (head === undefined) L.unread = true; else L.problems.push(problemOf(file, head));
+    }
+    const all = [...byName.values()].sort((a, b) => (a.file < b.file ? -1 : 1)).map(({ seen, ...L }) => {
+      const checks = [...seen.values()].sort((a, b) => a.at - b.at);
+      return { ...L, name: L.sku ?? L.asin, gone: checks.at(-1)?.gone === true, checks, unread: !on || L.unread };
     });
-    S.stores = kept.get(STORES_FILE)?.value ?? new Map();
-    // Until one listing is read the page draws nothing, as on a cold open; a list with none draws the empty board.
-    const named = [...listed.keys()].filter(isListing);
-    const unread = named.filter((file) => !(kept.has(file) && kept.get(file).modified === listed.get(file)));
-    S.whole = unread.length === 0;
-    // Each store's own answer: an unread file counts against the store its name gives, or against every store where its name gives none.
-    S.unreadStores = new Set(unread.map(fileStore));
-    S.loaded = named.length === 0 || S.listings.length > 0;
+    S.listings = all.filter((L) => lined.has(L.file));
+    S.others = all.filter((L) => !lined.has(L.file));
+    S.whole = needed.every(fresh);
+    S.said = on && all.every((L) => !L.unread);
+    // The listings keep their places while cards are read, and take the new order once, when all are.
+    if (S.said) S.waits = new Set(all.filter((L) => openOf(L).length > 0).map((L) => L.file));
+    // Until one listing is read, or all there is to read is, the page draws nothing, as on a cold open.
+    S.loaded = S.whole || S.listings.length > 0;
   }
   // A load draws when 8 of its files are read, again each time that number has doubled, and at its end. The page's element counts its
   // draws and its ended loads, `data-draws` and `data-loads`, so a reader of the page sees that a load has been drawn.
@@ -401,47 +380,36 @@
         readAll = false;
         let rows;
         try { rows = await ask(() => board.list()); } catch { readAgain(); continue; }
+        rows = rows.filter((row) => DAY.test(row.file) || MONTH.test(row.file) || row.file.endsWith(".json"));
         listed = new Map(rows.map((row) => [row.file, row.modified]));
         for (const file of [...kept.keys()]) if (!listed.has(file)) kept.delete(file);
         dayAsked.clear();
-        dayFiles = new Map(rows.map((row) => [dayFile.exec(row.file)?.[1], row.file]).filter(([date]) => date !== undefined));
+        dayFiles = new Map(rows.map((row) => [DAY.exec(row.file)?.[1], row.file]).filter(([date]) => date !== undefined));
+        S.older = rows.some((row) => row.file.endsWith(".json"));
         let refused = false;
-        const fresh = (file) => !every && kept.has(file) && kept.get(file).modified === listed.get(file);
         let taken = 0, drawAt = 8;
         const took = () => { taken += 1; if (taken === drawAt) { drawAt *= 2; drawNow(); } };
-        const take = (file, parse) => (fresh(file) ? Promise.resolve() : keepFile(file, parse).then(took, () => { refused = true; }));
-        // A listings' file read, its problems' cards are, the newest first; the Inbox is listed once a load, and a card read again only where
-        // that list says it changed. The list holds the board's newest 2,000 files: a card it lacks is gone only where that is all there are.
-        const inboxes = new Map(), cardsAsked = new Set();
-        const cardsOf = async (file) => {
-          const [first] = kept.get(file)?.value ?? [], tab = first?.inbox;
-          if (tab === undefined || !board.context?.reaches?.includes(tab)) return;
-          if (!inboxes.has(tab)) inboxes.set(tab, ask(() => board.list({ tab })).then((rows) => new Map(rows.map((row) => [row.file, row.modified]))));
-          let at;
-          try { at = await inboxes.get(tab); } catch { refused = true; return; }
-          await Promise.all(kept.get(file).value.flatMap((L) => L.names).sort().reverse().map(async (name) => {
-            const key = `${tab}/${name}`, held = cards.get(key), modified = at.get(name);
-            if (cardsAsked.has(key) || (held !== undefined && held.modified === modified && (!every || modified === undefined))) return;
-            cardsAsked.add(key);
-            if (modified === undefined && at.size < 2000) { cards.set(key, { modified, head: null }); return; }
-            try { cards.set(key, { modified, head: headOf(await ask(() => board.read({ tab, file: name }))) }); took(); }
-            catch { if (modified === undefined) cards.set(key, { modified, head: null }); else refused = true; }
+        const take = (file) => (!every && fresh(file) ? Promise.resolve() : keepFile(file, factsOf).then(took, () => { refused = true; }));
+        // The problems' cards, the newest first: the Inbox is listed once a load, and a card read again only where that list says it changed.
+        const readCards = async () => {
+          if (!inboxOn()) return;
+          try { inbox = new Map((await ask(() => board.list({ tab: INBOX }))).filter((row) => CARD.test(row.file)).map((row) => [row.file, row.modified])); } catch { refused = true; return; }
+          for (const file of [...cards.keys()]) if (!inbox.has(file)) cards.delete(file);
+          await Promise.all([...inbox].sort(([a], [b]) => (a < b ? 1 : -1)).map(async ([file, modified]) => {
+            if (!every && cards.get(file)?.modified === modified) return;
+            try { cards.set(file, { modified, head: headOf(await ask(() => board.read({ tab: INBOX, file }))) }); took(); } catch { refused = true; }
           }));
         };
-        // Today's day files asked beside the listings' files, not after them.
-        const today = utcDates(new Date()).filter((date) => dayFiles.has(date)).map((date) => take(dayFiles.get(date), dayOf));
-        await Promise.all([...today, ...rows.filter((row) => row.file === STORES_FILE).map((row) => take(row.file, storesOf)),
-          ...rows.filter((row) => isListing(row.file)).map((row) => take(row.file, (raw) => listingsOf(row.file, raw)).then(() => cardsOf(row.file)))]);
-        // A past day's file, where a listing read has a day it touches without the report's figure.
-        // Each file's UTC dates of the 90 days with no figure are worked out once, when it is read, not at each load.
-        const past = new Set();
-        for (const [file, one] of kept) {
-          if (!isListing(file)) continue;
-          one.past ??= [...new Set(one.value.flatMap((L) => Array.from({ length: 90 }, (_, n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; })
-            .filter((d) => !L.shares.has(keyOf(d))).flatMap(utcDates)))];
-          for (const date of one.past) if (dayFiles.has(date)) past.add(date);
-        }
-        await Promise.all([...past].map((date) => take(dayFiles.get(date), dayOf)));
+        // The strips' months, today, and the two newest days, whose checks name every listing guarded now.
+        const days = daysNow().map((d) => ({ key: keyOf(d), dates: utcDates(d) })), months = new Set(days.map(({ key }) => key.slice(0, 7)));
+        const newest = [...dayFiles.keys()].sort().slice(-2);
+        needed = [...new Set([...rows.map((row) => row.file).filter((file) => months.has(MONTH.exec(file)?.[1])), ...[...newest, ...days.at(-1).dates].map((date) => dayFiles.get(date)).filter(Boolean)])];
+        const reading = readCards();
+        await Promise.all(needed.map(take));
+        // A past day's checks, where a listing has no figure of Amazon's for a day they touch: they shade it. The newest first.
+        assemble();
+        const past = new Set(S.listings.filter((L) => !L.gone).flatMap((L) => days.filter(({ key }) => !L.shares.has(key)).flatMap(({ dates }) => dates)));
+        await Promise.all([reading, ...[...past].sort().reverse().map((date) => dayFiles.get(date)).filter((file) => file !== undefined && !needed.includes(file)).map(take)]);
         if (refused) readAgain(); else { clearTimeout(againTimer); againTimer = undefined; }
         drawNow();
         page.dataset.loads = String(++loads);
@@ -451,15 +419,15 @@
   }
   /**
    * A problem's card opened in place, read from the Inbox at the press and drawn in cx Helpers' view of a job (its part's
-   * `.hc-all`), its way back on top; a file written before the listing's file named `inbox` has none to open until its next check.
+   * `.hc-all`), its way back on top.
    */
   let shown = null;
   async function showCard(problem) {
-    if (problem.inbox === undefined) return;
-    const mine = shown = { problem, html: undefined };
+    const of = [...S.listings, ...S.others].find((L) => L.problems.some((one) => one.file === problem.file))?.file;
+    const mine = shown = { problem, of, html: undefined };
     draw();
     let html = null;
-    try { html = await board.markdown((await ask(() => board.read({ tab: problem.inbox, file: problem.file }))).replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, "").replace(/^\s*#{1,6}[ \t].*(?:\r?\n|$)/, "")); } catch { html = null; }
+    try { html = await board.markdown((await ask(() => board.read({ tab: INBOX, file: problem.file }))).replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, "").replace(/^\s*#{1,6}[ \t].*(?:\r?\n|$)/, "")); } catch { html = null; }
     if (shown === mine) { mine.html = typeof html === "string" ? html : null; draw(); }
   }
   function cardView({ problem, html }) {
@@ -566,8 +534,7 @@
    * pressed into hours, its mean handed to `opts.onMean` in place of a figure of its own; `opts.span` keeps its days to the listings'.
    */
   function cardOf(L, where, opts = {}) {
-    // The 90 days to today, reckoned at each draw: a card drawn before midnight and drawn again after it ends on the new day.
-    const daysNow = () => Array.from({ length: 90 }, (_, n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (89 - n)); return d; });
+    // Reckoned at each draw: a card drawn before midnight and drawn again after it ends on the new day.
     let days = daysNow();
     const shareOf = (d) => L.shares.get(keyOf(d)) ?? null;
     /**
@@ -583,9 +550,12 @@
     /** A day's block: the report's share, else the day's checks held of those made. */
     const drawnOf = (d) => { const c = checksOf(d); return c === null ? shareOf(d) : Math.round((c.won / c.made) * 100); };
     const problemsOf = (d) => order(L.problems.filter((one) => keyOf(one.at) === keyOf(d)));
-    /** Whether a problem of this day, or of its `hour`, is one no card says: its label then says no 正常. */
-    const unsaidOn = (d, hour) => (L.unsaid ?? []).some((one) => keyOf(one) === keyOf(d) && (hour === undefined || one.getHours() === hour));
-    let span = 30, at = null, openFor = null, touchMode = false, hideTimer;
+    /** Whether this day, or its `hour`, may not be said to be in order: a check of it lost, or the listing's cards are not all read. */
+    const unsaidOn = (d, hour) => L.unread || L.checks.some((one) => one.won === false && keyOf(one.at) === keyOf(d) && (hour === undefined || one.at.getHours() === hour));
+    let span = 30, at = days.findIndex((d) => keyOf(d) === openDays.get(L.file)), openFor = null, touchMode = false, hideTimer;
+    if (at < 0) at = null;
+    /** Opens a day by the hour, or folds it with none; it stays so when the page draws the listing again. */
+    const openDay = (n, focus) => { at = n; if (n === null) openDays.delete(L.file); else openDays.set(L.file, keyOf(days[n])); draw(focus); };
     const wired = new WeakMap();
     const id = `bb-${L.file.replace(/[^A-Za-z0-9]/g, "-")}`;
     const card = h(opts.total ? "div" : "article", { class: `bb-card${opts.total ? " bb-total" : ""}${L.gone ? " bb-gone" : ""}`, ...(opts.total ? {} : { "aria-labelledby": id }) });
@@ -708,6 +678,8 @@
     function draw(focus) {
       hide(false);
       track.replaceChildren();
+      // Another listing's opened day may have had this one's checks read since.
+      L = S.listings.find((one) => one.file === L.file) ?? L;
       const shown = at === null ? null : keyOf(days[at]);
       days = daysNow();
       if (shown !== null) { at = days.findIndex((d) => keyOf(d) === shown); if (at < 0) at = null; }
@@ -718,7 +690,7 @@
           const v = drawnOf(d), problems = problemsOf(d), c = checksOf(d);
           const line = c === null ? dayLine(d, v, problems) : `${md(d)}${dot}${W.checksToday(c.won, c.made)}`;
           const one = block(v, problems.length ? dayKind(problems) : undefined, `${line}${problems.map(told).join("")}`);
-          wire(one, () => ({ head: line, problems, v, unsaid: unsaidOn(d) }), opts.total ? null : (keys) => { at = first + k; draw(keys ? first + k : undefined); });
+          wire(one, () => ({ head: line, problems, v, unsaid: unsaidOn(d) }), opts.total ? null : (keys) => openDay(first + k, keys ? first + k : undefined));
           return one;
         });
         const mean = meanOf(days.slice(first).map(shareOf));
@@ -733,21 +705,22 @@
       // on the ramp, and names who held it at the hour's last check; an hour with no check is no data.
       const d = days[at], problems = problemsOf(d);
       // A day file asked here is asked once until the next load, whose list starts it again: a refused one is not asked at each draw.
-      const unread = utcDates(d).map((date) => dayFiles.get(date)).filter((file) => file !== undefined && !kept.has(file) && !dayAsked.has(file));
-      for (const file of unread) dayAsked.add(file);
-      if (unread.length > 0) void Promise.all(unread.map((file) => keepFile(file, dayOf))).then(() => { if (at !== null && keyOf(days[at]) === keyOf(d)) draw(); }, () => {});
+      const unread = utcDates(d).map((date) => dayFiles.get(date)).filter((file) => file !== undefined && !kept.has(file));
+      for (const file of unread) if (!dayAsked.has(file)) dayAsked.set(file, keepFile(file, factsOf).then(() => { assemble(); return true; }, () => false));
+      if (unread.length > 0) void Promise.all(unread.map((file) => dayAsked.get(file))).then((read) => {
+        if (read.includes(true) && track.isConnected && at !== null && keyOf(days[at]) === keyOf(d)) draw(track.contains(document.activeElement) ? at : undefined);
+      });
       const backButton = labelled(h("button", { type: "button", class: "bb-icon", "aria-label": W.back(), onclick: (event) => close(event.detail === 0) }, icon(BACK)), W.back());
       dayTag.replaceChildren(backButton, h("span", {}, md(d)));
-      // The day's checks: the listing's own, and its own in the day's files as read, which any listing opened on that day takes from.
-      const name = L.file.replace(/\.json$/, ""), known = new Set(L.checks.map((c) => c.key));
-      const fromDays = utcDates(d).flatMap((date) => checksIn(kept.get(dayFiles.get(date))?.value?.[name])).filter((c) => !known.has(c.key) && (known.add(c.key), true));
-      const checks = [...L.checks, ...fromDays].filter((one) => keyOf(one.at) === keyOf(d)).sort((x, y) => x.at - y.at);
+      const checks = L.checks.filter((one) => keyOf(one.at) === keyOf(d));
       const blocks = Array.from({ length: 24 }, (_, hour) => {
         const made = checks.filter((one) => one.at.getHours() === hour && typeof one.won === "boolean");
         const found = made.at(-1);
         const v = found === undefined ? null : Math.round((made.filter((one) => one.won).length / made.length) * 100);
         const here = problems.filter((problem) => problem.hour === hour);
-        const head = v === null && here.length > 0 ? clock(hour) : `${clock(hour)}${dot}${v === null ? W.noData() : found.by ?? W.noData()}`;
+        // Who held it at the hour's last check; where nobody did, how many of the hour's checks were won.
+        const held = found === undefined ? W.noData() : found.by ?? (found.won ? L.storeName : undefined) ?? W.checksToday(made.filter((one) => one.won).length, made.length);
+        const head = v === null && here.length > 0 ? clock(hour) : `${clock(hour)}${dot}${held}`;
         const one = block(v, here.length ? dayKind(here) : undefined, `${head}${here.map(told).join("")}`);
         wire(one, () => ({ head, problems: here, v, unsaid: unsaidOn(d, hour) }), null);
         return one;
@@ -759,7 +732,7 @@
       pct.textContent = v === null ? "—" : `${v}%`;
       if (focus !== undefined) blocks[start].focus();
     }
-    function close(keys) { const n = at; at = null; draw(keys ? n : undefined); }
+    const close = (keys) => openDay(null, keys ? at : undefined);
     card.addEventListener("keydown", (event) => {
       if (event.key !== "Escape" || !tip.hidden || at === null) return;
       event.preventDefault(); close(true);
@@ -787,6 +760,8 @@
   }
 
   // ---- Rows that open in place ----
+  /** The day each listing stands open at, by the listing's name. */
+  const openDays = new Map();
   /** The lists whose 「查看其余 N 项」 was pressed, by name: each stays open through a redraw, and none folds again. */
   const opened = new Set();
   const SHOWN = 3;
@@ -860,43 +835,26 @@
       h("p", { class: "bb-eg" }, W.example(SAY.rule())));
   }
 
-  // ---- Stores: one connected Amazon account each, as the skill keys them (`store`, and `stores.json` for Amazon's names) ----
-  /**
-   * The store a listing stands under: the one its file names (written only where a region holds two or more connections), else the one
-   * store whose Amazon names hold its marketplace (a region with one connection); none, or two such stores (a second connection in that
-   * region since its last check), and it stands under no store until its next check, so it is never drawn under a wrong one.
-   */
-  /** The store a listings' file is of, from its name alone: its word, else the one store with its marketplace; `null` where none is sure. */
-  const fileStore = (file) => {
-    const m = /^(?:([^~/]+)~)?(A[A-Z0-9]{8,13})(?:-[^/]*)?\.json$/.exec(file);
-    return m === null ? null : m[1] ?? storeOf({ market: m[2] }) ?? null;
-  };
-  /** Every file of this store is read. */
-  const storeWhole = (key) => !S.unreadStores.has(key) && !S.unreadStores.has(null);
-  const storeOf = (L) => {
-    if (L.store !== undefined) return L.store;
-    const holding = [...S.stores].filter(([, one]) => one.names.has(L.market));
-    return holding.length === 1 ? holding[0][0] : undefined;
-  };
+  // ---- Stores: one connected Amazon account each, as a line names it; a listing whose lines name none stands under no store ----
+  const storeOf = (L) => L.store;
   const marketsOf = (listings) => [...new Set(listings.map((one) => one.market))];
   const byMarket = (a, b) => { const rank = (id) => { const k = MARKETS.findIndex(([key]) => key === id); return k < 0 ? MARKETS.length : k; }; return rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0); };
-  /** A store's name: Amazon's name in each of its marketplaces, side by side where they differ; before they are read, its marketplaces'. */
-  const storeName = (key, listings) => {
+  /** A store's name: Amazon's name in each of its marketplaces, side by side where they differ; where no line gives one, its marketplaces'. */
+  const storeName = (listings) => {
     const markets = marketsOf(listings).sort(byMarket);
-    const names = S.stores.get(key)?.names;
-    const amazon = [...new Set(markets.map((one) => names?.get(one)).filter(Boolean))];
+    const amazon = [...new Set(markets.map((one) => listings.find((L) => L.market === one && L.storeName !== undefined)?.storeName).filter(Boolean))];
     return (amazon.length > 0 ? amazon : markets.map(marketName)).join(w(", ", "、"));
   };
   const openOf = (L) => (L.gone ? [] : L.problems.filter((one) => one.done === undefined));
   const worstOf = (listings) => dayKind(listings.flatMap(openOf));
   const urgencyOf = (listings) => Math.max(...listings.flatMap(openOf).map((one) => one.urgency));
-  const waitsFirst = (listings) => [...listings.filter((one) => openOf(one).length > 0), ...listings.filter((one) => openOf(one).length === 0)];
+  const waitsFirst = (listings) => [...listings.filter((one) => S.waits.has(one.file)), ...listings.filter((one) => !S.waits.has(one.file))];
 
   /** The days' figures of a set of listings: a day's figure is the mean of theirs that day, never 100 while one of them is under it. */
   function totalOf(listings) {
     const days = new Set(listings.flatMap((one) => [...one.shares.keys()]));
     const shares = new Map([...days].map((key) => [key, meanOf(listings.map((one) => one.shares.get(key) ?? null)) ?? null]).filter(([, v]) => v !== null));
-    return { file: "all", asin: "", market: "", name: W.all(), gone: false, shares, problems: [], unsaid: [], checks: [] };
+    return { file: "all", asin: "", market: "", name: W.all(), gone: false, shares, problems: [], checks: [] };
   }
   /** The mean of a set of listings over the last `span` days, never 100 while one figure in it is under it. */
   function spanMean(listings, span) {
@@ -925,12 +883,13 @@
     current?.hide(false);
     current = undefined;
     if (!S.loaded) { page.replaceChildren(); return; }
-    if (S.listings.length === 0) { page.classList.remove("bb-room", "bb-cols"); page.replaceChildren(empty()); return; }
+    if (S.listings.length === 0 && S.others.length === 0 && !S.older) { page.classList.remove("bb-room", "bb-cols"); page.replaceChildren(empty()); return; }
+    const every = [...S.listings, ...S.others];
     // A card opened in place stands as the Inbox has it now; one the Inbox no longer has, or an Inbox that is off, closes it to its listing.
     let closed;
     if (shown !== null) {
-      const { file, inbox } = shown.problem, now = S.listings.flatMap((L) => L.problems).find((one) => one.file === file && one.inbox === inbox);
-      if (now === undefined) { closed = S.listings.find((L) => L.inbox === inbox && L.names.includes(file)); shown = null; } else shown.problem = now;
+      const now = every.flatMap((L) => L.problems).find((one) => one.file === shown.problem.file);
+      if (now === undefined) { closed = shown.of; shown = null; } else shown.problem = now;
     }
     if (shown !== null) { page.classList.remove("bb-cols"); arrange([cardView(shown)]); page.querySelector(".hc-all h2")?.focus({ preventScroll: true }); return; }
     const made = [];
@@ -938,7 +897,7 @@
     const all = S.listings;
     const keys = [...new Set(all.map(storeOf).filter(Boolean))];
     const many = keys.length >= 2;
-    const nameOf = new Map(keys.map((key) => [key, storeName(key, all.filter((one) => storeOf(one) === key))]));
+    const nameOf = new Map(keys.map((key) => [key, storeName(all.filter((one) => storeOf(one) === key))]));
     // Two stores whose names read the same (one brand in two regions): each adds the marketplaces of its own listings, as its cards name them.
     const plain = new Map(nameOf);
     for (const key of keys) if (keys.some((other) => other !== key && plain.get(other) === plain.get(key)))
@@ -949,9 +908,7 @@
     // The board's own card: the three figures, the strip of every listing together, and the problems still open.
     const shareFigure = h("dd", {}, "—");
     const figure = (name, value) => h("div", { class: "bp-figure" }, h("dt", {}, name), value);
-    const openOnes = all.flatMap((L) => openOf(L).map((problem) => ({ problem, L }))).sort((a, b) => b.problem.urgency - a.problem.urgency || b.problem.at - a.problem.at);
-    // Every problem's card is read: until then, and while the Inbox is off, how many wait and how many are done is not known.
-    const said = all.every((L) => L.gone || !L.unread);
+    const openOnes = every.flatMap((L) => openOf(L).map((problem) => ({ problem, L }))).sort((a, b) => b.problem.urgency - a.problem.urgency || b.problem.at - a.problem.at);
     const pcts = [];
     const total = cardOf(totalOf(all), undefined, { total: true, onMean: (mean, span) => {
       // Until every listings' file named is read, the figure stands as it does before any is known.
@@ -960,7 +917,7 @@
     } });
     made.push(total);
     const sum = h("section", { class: "entry bb-sum", "aria-label": "Buy Box" },
-      h("dl", { class: "bp-figures" }, figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole ? String(all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.whole && said ? String(openOnes.length) : "—"))),
+      h("dl", { class: "bp-figures" }, figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole && all.length > 0 ? String(all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.said ? String(openOnes.length) : "—"))),
       total.card,
       openOnes.length ? rowsInPlace("bb-lines", openOnes, ({ problem, L }) => line(problem, whereOf(L)), "sum") : undefined);
 
@@ -968,6 +925,7 @@
     const cards = (listings, where, box) => { box.replaceChildren(...waitsFirst([...listings].sort((a, b) => byMarket(a.market, b.market))).map((one) => { const c = cardOf(one, where(one)); made.push(c); return h("li", {}, c.card); })); };
     const market = (L) => (apart(L) ? marketName(L.market) : undefined);
     const parts = [];
+    let storeKeys = [];
     if (!many) {
       const box = h("ul", { class: "bb-rows" });
       cards(all, market, box);
@@ -975,13 +933,14 @@
     } else {
       const stores = keys.map((key) => ({ key, name: nameOf.get(key), listings: all.filter((one) => storeOf(one) === key) }))
         .sort((a, b) => a.name.localeCompare(b.name));
+      storeKeys = stores.map((store) => store.key);
       const section = h("section", { class: "bb-stores", "aria-label": W.stores() });
       for (const [k, store] of stores.entries()) {
         const id = `bb-store-${k}`, isOpen = opened.has(`store:${store.key}`);
         const box = h("ul", { class: "bb-rows", id, hidden: !isOpen });
         const pct = h("span", { class: "bb-fold-pct" }, "—");
         const worst = worstOf(store.listings);
-        const whole = storeWhole(store.key), fine = whole && store.listings.every((L) => L.gone || inOrder(L));
+        const whole = S.whole, fine = whole && store.listings.every((L) => L.gone || inOrder(L));
         const heard = () => [store.name, worst ? W.level(urgencyOf(store.listings)) : fine ? W.ok() : undefined, pct.textContent === "—" ? undefined : pct.textContent].filter(Boolean).join(w(", ", "，"));
         const toggle = h("button", { type: "button", class: "bb-fold", "aria-expanded": String(isOpen), "aria-controls": id },
           h("span", { class: "bb-fold-name" }, worst !== undefined ? discOf(worst) : fine ? discOf("ok") : blankMark(), h("span", { dir: "auto" }, store.name)), pct);
@@ -1009,10 +968,10 @@
     }
 
     // What was handled, by cx or by the seller, the newest first.
-    const doneOnes = all.flatMap((L) => L.problems.filter((one) => one.done !== undefined).map((problem) => ({ problem, L })))
+    const doneOnes = every.flatMap((L) => L.problems.filter((one) => one.done !== undefined).map((problem) => ({ problem, L })))
       .sort((a, b) => (b.problem.doneAt ?? b.problem.at) - (a.problem.doneAt ?? a.problem.at));
     const handled = h("section", { class: "bb-done", "aria-labelledby": "bb-done" }, h("h2", { class: "bp-head", id: "bb-done" }, W.done()),
-      doneOnes.length ? h("div", { class: "entry" }, rowsInPlace("bb-lines", doneOnes, ({ problem, L }) => line(problem, whereOf(L)), "done")) : h("p", { class: "board-empty" }, said ? W.noneDone() : "—"));
+      doneOnes.length ? h("div", { class: "entry" }, rowsInPlace("bb-lines", doneOnes, ({ problem, L }) => line(problem, whereOf(L)), "done")) : h("p", { class: "board-empty" }, S.said ? W.noneDone() : "—"));
 
     const list = h("div", { class: "bb-list" }, ...parts);
     page.classList.toggle("bb-cols", helped);
@@ -1021,15 +980,17 @@
     for (const one of made) one.measure(shared);
     for (const one of made) one.start();
     if (closed !== undefined) {
-      const at = document.getElementById(`bb-${closed.file.replace(/[^A-Za-z0-9]/g, "-")}`)?.closest("article") ?? page.querySelector(".bb-stores");
+      // Its listing's card, or where its store is folded, the store's head.
+      const L = S.listings.find((one) => one.file === closed);
+      const at = document.getElementById(`bb-${closed.replace(/[^A-Za-z0-9]/g, "-")}`)?.closest("article") ?? (L && page.querySelectorAll(".bb-store")[storeKeys.indexOf(storeOf(L))]);
       at?.querySelector("button")?.focus({ preventScroll: true });
       at?.scrollIntoView({ block: "nearest" });
     }
   }
   board.on("files", () => void load());
   // The context names the tabs the page reaches: with the Inbox gone from them no problem is said, and with it back its cards are read.
-  board.on("context", () => { S.listings = S.listings.map(withProblems); draw(); if (S.listings.some((L) => L.unread)) void load(); });
-  wide.addEventListener("change", () => { if (S.loaded && S.listings.length > 0) draw(); });
+  board.on("context", () => { if (loads > 0) drawNow(); if (inboxOn() && !S.said) void load(); });
+  wide.addEventListener("change", () => { if (S.loaded) draw(); });
   void load();
 })();
 </script>

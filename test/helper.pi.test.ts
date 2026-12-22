@@ -15,7 +15,7 @@ const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const MODULES = join(ROOT, "node_modules");
 const PI = join(MODULES, "@earendil-works/pi-coding-agent/dist/cli.js");
 const PACKAGES = [join(MODULES, "@amaster.ai/pi-task-scheduler"), join(MODULES, "@comchatx/cx-subagents"), join(MODULES, "@comchatx/cx-schedule"), join(MODULES, "@comchatx/cx-board-tasks"), ROOT];
-const HELPER = "Guard the seller's Buy Box in the scope your task names.";
+const HELPER = "You guard the seller's Buy Box.";
 const [A, B, C] = ["B000000001", "B000000002", "B000000003"] as const;
 const GUARD_A = `Buy Box guard for ${A}`, GUARD_B = `Weekly Buy Box guard for ${B}`, GUARD_C = `Buy Box guard for ${C}`;
 const guard = (asin: string) => `helper: buy-box\nBuy Box check of ${asin}`;
@@ -170,7 +170,7 @@ it("a guard is a scheduled task naming buy-box: its time starts the helper with 
   send({ type: "get_state" });
   await until(() => frames.find((frame) => frame.type === "response"), 60_000, "pi's start");
 
-  // The helper's own file stands where the skill tells cx to write the guard's Instructions; a rule cx writes under its head stays.
+  // The helper's own file stands where the skill says the Instructions are; a rule cx writes under its head stays.
   const own = join(board, "helpers", "agent-buy-box.md");
   await until(() => (existsSync(own) ? true : undefined), 30_000, "the helper's own file");
   const head = readFileSync(own, "utf8");
