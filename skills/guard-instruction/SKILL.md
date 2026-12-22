@@ -35,7 +35,7 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
   {"day":"2026-12-20","marketplace":"ATVPDKIKX0DER","asin":"B000000000","share":96.4}
 
 - Where the seller has several stores, `store` stands on each line, and `storeName`, Amazon's name for it.
-- The `.json` files in `buy-box/` and `buy-box/checks/` are the page's older form, which it no longer reads: the days in them belong in the new form.
+- The `.json` files in `buy-box/` and `buy-box/checks/` are the page's older form, which it no longer reads: the days in them belong in the new form, and a `did` under a listing's `cards` there belongs in the head of the Inbox card it is under.
 
 ## Amazon's replies
 
