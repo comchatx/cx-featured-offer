@@ -870,7 +870,7 @@ it("ten listings open with one read of the day's file for them all, and one of t
 
 it("a day Amazon's report has a figure for has its checks read when the day is opened and not before; days not drawn are never read", async () => {
   const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90]));
-  const { board } = open(boardOf([listing("B000000001", US, { shares, checks: [[atMinute(1, 12, 0), true, "My Store"], [atMinute(5, 9, 5), true, "My Store"], [atMinute(5, 9, 45), false, "Example Outlet"], [atMinute(40, 9, 0), true, "My Store"], [atMinute(120, 9, 0), true, "My Store"]] })]));
+  const { board } = open(boardOf([listing("B000000001", US, { shares, checks: [[atMinute(1, 12, 0), true, "My Store"], [atMinute(2, 12, 0), true, "My Store"], [atMinute(5, 9, 5), true, "My Store"], [atMinute(5, 9, 45), false, "Example Outlet"], [atMinute(40, 9, 0), true, "My Store"], [atMinute(120, 9, 0), true, "My Store"]] })]));
   await settle();
   const read = (): string[] => board.read.mock.calls.map(([file]) => String(file)), fileOf = (at: Date): string => `${checkKey(at).slice(0, 10)}.jsonl`;
   for (const n of [5, 40, 120]) expect(read(), String(n)).not.toContain(fileOf(atMinute(n, 9, 5)));
@@ -885,7 +885,7 @@ it("a day Amazon's report has a figure for has its checks read when the day is o
 
 it("a past day opened on one listing, then on another: each names its own holder from the one day's file, read once", async () => {
   const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), at = atMinute(5, 9, 45);
-  const { board } = open(boardOf([listing("B000000001", US, { sku: "A-ONE", shares, checks: [[at, false, "Outlet A"], [day(1), true, "Me"]] }), listing("B000000002", US, { sku: "B-TWO", shares, checks: [[at, false, "Outlet B"]] })]));
+  const { board } = open(boardOf([listing("B000000001", US, { sku: "A-ONE", shares, checks: [[at, false, "Outlet A"], [day(2), true, "Me"], [day(1), true, "Me"]] }), listing("B000000002", US, { sku: "B-TWO", shares, checks: [[at, false, "Outlet B"]] })]));
   await settle();
   const named = async (sku: string): Promise<string> => {
     const card = cards().find((one) => one.querySelector(".bb-name")!.textContent === sku)!;
@@ -899,7 +899,7 @@ it("a past day opened on one listing, then on another: each names its own holder
 
 it("a day whose file the board refuses is asked for once when opened, and again only at the next load, never at each draw", async () => {
   const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), at = atMinute(5, 9, 5), refused = `${checkKey(at).slice(0, 10)}.jsonl`;
-  const { board, tell } = open(boardOf([listing("B000000001", US, { shares, checks: [[at, true, "My Store"], [day(1), true, "Me"]] })]));
+  const { board, tell } = open(boardOf([listing("B000000001", US, { shares, checks: [[at, true, "My Store"], [day(2), true, "Me"], [day(1), true, "Me"]] })]));
   const read = board.read.getMockImplementation()!;
   board.read.mockImplementation(async (file: string | { tab: string; file: string }) => { if (file === refused) throw new Error("unavailable"); return read(file); });
   await settle();
@@ -1030,7 +1030,7 @@ it("names every marketplace on Amazon's list by its country, in the reader's lan
 const many = (): Made => boardOf(Array.from({ length: 130 }, (_, k) => listing(`B0${String(k + 1).padStart(8, "0")}`, US, { sku: `SKU-${k + 1}`, shares: { 3: 90 } })));
 
 it("of forty days' files, every tenth refused at first and one refused for good, the page draws what is read when the load ends and asks again for the refused alone; the figures wait for the months' and the newest days'", async () => {
-  const own = boardOf([listing("B000000001", US, { shares: { 3: 90 }, checks: Array.from({ length: 40 }, (_, n): [Date, boolean, string] => [day(n + 1, 12), true, "Me"]) })]);
+  const own = boardOf([listing("B000000001", US, { shares: { 5: 90 }, checks: Array.from({ length: 40 }, (_, n): [Date, boolean, string] => [day(n + 1, 12), true, "Me"]) })]);
   const files = Object.keys(own.files).filter((file) => !file.startsWith("shares/")).sort();
   const lost = files[4]!, page = open(own, {}, "en", 200), read = page.board.read.getMockImplementation()!, asked = new Map<string, number>();
   page.board.read.mockImplementation((file: string | { tab: string; file: string }) => {
