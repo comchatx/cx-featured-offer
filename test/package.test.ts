@@ -49,10 +49,13 @@ it("ships one helper for pi-subagents, buy-box, named to cx, in the background, 
   expect(facts).toMatchObject({ name: "buy-box", advertise: "true", async: "true", timeoutMs: "2147483647", systemPromptMode: "append", inheritProjectContext: "true", inheritSkills: "true" });
   const words = body(file).replace(/\s+/g, " ");
   // What a check is stands here, where every request of the helper has it: a skill read once is folded away.
-  expect(words).toContain("A check covers the listings its task names; for a whole store, those the store has at this check. `won` is what Amazon answered at this check; an earlier file, or what you remember, is not that answer. A listing this check got no answer for is written `failed`, and that is news to the seller.");
+  expect(words).toContain("A check covers the listings its task names; for a whole store, those the store has at this check. `won` is what Amazon answered at this check; an earlier file, or what you remember, is not that answer. A listing this check got no answer for is written `failed`, and that is news to the seller. `failed` says only that no answer has come so far, and nothing about who holds the Buy Box. An answer that comes later is a line of its own, and the task's next check asks again.");
   // What the guard is for, whose words hold, and what is news; how to look and what to do first are the helper's.
   for (const said of ["When it is lost or at risk, find out why, change in the shop what the seller allows, and leave a plan for what needs the seller or Amazon.", "`helpers/agent-buy-box.md`", "`/tenant/listings/<ASIN>/featured-offer.md`", "no price goes below it.",
-    "Where they say to change nothing, the seller gets the cause and a plan.", "What may cost the Buy Box later, such as stock or a shipment on its way, is a warning and is news too. How urgent a problem is follows what this seller said.", "A cause you did not find is told as not found, with what you looked at."]) expect(words).toContain(said);
+    "Where they say to change nothing, the seller gets the cause and a plan.", "What may cost the Buy Box later, such as stock or a shipment on its way, is a warning and is news too. How urgent a problem is follows what this seller said.", "A cause you did not find is told as not found, with what you looked at.",
+    "A floor the seller gave stands in Amazon's own minimum price for that offer too, where the listing has one, and the seller hears what follows from it when it is written, changed or cleared. It is no guarantee: whoever may change the price may change it.",
+    // cx Helpers' own words in its `helper.md` (0.22.3): a plugin's helper starts with its own text alone.
+    "The seller reads what you return too, and knows a file by its title, not its path. Its path, given once, is for cx, which opens it. What you want to know of the seller reaches them through cx."]) expect(words).toContain(said);
   expect(words).not.toMatch(/ask the seller|make no change|in one line|\.jsonl?\b|script|out_of_scope|cx raw/);
 });
 

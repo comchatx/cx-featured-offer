@@ -25,18 +25,21 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 
 ## What the Buy Box page reads
 
-These files are the guard's own record, and each check adds its lines, also one that found nothing changed.
+These files are the guard's own record, and each check adds its lines, also one that found nothing changed. Each listing's line stands by itself: it can be written, and the seller told of a loss, as soon as Amazon has answered for that listing. The lines of one check need not come together.
 
 - `buy-box/<YYYY-MM-DD>.jsonl` on the seller's board, the day in UTC, a line for each listing of each check:
 
   {"at":"2026-12-22T08:17:00Z","marketplace":"ATVPDKIKX0DER","asin":"B000000000","sku":"KETTLE-1","won":false,"by":"<who holds the Buy Box, the seller id or name Amazon gives; with nobody, or nobody known, the line has no by>"}
 
+- A line is one check of the guard's own. What Keepa says of a past time is Keepa's record, kept and shown under its name.
 - `at` is when Amazon answered: `fetched_at` in the `.ask.json` beside the reply the line was read from.
 - `cx raw` saves a reply only when one came, and an error reply is saved too. After a call with no answer, the newest saved reply is an earlier check's; the call's exit code is then not 0.
 - `won` is the check's finding. In place of `won`, `failed` says why there is no finding, and `gone: true` that the listing is no longer in the store.
 - `buy-box/shares/<YYYY-MM>.jsonl`, the day's month, a line for each day's share of a listing, Amazon's `buyBoxPercentage` for that one day:
 
   {"day":"2026-12-20","marketplace":"ATVPDKIKX0DER","asin":"B000000000","share":96.4}
+
+- The page shows up to 90 days. Amazon has each day's share for two years back, in a report for each day and marketplace, and takes three requests for them in five minutes.
 
 - Where the seller has several stores, `store` stands on each line, and `storeName`, Amazon's name for it.
 - The `.json` files in `buy-box/` and `buy-box/checks/` hold the days before this form, and what was done about problems settled then. The page reads them too.

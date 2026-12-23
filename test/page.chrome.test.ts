@@ -267,7 +267,8 @@ it.skipIf(at === undefined)("in the board's frame, 「收起」 pressed far down
       const one = await press();
       expect(Math.abs(one.y - y)).toBeLessThan(2);
       await browser.press(one.x, one.y + one.height / 2);
-      await pause(400);
+      // Until its words change: a slow machine takes longer, and a press that was lost leaves them as they were.
+      for (let n = 0; n < 40 && (await press()).words === one.words; n += 1) await pause(250);
       return press();
     };
     for (const y of [600, 100]) {

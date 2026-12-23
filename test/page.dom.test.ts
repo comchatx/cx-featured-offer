@@ -213,11 +213,34 @@ it("a day pressed shows it by the hour in the seller's own time: held, lost, nob
   blocks(card).at(-2)!.click();
   const hours = blocks(card);
   expect(hours).toHaveLength(24);
-  expect(hours.slice(9, 16).map((one) => one.getAttribute("aria-label"))).toEqual(["09:00 · My Store", "10:00 · Example Outlet. Lost at ten (to do)", "11:00 · Example Outlet", "12:00 · 0 of 1 check won", "13:00 · No data", "14:00 · 1 of 1 check won", "15:00 · No data"]);
+  expect(hours.slice(9, 16).map((one) => one.getAttribute("aria-label"))).toEqual(["09:00 · My Store", "10:00 · Example Outlet. Lost at ten (to do)", "11:00 · Example Outlet", "12:00 · 0% (1 check)", "13:00 · No data", "14:00 · 100% (1 check)", "15:00 · No data"]);
   expect([hours[9]!.dataset["v"], hours[10]!.dataset["v"], hours[10]!.dataset["p"], hours[13]!.dataset["v"], card.querySelector(".bb-pct")!.textContent]).toEqual(["full", "part", "now", "none", "50%"]);
   expect([9, 10, 11, 12, 13].map((n) => { hours[n]!.focus(); return dayCard().slice(2); })).toEqual([["ok Operational"], ["now Lost at ten"], [], [], []]);
   card.querySelector<HTMLButtonElement>(".bb-at button")!.click();
   expect(blocks(card)).toHaveLength(30);
+});
+
+it("an hour another offer of the seller's own won says so, not the seller's code a second time", async () => {
+  for (const [locale, words] of [["en", "Another offer of yours"], ["zh", "你的另一个报价"]] as const) {
+    open(boardOf([listing("B000000001", US, { shares: { 1: 50 }, checks: [[day(1, 9), true, "A2SELLER"], [day(1, 10), false, "A2SELLER"], [day(1, 11), false, "A3OTHER"]] })]), {}, locale);
+    await settle();
+    blocks(cards()[0]!).at(-2)!.click();
+    expect(blocks(cards()[0]!).slice(9, 12).map((one) => one.getAttribute("aria-label"))).toEqual(["09:00 · A2SELLER", `10:00 · ${words}`, "11:00 · A3OTHER"]);
+  }
+});
+
+it("a month's file the board refuses leaves its days without a figure and without the word for none; read, they have both", async () => {
+  const month = `shares/${checkKey(day(1)).slice(0, 7)}.jsonl`, page = open(boardOf([listing("B000000001", US, { shares: { 1: 50 }, checks: [[day(0, 0), true, "My Store"]] })]));
+  const read = page.board.read.getMockImplementation()!;
+  let refuse = true;
+  const md = (d: Date): string => d.toLocaleDateString("en", { month: "short", day: "numeric" });
+  page.board.read.mockImplementation((file: string | { tab: string; file: string }) => (refuse && file === month ? Promise.reject(new Error("unavailable")) : read(file)));
+  await settle();
+  const one = (): [string | null, string | null] => [blocks(cards()[0]!).at(-2)!.getAttribute("aria-label"), cards()[0]!.querySelector(".bb-pct")!.textContent];
+  expect(one()).toEqual([md(day(1)), "—"]);
+  refuse = false;
+  await noticed(page.tell);
+  expect(one()).toEqual([`${md(day(1))} · 50%`, "50%"]);
 });
 
 it("a day opened stays open when the board's files change and the page draws again; ‹ closes it for good", async () => {
@@ -703,9 +726,9 @@ it("draws today from today's own checks, which Amazon's report does not have yet
   }
 });
 
-it("says today's count on the copy seat's line: checks won of checks made, one check in the singular", async () => {
-  const one = (won: boolean[], locale: "zh" | "en") => { open(boardOf([listing("B000000001", US, { checks: won.map((each, k): [Date, boolean, string] => [day(0, 9 + k), each, "Me"]) })]), {}, locale); };
-  for (const [won, locale, line] of [[[true, false, true], "zh", "3 次检查中赢得 2 次"], [[true, false, true], "en", "2 of 3 checks won"], [[true], "en", "1 of 1 check won"], [[false], "en", "0 of 1 check won"], [[false], "zh", "1 次检查中赢得 0 次"]] as const) {
+it("says a day of the guard's own checks as a percentage with the number of checks in brackets, one check in the singular, and never 100% with one lost", async () => {
+  const one = (won: boolean[], locale: "zh" | "en") => { open(boardOf([listing("B000000001", US, { checks: won.map((each, k): [Date, boolean, string] => [atMinute(0, 9 + Math.floor(k / 60), k % 60), each, "Me"]) })]), {}, locale); };
+  for (const [won, locale, line] of [[[true, false, true], "zh", "67%（3 次检查）"], [[true, false, true], "en", "67% (3 checks)"], [[true], "en", "100% (1 check)"], [[false], "en", "0% (1 check)"], [[false], "zh", "0%（1 次检查）"], [[false, ...Array<boolean>(299).fill(true)], "zh", "99%（300 次检查）"]] as const) {
     one([...won], locale);
     await settle();
     expect(blocks(cards()[0]!).at(-1)!.getAttribute("aria-label"), line).toContain(line);
@@ -853,7 +876,7 @@ it("reckons today again at each draw of a card: after midnight yesterday's check
     const at = (hour: number): Date => { const d = new Date(late); d.setHours(hour, 0, 0, 0); return d; };
     open(boardOf([listing("B000000001", US, { checks: [[at(9), true, "Me"], [at(10), false, "Example Outlet"], [at(11), true, "Me"]] })]), {}, "zh");
     await settle();
-    expect(blocks(cards()[0]!).at(-1)!.getAttribute("aria-label")).toContain("3 次检查中赢得 2 次");
+    expect(blocks(cards()[0]!).at(-1)!.getAttribute("aria-label")).toContain("67%（3 次检查）");
     // An hour on, past midnight: a day is opened and closed, and the strip is drawn again.
     vi.setSystemTime(new Date(late.getTime() + 3_600_000));
     blocks(cards()[0]!).at(-2)!.click();
@@ -861,7 +884,7 @@ it("reckons today again at each draw of a card: after midnight yesterday's check
     cards()[0]!.querySelector<HTMLButtonElement>(".bb-at button")!.click();
     await settle();
     const strip = blocks(cards()[0]!);
-    expect([strip.at(-1)!.getAttribute("data-v"), strip.at(-1)!.getAttribute("aria-label")!.includes("次检查中"), strip.at(-2)!.getAttribute("aria-label")!.includes("3 次检查中赢得 2 次")]).toEqual(["none", false, true]);
+    expect([strip.at(-1)!.getAttribute("data-v"), strip.at(-1)!.getAttribute("aria-label")!.includes("次检查"), strip.at(-2)!.getAttribute("aria-label")!.includes("67%（3 次检查）")]).toEqual(["none", false, true]);
   } finally {
     vi.useRealTimers();
   }
@@ -870,7 +893,7 @@ it("reckons today again at each draw of a card: after midnight yesterday's check
 it("counts every check of today, several in one hour, beside a check of before kept under its hour", async () => {
   open(boardOf([listing("B000000001", US, { checks: [...[[day(0, 8), true, "Me"]], ...[[atMinute(0, 9, 5), true, "Me"], [atMinute(0, 9, 25), false, "Example Outlet"], [atMinute(0, 9, 45), true, "Me"]]] as [Date, boolean, string][] })]), {}, "en");
   await settle();
-  expect(blocks(cards()[0]!).at(-1)!.getAttribute("aria-label")).toContain("3 of 4 checks won");
+  expect(blocks(cards()[0]!).at(-1)!.getAttribute("aria-label")).toContain("75% (4 checks)");
 });
 
 it("an hour of a day pressed is the share of its checks held, naming who held it at the hour's last check; an hour of before is its one check", async () => {
@@ -1058,7 +1081,7 @@ it("the first check after the update adds to the older days and stands over them
   await loadsEnded(board.list);
   expect([cards().length, sums()[1]]).toEqual([2, "2"]);
   const strip = blocks(cards()[0]!).map((one) => one.getAttribute("aria-label")!);
-  expect([strip.at(-1)!.includes("1 of 2 checks won"), strip.at(-2)!.includes("60%"), strip.at(-3)!.includes("80%")]).toEqual([true, true, true]);
+  expect([strip.at(-1)!.includes("50% (2 checks)"), strip.at(-2)!.includes("60%"), strip.at(-3)!.includes("80%")]).toEqual([true, true, true]);
 });
 
 it("older days stand under the store they were of, as 0.9.0 drew them, and with the new lines of the same store, whatever word those name it by", async () => {
@@ -1110,7 +1133,7 @@ it("a listing that left the store before the update stays out: its older checks,
   const left = (): HTMLElement => cards().find((one) => one.textContent!.includes("LEFT"))!;
   const says = (): unknown[] => [sums()[1], sums()[2], rows(".bb-sum"), left().classList.contains("bb-gone")];
   expect(says()).toEqual(["1", "0", [], true]);
-  expect(blocks(left()).at(-10)!.getAttribute("aria-label")).toContain("1 of 1 check won");
+  expect(blocks(left()).at(-10)!.getAttribute("aria-label")).toContain("100% (1 check)");
   blocks(left()).at(-10)!.click();
   await settle();
   expect(says()).toEqual(["1", "0", [], true]);
@@ -1187,7 +1210,10 @@ it("two stores of one listing in one marketplace, from 0.9.0: drawn as 0.9.0 dre
     return shown;
   };
   const before = await by090(draw), after = await draw();
-  expect(after).toEqual(before);
+  // The one thing said another way since: a day of the guard's own checks.
+  const now = JSON.parse(JSON.stringify(before).replace(/(\d+) of (\d+) (checks?) won/g, (_, won, made, word) => `${Math.round((won / made) * 100)}% (${made} ${word})`)) as unknown;
+  expect(now).not.toEqual(before);
+  expect(JSON.parse(JSON.stringify(after))).toEqual(now);
   expect(JSON.stringify(after)).toContain("North lost");
 });
 
@@ -1236,7 +1262,7 @@ it("a line that is no fact, as a check cut off leaves, is passed over, and the f
   own.files[file!] = `null\n[1]\n{"at":5,"asin":"B000000009"}\n${own.files[file!]}{"at":"${checkKey(atMinute(0, 0, 3))}","marketplace":"${US}","as`;
   open(own);
   await settle();
-  expect([cards().length, blocks(cards()[0]!).at(-1)!.getAttribute("aria-label")!.includes("1 of 1 check won")]).toEqual([1, true]);
+  expect([cards().length, blocks(cards()[0]!).at(-1)!.getAttribute("aria-label")!.includes("100% (1 check)")]).toEqual([1, true]);
 });
 
 it("where the board's window has no message box, the start is drawn without 开始; a board that does not say so keeps it", async () => {
@@ -1257,10 +1283,10 @@ it("a day before today with checks and no figure of Amazon's is drawn by its che
   await settle();
   const strip = blocks(cards()[0]!);
   const [yesterday, before, neither] = [strip.at(-2)!, strip.at(-3)!, strip.at(-4)!];
-  expect([yesterday.dataset["v"], yesterday.getAttribute("aria-label")!.includes("3 次检查中赢得 2 次")]).toEqual(["part", true]);
+  expect([yesterday.dataset["v"], yesterday.getAttribute("aria-label")!.includes("67%（3 次检查）")]).toEqual(["part", true]);
   expect(yesterday.getAttribute("style")).toMatch(/--t:/);
-  expect([before.dataset["v"], before.getAttribute("aria-label")!.includes("次检查中")]).toEqual(["full", false]);
-  expect([neither.dataset["v"], neither.getAttribute("aria-label")!.includes("次检查中")]).toEqual(["none", false]);
+  expect([before.dataset["v"], before.getAttribute("aria-label")!.includes("次检查")]).toEqual(["full", false]);
+  expect([neither.dataset["v"], neither.getAttribute("aria-label")!.includes("次检查")]).toEqual(["none", false]);
 });
 
 it("a checked day before today moves neither the listing's figure nor the board's card: those are Amazon's figures alone", async () => {
@@ -1271,7 +1297,7 @@ it("a checked day before today moves neither the listing's figure nor the board'
   expect(cards()[0]!.querySelector(".bb-pct")!.textContent).toBe("90%");
   const total = [...document.querySelectorAll<HTMLElement>(".bb-total .bb-block")];
   expect(total.length).toBeGreaterThan(0);
-  expect([total.at(-2)!.dataset["v"], total.at(-2)!.getAttribute("aria-label")!.includes("checks won")]).toEqual(["none", false]);
+  expect([total.at(-2)!.dataset["v"], total.at(-2)!.getAttribute("aria-label")!.includes("check")]).toEqual(["none", false]);
 });
 
 /** A problem's card as the helper writes it in the Inbox, in cx-board-tasks' form. */
