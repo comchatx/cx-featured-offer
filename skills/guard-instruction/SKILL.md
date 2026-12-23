@@ -11,7 +11,7 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 - One listing's own terms are in `/tenant/listings/<ASIN>/featured-offer.md`.
 - What the seller says of the guard is written there in their words, and changed when they change it.
 - A line that names listings, marketplaces or stores holds for those.
-- A floor is kept in the seller's words. Where they allow price changes, a check also writes it as Amazon's own minimum price; where they do not, nothing at Amazon holds it.
+- A floor is kept in the seller's words. Where they allow price changes, a check also writes it as Amazon's own minimum price; where they do not, the guard leaves Amazon's minimum price alone.
 
 ## A guard
 
