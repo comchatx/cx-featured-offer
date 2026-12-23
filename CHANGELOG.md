@@ -1,11 +1,12 @@
 # Changelog
 
-## 0.10.0-next.0
+## 0.10.0-next.1
 
 - The Buy Box helper is told what the guard is for, whose words hold and what is news to the seller, and how it looks and what it does first are its own. The script that wrote its checks is gone.
 - Where nothing changed since the last check, there is no card and no message. This needs cx Helpers 0.22.0 or later, whose helper keeps one conversation.
 - The Buy Box page reads a check as a line of the day's file, `buy-box/<YYYY-MM-DD>.jsonl`, and Amazon's daily figure as a line of the month's, `buy-box/shares/<YYYY-MM>.jsonl`, which the helper writes with any tool. The page reads the files of 0.9.0 and before as well, where they stand, so the days before the update are as they were. A later release stops reading them, and a problem settled before 0.10.0 then loses its line of what cx did.
 - Every check leaves its lines, one that found nothing changed too.
+- The skill says that a line's time is when Amazon answered, and that a call with no answer saves no reply, so the newest one saved is an earlier check's.
 - The skill says again that a day's share is in the report of that day alone, and that a problem cx settled carries `doneAt`. The holder in its example line is a place to fill.
 - A day whose checks the page has not read shows its share and no 正常 / Operational; opened, it is read and says what its checks found.
 - An hour of a day says what its checks found: held, lost or not checked. In 0.9.0 an hour lost with no card said 正常 / Operational, and an hour when nobody held the Buy Box said 暂无数据 / No data.
