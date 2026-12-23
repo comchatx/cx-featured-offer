@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.0
+## 0.10.0-next.0
 
 - The Buy Box helper is told what the guard is for, whose words hold and what is news to the seller, and how it looks and what it does first are its own. The script that wrote its checks is gone.
 - Where nothing changed since the last check, there is no card and no message. This needs cx Helpers 0.22.0 or later, whose helper keeps one conversation.
