@@ -27,7 +27,7 @@ it("Sales and Traffic: a share is of page views, as Amazon's schema says, and a 
   says("`buyBoxPercentage` is a share of page views, not of time.");
   expect(report["byAsin"]).toEqual({ type: "array", items: { $ref: "#/definitions/SalesAndTrafficByAsin" } });
   says("A report over several days gives a listing one figure for them all, so a day's share is in the report of that day alone.");
-  says("A report without the listing's row leaves its share `null`, not zero.");
+  says("When a report lacks the listing's row, a day more than three days old is written `null`, not zero, and is not asked for again; a newer day is left out and asked for again.");
 });
 
 it("the offers replies: the winner flag is optional and two offers may win, as Pricing v0 says", () => {

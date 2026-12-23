@@ -46,6 +46,6 @@ These files are the guard's own record, and each check adds its lines, also one 
 
 ## Amazon's replies
 
-- `buyBoxPercentage` is a share of page views, not of time. A report over several days gives a listing one figure for them all, so a day's share is in the report of that day alone. A report without the listing's row leaves its share `null`, not zero.
+- `buyBoxPercentage` is a share of page views, not of time. A report over several days gives a listing one figure for them all, so a day's share is in the report of that day alone. When a report lacks the listing's row, a day more than three days old is written `null`, not zero, and is not asked for again; a newer day is left out and asked for again.
 - `IsBuyBoxWinner` may be absent, and two offers may win at once. The seller's own offer (`MyOffer`) flagged `true` holds the Buy Box.
 - A reply that lists fewer offers than it counts, and not the seller's own, does not say the seller lost.
