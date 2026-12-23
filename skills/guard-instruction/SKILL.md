@@ -25,7 +25,7 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 
 ## What the Buy Box page reads
 
-These files are the guard's own record, and each check adds its lines, also one that found nothing changed. Each listing's line is written by itself as soon as Amazon has answered for it, before its cause, any change, the minimum price or an earlier day, and a loss is told then; the lines of one check need not come together. The day's file holds the earlier checks of the day too, each with its own answer.
+These files are the guard's own record, and each check adds its lines, also one that found nothing changed. Each listing's line is written by itself as soon as Amazon has answered for it, before its cause, any change or the minimum price, and a loss is told then; the lines of one check need not come together. The day's file holds the earlier checks of the day too, each with its own answer.
 
 - `buy-box/<YYYY-MM-DD>.jsonl` on the seller's board, the day in UTC, a line for each listing of each check:
 
@@ -39,13 +39,13 @@ These files are the guard's own record, and each check adds its lines, also one 
 
   {"day":"2026-12-20","marketplace":"ATVPDKIKX0DER","asin":"B000000000","share":96.4}
 
-- The page shows up to 90 days, and a check fetches the ones it still lacks, newest first, as many as Amazon's rate allows; the next checks go on from there. Amazon has each day's share for two years back, in a report for each day and marketplace, and takes three requests for them in five minutes.
+- The page shows up to 90 days. After each check the guard's own program fetches the ones it still lacks and writes their lines in `shares/`; a check does neither. Amazon has each day's share for two years back, in a report for each day and marketplace, and takes three requests for them in five minutes.
 
 - Where the seller has several stores, `store` stands on each line, and `storeName`, Amazon's name for it.
 - The `.json` files in `buy-box/` and `buy-box/checks/` hold the days before this form, and what was done about problems settled then. The page reads them too.
 
 ## Amazon's replies
 
-- `buyBoxPercentage` is a share of page views, not of time. A report over several days gives a listing one figure for them all, so a day's share is in the report of that day alone. When a report lacks the listing's row, a day more than three days old is written `null`, not zero, and is not asked for again; a newer day is left out and asked for again.
+- `buyBoxPercentage` is a share of page views, not of time. A report over several days gives a listing one figure for them all, so a day's share is in the report of that day alone.
 - `IsBuyBoxWinner` may be absent, and two offers may win at once. The seller's own offer (`MyOffer`) flagged `true` holds the Buy Box.
 - A reply that lists fewer offers than it counts, and not the seller's own, does not say the seller lost.

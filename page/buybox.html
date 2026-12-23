@@ -124,6 +124,7 @@
   .bb-prob.bb-more { color: var(--quiet); }
   .bb-prob.bb-more:hover:not(:disabled) { color: var(--ink); }
   .bb-did { color: var(--ink); font-size: var(--size-caption); line-height: var(--leading-small); }
+  .bb-barred { margin: 0 0 var(--space-3); color: var(--quiet); font-size: var(--size-small); line-height: var(--leading-small); }
   .bb-under { color: var(--quiet); font-size: var(--size-caption); line-height: var(--leading-small); }
   .bb-when { white-space: nowrap; }
   .bb-who { display: inline-block; height: var(--size-small); aspect-ratio: 113 / 77; margin-inline-end: var(--space-2); vertical-align: -0.15em; }
@@ -193,6 +194,7 @@
     at: (how, when) => w(`${how} · ${when}`, `${when} ${how}`),                       // cx-board-tasks W.at
     more: (n) => w(`View ${n} more`, `查看其余 ${n} 项`),                             // Claude Bl9rY5tDcQ
     less: () => w("Show less", "收起"),                                               // main strings.ts, and cx-board-tasks W.less
+    barred: () => w("Brand Analytics access is missing for past days' Buy Box percentage.", "缺少亚马逊的品牌分析（Brand Analytics）权限，无法读取往日的 Buy Box 百分比。"),
     share: () => w("Buy Box percentage", "Buy Box 百分比"),                            // the sheet's figure (brief 2108 item 2)
     guarded: () => w("Guarded listings", "守护中的 listing"),                          // the sheet's figure (brief 2108 item 2)
     todo: () => w("To do", "待处理"),                                                 // the sheet's figure (brief 2108 item 2)
@@ -278,6 +280,7 @@
     for (const line of raw.split("\n")) {
       let one;
       try { one = JSON.parse(line); } catch { continue; }
+      if (one?.refused !== undefined) { (found.refused ??= []).push(one); continue; }
       if (one === null || typeof one !== "object" || typeof one.marketplace !== "string" || typeof one.asin !== "string") continue;
       const store = text(one.store) ?? text(one.storeName), name = `${store === undefined ? "" : `${store}~`}${one.marketplace}-${one.asin}`;
       if (!found.has(name)) found.set(name, { asin: one.asin, market: one.marketplace, store, shares: [], checks: [] });
@@ -346,7 +349,7 @@
    * problems are drawn and no strip. `whole`: every file the strips need is read, until when the board's card's figures stand at —; `said`:
    * every problem's card is. `waits`: the listings with a problem open when the cards were last all read.
    */
-  const S = { listings: [], others: [], loaded: false, whole: false, said: false, waits: new Set(), own: new Set() };
+  const S = { listings: [], others: [], loaded: false, whole: false, said: false, waits: new Set(), own: new Set(), barred: new Set() };
   // The board answers a page's asks out at once up to a bound (the proxy's 32) and refuses past it, so this page keeps few out.
   const MOST = 16;
   let out = 0;
@@ -394,6 +397,9 @@
       for (const [card, was] of one.did ?? []) before.set(card, was);
       for (const card of one.names ?? []) owners.set(card, [...(owners.get(card) ?? []), L]);
     }
+    // Whether Amazon refuses a store's past days for want of the role: what the last line of its region says.
+    const refusals = new Map(files.flatMap(([, { value }]) => value.refused ?? []).sort((a, b) => (a.at < b.at ? -1 : 1)).map((one) => [`${one.region} ${one.store ?? one.storeName}`, one]));
+    S.barred = new Set([...refusals.values()].filter((one) => typeof one.refused === "string").map((one) => one.store ?? one.storeName));
     const lined = new Set(byName.keys()), on = inboxOn() && inbox !== undefined;
     // The Inbox's list holds the board's newest 2,000 files: a card past them is not drawn.
     for (const file of on ? inbox.keys() : []) {
@@ -1002,8 +1008,10 @@
       for (const [listings, pct, said, whole = true] of pcts) { const v = spanMean(listings, span); pct.textContent = v === undefined || !whole ? "—" : `${v}%`; said?.(); }
     } });
     made.push(total);
+    const barred = () => h("p", { class: "bb-barred" }, W.barred());
     const sum = h("section", { class: "entry bb-sum", "aria-label": "Buy Box" },
       h("dl", { class: "bp-figures" }, figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole && all.length > 0 ? String(all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.said ? String(openOnes.length) : "—"))),
+      !many && S.barred.size > 0 ? barred() : undefined,
       total.card,
       openOnes.length ? rowsInPlace(openOnes, ({ problem, L }) => line(problem, whereOf(L)), "sum") : undefined);
 
@@ -1041,7 +1049,7 @@
           toggle.setAttribute("aria-expanded", String(opening));
           if (opening) { opened.add(`store:${store.key}`); fill(); } else opened.delete(`store:${store.key}`);
         });
-        section.append(h("div", { class: "bb-store" }, h("h2", { class: "bb-fold-head" }, toggle), box));
+        section.append(h("div", { class: "bb-store" }, h("h2", { class: "bb-fold-head" }, toggle), S.barred.has(store.key) ? barred() : undefined, box));
         if (isOpen) { filled = true; cards(store.listings, market, box); }
       }
       parts.push(section);
