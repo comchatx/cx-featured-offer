@@ -486,27 +486,26 @@ it("past three open problems, the board's card's 查看其余 opens the rest in 
   expect(sumLines()).toHaveLength(6);
 });
 
-it("收起 / Show less folds each list back to its three rows, the keyboard on 查看其余 where the press stood in view; a redraw keeps it folded, and it opens again", async () => {
+it("收起 / Show less folds each list back to its three rows, the keyboard on 查看其余, which asks to be in view; a redraw keeps it folded, and it opens again", async () => {
   const problems = (done: boolean) => [1, 2, 3, 4, 5].map((n) => ({ at: day(n + (done ? 10 : 0), 9), level: 2, title: `P${n}`, ...(done ? { done: "read", doneAt: day(n + 10, 10) } : {}) }));
   const { tell } = open(boardOf([listing("B000000001", US, { problems: [...problems(false), ...problems(true)] })]));
   await settle();
-  const by = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+  const asked: unknown[] = [];
+  vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement, how) { asked.push([this, how]); });
   onTestFinished(() => { vi.restoreAllMocks(); });
-  // Each row 40 px high, the press under the last.
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) { const row = this.closest("li"); return { top: row === null ? 0 : [...row.parentElement!.children].indexOf(row) * 40 } as DOMRect; });
   for (const box of [".bb-sum", ".bb-done"]) {
     const lines = (): string[] => [...document.querySelectorAll(`${box} .bb-lines > li`)].map((one) => one.textContent!), press = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>(`${box} .bb-more`)!;
     press().click();
     expect([lines().length, press().textContent], box).toEqual([6, "Show less"]);
     press().click();
-    expect([lines().length, press().textContent, document.activeElement === press(), by.mock.calls.at(-1)], box).toEqual([4, "View 2 more", true, [0, -80]]);
+    expect([lines().length, press().textContent, document.activeElement === press(), asked.at(-1)], box).toEqual([4, "View 2 more", true, [press(), { block: "nearest" }]]);
     tell("files");
     await settle();
     expect(lines().length, box).toBe(4);
     press().click();
     expect(lines().length, box).toBe(6);
   }
-  expect(by).toHaveBeenCalledTimes(2);
+  expect(asked).toHaveLength(2);
 });
 
 const doneLines = (): string[] => [...document.querySelectorAll(".bb-done .bb-lines > li")].map((one) => one.textContent!);

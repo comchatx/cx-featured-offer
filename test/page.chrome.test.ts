@@ -63,6 +63,12 @@ const WORLDS: Record<string, () => Files> = {
     return files;
   },
   empty: () => new Map(),
+  /** Many open problems over many listings: folding the first moves everything under it far. */
+  many: () => {
+    const files: Files = new Map();
+    for (let n = 10; n < 50; n += 1) listing(files, `B0EXAMPL${n}`, US, `SKU-${n}`, n < 35 ? { problems: [{ at: day(0, 7), level: 2, title: `SKU-${n} lost the Buy Box` }] } : {});
+    return files;
+  },
   /** Two stores whose Amazon names read the same: each head adds its own listings' marketplaces. */
   same: () => {
     const files: Files = new Map();
@@ -126,12 +132,31 @@ const bridge = (locale: string, theme: "light" | "dark") => `<script>
 })();
 </script><style>:root { ${Object.entries(THEME[theme]).map(([name, value]) => `${name}: ${value};`).join(" ")} } body { margin: 0; padding: 16px; background: var(--ground); color: var(--ink); }</style><style>${kitCss}</style><script>${kitJs}</script>${parts}`;
 
+/** The board as a page meets it: its own column scrolls, over a frame of another site as tall as its page. `press` is where the open problems' fold stands. */
+const BOARD = `<!doctype html><style>body { margin: 0 } #board { height: 700px; overflow-y: auto } iframe { display: block; width: 100%; height: 600px; border: 0 }</style>
+<div id="board"><iframe sandbox="allow-scripts allow-same-origin" src="PAGE"></iframe></div><script>
+  const frame = document.querySelector("iframe");
+  let answer;
+  addEventListener("message", ({ data }) => { if (data.height) frame.style.height = data.height + "px"; else answer?.(data.press); });
+  window.press = () => Promise.race([new Promise((done) => setTimeout(done, 500)), new Promise((done) => { answer = done; frame.contentWindow.postMessage("press", "*"); })])
+    .then((one) => one && { ...one, y: one.y + frame.getBoundingClientRect().top });
+</script>`;
+const FRAMED = `<script>
+  new ResizeObserver(() => parent.postMessage({ height: Math.ceil(document.documentElement.getBoundingClientRect().height) }, "*")).observe(document.documentElement);
+  addEventListener("message", ({ data }) => { if (data !== "press") return; const one = document.querySelector(".bb-sum .bb-more"), at = one?.getBoundingClientRect();
+    parent.postMessage({ press: at && { x: at.left + 20, y: at.top, height: at.height, words: one.textContent, focus: document.activeElement === one } }, "*"); });
+</script>`;
+
 let server: Server;
 let address = "";
 async function served(request: IncomingMessage, response: ServerResponse, html: string): Promise<void> {
   const url = new URL(request.url ?? "/", "http://production.invalid");
+  if (url.pathname === "/board") {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(BOARD.replace("PAGE", `http://localhost:${(server.address() as { port: number }).port}/?framed`));
+    return;
+  }
   if (url.pathname === "/") {
-    const page = html.replace('<body class="kit">', `<body class="kit">${url.searchParams.has("measure") ? MEASURE : ""}${bridge(url.searchParams.get("lang") ?? "en", url.searchParams.get("theme") === "dark" ? "dark" : "light")}`);
+    const page = html.replace('<body class="kit">', `<body class="kit">${url.searchParams.has("framed") ? FRAMED : ""}`).replace('<body class="kit">', `<body class="kit">${url.searchParams.has("measure") ? MEASURE : ""}${bridge(url.searchParams.get("lang") ?? "en", url.searchParams.get("theme") === "dark" ? "dark" : "light")}`);
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page);
     return;
   }
@@ -228,6 +253,31 @@ it.skipIf(at === undefined || !process.env["STILLS_DIR"])("today's bar, a still:
   } finally { await browser.close(); }
 }, 60_000);
 
+it.skipIf(at === undefined)("in the board's frame, 「收起」 pressed far down a long list is in view after it, the keyboard on it", async () => {
+  type Press = { x: number; y: number; height: number; words: string; focus: boolean };
+  box.listMs = 0; box.readMs = 0; box.listFails = false; box.helpers = new Map(); box.files = WORLDS["many"]!();
+  const browser = await chrome(at!, 390, 700);
+  try {
+    await browser.open(`${address}board`);
+    const press = async (): Promise<Press> => { for (let n = 0; n < 40; n += 1) { const one = await browser.evaluate<Press | null>("press()"); if (one) return one; await pause(250); } throw new Error("the page in the frame does not answer"); };
+    /** The fold brought to `y` in the board's view, and pressed there as a person does. */
+    const pressAt = async (y: number): Promise<Press> => {
+      await browser.evaluate(`void (document.getElementById("board").scrollTop += ${(await press()).y - y})`);
+      await pause(200);
+      const one = await press();
+      expect(Math.abs(one.y - y)).toBeLessThan(2);
+      await browser.press(one.x, one.y + one.height / 2);
+      await pause(400);
+      return press();
+    };
+    for (const y of [600, 100]) {
+      expect((await pressAt(300)).words, `${y}`).toBe("Show less");
+      const after = await pressAt(y);
+      expect([after.words, after.focus, after.y > -1 && after.y + after.height < 701], `${y}: at ${after.y}`).toEqual(["View 22 more", true, true]);
+    }
+  } finally { await browser.close(); }
+}, 60_000);
+
 /** The board's widths: its first, the narrowest it is dragged to, a phone, and 全屏. */
 const WIDTHS = [384, 288, 390, 1031] as const;
 
@@ -270,11 +320,11 @@ it.skipIf(at === undefined)("every state at the board's widths, zh and en, light
           if (world === "stores") {
             await browser.evaluate(`document.querySelector(".bb-fold").click(); document.querySelector(".bb-sum .bb-more")?.click(); document.querySelector(".bb-done .bb-more").click();`);
             await pause(300);
-            // 「收起」 folds 已处理 with its press where it was in view, as far as the page can scroll; then it is opened again.
-            const folded = await browser.evaluate<{ rows: number[]; moved: number; focus: boolean }>(`(() => { const press = () => document.querySelector(".bb-done .bb-more"), rows = () => document.querySelectorAll(".bb-done .bb-lines > li").length, open = rows();
-              press().scrollIntoView({ block: "end" }); const top = press().getBoundingClientRect().top; press().click();
-              const got = { rows: [open, rows()], moved: window.scrollY === 0 ? 0 : Math.abs(press().getBoundingClientRect().top - top), focus: document.activeElement === press() }; press().click(); return got; })()`);
-            expect([folded.rows[0]! > 4, folded.rows[1], folded.moved < 2, folded.focus], `${width} ${lang} ${theme}`).toEqual([true, 4, true, true]);
+            // 「收起」 folds 已处理 with its press in view; then it is opened again.
+            const folded = await browser.evaluate<{ rows: number[]; seen: boolean; focus: boolean }>(`(() => { const press = () => document.querySelector(".bb-done .bb-more"), rows = () => document.querySelectorAll(".bb-done .bb-lines > li").length, open = rows();
+              press().scrollIntoView({ block: "end" }); press().click(); const at = press().getBoundingClientRect();
+              const got = { rows: [open, rows()], seen: at.top > -1 && at.bottom < innerHeight + 1, focus: document.activeElement === press() }; press().click(); return got; })()`);
+            expect([folded.rows[0]! > 4, folded.rows[1], folded.seen, folded.focus], `${width} ${lang} ${theme}`).toEqual([true, 4, true, true]);
             const opened = await browser.evaluate<Drawn>(DRAWN);
             expect(opened.cards).toBeGreaterThan(0);
             expect(opened.wide, `${world} opened ${width} ${lang} ${theme}`).toBe(false);
