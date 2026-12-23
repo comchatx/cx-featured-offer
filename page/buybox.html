@@ -840,22 +840,21 @@
   const SHOWN = 3;
   /**
    * Rows, three of them and then 「查看其余 N 项」, which opens the rest in place with the keyboard on the first row that was hidden, as the
-   * 指令 fold on the helper's card does. 「收起」 then stands in its place and folds them, the keyboard on the press, which stays where it was in
-   * view as far as the page can scroll.
+   * 指令 fold on the helper's card does. 「收起」 then stands in its place and folds them, the keyboard on the press, which is brought into
+   * view: the board scrolls, not this page, whose frame is as tall as it is, and only an element's own ask reaches the board.
    */
   function rowsInPlace(items, row, name) {
     const list = h("ul", { class: "bb-lines" });
     const fill = () => {
       const all = opened.has(name);
       list.replaceChildren(...(all ? items : items.slice(0, SHOWN)).map(row));
-      if (items.length > SHOWN) list.append(h("li", {}, h("button", { type: "button", class: "bb-prob bb-more", onclick: (event) => {
-        const { top } = event.currentTarget.getBoundingClientRect();
+      if (items.length > SHOWN) list.append(h("li", {}, h("button", { type: "button", class: "bb-prob bb-more", onclick: () => {
         if (all) opened.delete(name); else opened.add(name);
         fill();
         if (!all) { list.children[SHOWN].querySelector("button").focus(); return; }
         const press = list.lastElementChild.querySelector("button");
         press.focus({ preventScroll: true });
-        window.scrollBy(0, press.getBoundingClientRect().top - top);
+        press.scrollIntoView({ block: "nearest" });
       } }, h("span", { class: "bb-line-words" }, all ? W.less() : W.more(items.length - SHOWN)))));
     };
     fill();
