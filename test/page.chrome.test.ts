@@ -271,7 +271,7 @@ it.skipIf(at === undefined)("in the board's frame, 「收起」 pressed far down
       return press();
     };
     for (const y of [600, 100]) {
-      expect((await pressAt(300)).words, `${y}`).toBe("Show less");
+      expect((await pressAt(200)).words, `${y}`).toBe("Show less");
       const after = await pressAt(y);
       expect([after.words, after.focus, after.y > -1 && after.y + after.height < 701], `${y}: at ${after.y}`).toEqual(["View 22 more", true, true]);
     }
