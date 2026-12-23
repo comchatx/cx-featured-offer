@@ -14,7 +14,7 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 
 ## A guard
 
-- A guard is a scheduled task whose first line is `helper: buy-box`; the lines after it name what it guards: ASINs with their marketplaces, or a whole store.
+- A guard is a scheduled task whose first line is `helper: buy-box`; the lines after it name what it guards: ASINs with their marketplaces, or a whole store, as it lists at each check: listings come and go.
 
 ## A problem
 
@@ -31,7 +31,7 @@ These files are the guard's own record, and each check adds its lines, also one 
 
   {"at":"2026-12-22T08:17:00Z","marketplace":"ATVPDKIKX0DER","asin":"B000000000","sku":"KETTLE-1","won":false,"by":"<who holds the Buy Box, the seller id or name Amazon gives; with nobody, or nobody known, the line has no by>"}
 
-- `won` is the check's finding. In place of `won`, `failed` says why there is no finding, and `gone: true` that the listing is no longer in the store.
+- `won` is what Amazon answered in this check. Without an answer from this check, whatever an earlier reply says, `failed` stands in place of `won` and says why; `gone: true`, that the listing is no longer in the store.
 - `buy-box/shares/<YYYY-MM>.jsonl`, the day's month, a line for each day's share of a listing, Amazon's `buyBoxPercentage` for that one day:
 
   {"day":"2026-12-20","marketplace":"ATVPDKIKX0DER","asin":"B000000000","share":96.4}
@@ -41,6 +41,7 @@ These files are the guard's own record, and each check adds its lines, also one 
 
 ## Amazon's replies
 
+- `cx raw` names the file of its own reply. The folder also keeps earlier ones, by the UTC day, and its newest can be an old one.
 - `buyBoxPercentage` is a share of page views, not of time. A report over several days gives a listing one figure for them all, so a day's share is in the report of that day alone. A report without the listing's row leaves its share unknown, not zero.
 - `IsBuyBoxWinner` may be absent, and two offers may win at once. The seller's own offer (`MyOffer`) flagged `true` holds the Buy Box.
 - A reply that lists fewer offers than it counts, and not the seller's own, does not say the seller lost.

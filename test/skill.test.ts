@@ -58,6 +58,14 @@ it("the files are the guard's own record, to which each check adds its lines, on
   expect(/"by":"([^"]*)"/.exec(skill)![1]).toMatch(/^<.*nobody.*>$/);
 });
 
+it("a finding is what Amazon answered in the check that writes it: no answer is failed, not an earlier reply's word; a whole store is what it lists now", () => {
+  says("`won` is what Amazon answered in this check. Without an answer from this check, whatever an earlier reply says, `failed` stands in place of `won` and says why;");
+  says("`cx raw` names the file of its own reply. The folder also keeps earlier ones, by the UTC day, and its newest can be an old one.");
+  says("or a whole store, as it lists at each check: listings come and go.");
+  // The helper's messages give the time, and how it reads the replies is its own.
+  expect(flat).not.toMatch(/`date|\bscripts?\b/i);
+});
+
 it("as a lint, not as the facts: the skill picks no source, orders no step and sets no rule", () => {
   expect(skill.replace(/"[^"]*"/g, "")).not.toMatch(/\b(must|should|prefer|recommend|first check|then ask|ask the seller|every \d+ (minutes|hours))\b/i);
 });
