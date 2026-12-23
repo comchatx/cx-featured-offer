@@ -48,10 +48,12 @@ it("ships one helper for pi-subagents, buy-box, named to cx, in the background, 
   expect(Object.keys(facts)).toEqual(["name", "description", "advertise", "async", "timeoutMs", "systemPromptMode", "inheritProjectContext", "inheritSkills"]);
   expect(facts).toMatchObject({ name: "buy-box", advertise: "true", async: "true", timeoutMs: "2147483647", systemPromptMode: "append", inheritProjectContext: "true", inheritSkills: "true" });
   const words = body(file).replace(/\s+/g, " ");
+  // What a check is stands here, where every request of the helper has it: a skill read once is folded away.
+  expect(words).toContain("A check is of the shop as it is now: which listings its task covers, and who holds the Buy Box of each, are what Amazon answers at this check. An earlier file, or what you remember, is not an answer. A listing this check got no answer for is written `failed`, not `won`, and is news to the seller.");
   // What the guard is for, whose words hold, and what is news; how to look and what to do first are the helper's.
   for (const said of ["When it is lost or at risk, find out why, change in the shop what the seller allows, and leave a plan for what needs the seller or Amazon.", "`helpers/agent-buy-box.md`", "`/tenant/listings/<ASIN>/featured-offer.md`", "no price goes below it.",
     "Where they say to change nothing, the seller gets the cause and a plan.", "What may cost the Buy Box later, such as stock or a shipment on its way, is a warning and is news too. How urgent a problem is follows what this seller said.", "A cause you did not find is told as not found, with what you looked at."]) expect(words).toContain(said);
-  expect(words).not.toMatch(/ask the seller|make no change|in one line|\.jsonl?\b|script|out_of_scope/);
+  expect(words).not.toMatch(/ask the seller|make no change|in one line|\.jsonl?\b|script|out_of_scope|cx raw/);
 });
 
 it("the guard's purpose stands where a model reads before it opens a file: the helper's description and its definition's first line", () => {

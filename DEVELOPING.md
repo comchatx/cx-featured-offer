@@ -4,7 +4,7 @@ What a seller reads is `README.md`, which npm and the Plugins page show. This pa
 
 A [pi](https://pi.dev) package for a [ComChatX](https://comchatx.com) box. It guards a listing's Buy Box (Amazon's Featured Offer) and holds:
 
-- `agents/buy-box.md`: the Buy Box helper. It says what the guard is for, whose words hold and what is news. How to look, what to do first and how to mend are the model's, with the skills of the plugins it uses.
+- `agents/buy-box.md`: the Buy Box helper. It says what the guard is for, what a check is, whose words hold and what is news. How to look, what to do first and how to mend are the model's, with the skills of the plugins it uses.
 - `skills/guard-instruction/SKILL.md`: where the seller's words are kept, how a guard is a scheduled task, a problem's card, the lines the page reads, and what Amazon's replies say.
 - `page/buybox.html`: the board's tab Buy Box, the folder `buy-box`. It writes nothing.
 - `prompts/featured-offer-guard.md`: the command's one sentence.
