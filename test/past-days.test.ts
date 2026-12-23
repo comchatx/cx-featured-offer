@@ -75,6 +75,14 @@ it("writes `null` for a day over three days old with no row, leaves a newer one 
   expect(w.days().slice(-3)).toEqual([day(1), day(2), day(3)]);
 });
 
+it("asks again for the days of a listing whose line came after they were asked for", async () => {
+  check("B000000001");
+  const w = world(["B000000001", "B000000002"], () => (w.calls.length === 1 ? (check("B000000002"), undefined) : undefined));
+  await w.go();
+  expect(w.days().slice(0, 6)).toEqual([day(1), day(2), day(3), day(1), day(2), day(3)]);
+  expect([shares().length, lacking(dir, START).size]).toEqual([2 * 89, 0]);
+});
+
 it("writes nothing of a report that failed or is no report, and leaves off where a whole round is refused for another cause", async () => {
   check("B000000001");
   const w = world([], () => failed());

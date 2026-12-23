@@ -70,9 +70,11 @@ function say(dir: string, { region, names }: Store, refused: string | null, now:
 
 /** Fetches one store's missing days, three at a time, until none is left to ask for or Amazon refuses. `asked`: when each was last asked for. */
 async function fill(dir: string, tree: string, id: string, amazon: Amazon, ports: Ports, asked: Map<string, number>, signal: AbortSignal): Promise<void> {
+  // By listing: one whose line came after a day was asked for has that day still to come.
+  const keys = (one: Store["missing"][number]): string[] => one.of.map(({ asin }) => `${id} ${one.marketplace} ${one.day} ${asin}`);
   while (!signal.aborted) {
     const began = ports.now(), store = lacking(dir, began).get(id);
-    const now = store?.missing.filter((one) => began - (asked.get(`${id} ${one.marketplace} ${one.day}`) ?? -REST) >= REST).slice(0, AT_ONCE) ?? [];
+    const now = store?.missing.filter((one) => keys(one).some((each) => began - (asked.get(each) ?? -REST) >= REST)).slice(0, AT_ONCE) ?? [];
     if (store === undefined || now.length === 0) return;
     const reports = now.map((one) => ({ reportType: REPORT, marketplaceIds: [one.marketplace], dataStartTime: `${one.day}T00:00:00Z`, dataEndTime: `${one.day}T23:59:59Z`, reportOptions: { dateGranularity: "DAY", asinGranularity: "CHILD" } }));
     // After a 429 this waits out a whole round, so what the seller asks for goes first.
@@ -80,7 +82,7 @@ async function fill(dir: string, tree: string, id: string, amazon: Amazon, ports
     if (signal.aborted) return;
     for (const [n, one] of ended.entries()) {
       const { day: of, marketplace, of: listings } = now[n]!;
-      if (one.state !== "failed" || one.status !== 429) asked.set(`${id} ${marketplace} ${of}`, began);
+      if (one.state !== "failed" || one.status !== 429) for (const each of keys(now[n]!)) asked.set(each, began);
       // Amazon makes no report of a day it has nothing for.
       let rows: unknown = one.state === "cancelled" ? [] : undefined;
       if (one.state === "done") try { rows = (JSON.parse(read(join(tree, one.file))) as Line)["salesAndTrafficByAsin"]; } catch { /* no report: nothing is known of the day */ }
@@ -91,7 +93,7 @@ async function fill(dir: string, tree: string, id: string, amazon: Amazon, ports
     }
     const refused = ended.find((one) => one.state === "failed" && one.status === 403);
     if (refused?.state === "failed") {
-      for (const one of now) asked.delete(`${id} ${one.marketplace} ${one.day}`);
+      for (const each of now.flatMap(keys)) asked.delete(each);
       say(dir, store, await roleMissing(amazon, ports, store, signal) ? refused.words.slice(0, 300) : null, ports.now());
       return;
     }
