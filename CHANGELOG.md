@@ -3,9 +3,10 @@
 ## 0.10.1
 
 - A day of the guard's own checks is headed by its percentage, with the number of checks in brackets: 「12 月 22 日 · 100%（6 次检查）」 / "Dec 22 · 100% (6 checks)", where it read 「6 次检查中赢得 6 次」 / "6 of 6 checks won". An hour with nobody's name says it the same way. Amazon's figure takes the place once it comes, without brackets. A day with one check lost never says 100%.
-- The skill says that the page shows up to 90 days, and how Amazon gives the days before the guard was set up, so the helper can fill them.
-- The skill says that each listing's line stands, and a loss is told, as soon as Amazon has answered for that listing, so one without an answer need not keep the others waiting. The helper is told that `failed` means no answer so far.
-- The helper is told that a floor the seller gave stands in Amazon's own minimum price too, where the listing has one and the seller allows price changes, and that the seller hears what follows from it. How Amazon keeps it is in cx-amazon-sp-api 0.1.27.
+- The skill says that a check fetches the days the page still lacks, of up to 90, newest first, as many as Amazon's rate allows, and how Amazon gives them. A day whose report has no row for a listing is kept as `null`, so no check asks for it again; the page draws nothing for it.
+- The skill says that each listing's line is written, and a loss told, as soon as Amazon has answered for that listing, before its cause, any change or an earlier day, so nothing keeps it waiting. The helper is told that the asking is complete when each listing has its line, answered or `failed`.
+- The helper is told that where the seller gave a floor and allows price changes, the floor is also written as Amazon's own minimum price, on every listing it covers and also when nothing is lost, and that the seller hears so once. How Amazon keeps it is in cx-amazon-sp-api 0.1.27.
+- The helper is told of Amazon's featured offer expected price, and that going down to a floor above it will most likely not win the Buy Box back. Its path is in cx-amazon-sp-api 0.1.27.
 - A listing whose latest check got no answer has no ✓ and is not called 正常 / Operational, nor is its store or that day on its account, until a check is answered. It kept them from the check before.
 - What Keepa says of a past time is kept and shown as Keepa's, never as a check of the guard's own.
 - An hour that another offer of the seller's own won says 「你的另一个报价」 / "Another offer of yours", where it gave the seller's own code.

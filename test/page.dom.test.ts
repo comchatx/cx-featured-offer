@@ -152,6 +152,20 @@ it("the page draws no head of its own: no last check's time and no 编辑, with 
   }
 });
 
+it("a day whose share is `null`, for which Amazon has no figure, is drawn as no data and counts in no mean; a figure that comes later takes its place", async () => {
+  const L = listing("B000000001", US, { shares: { 1: 80, 2: 60 } });
+  const [file] = Object.keys(L.lines).filter((name) => name === `shares/${dateKey(day(2)).slice(0, 7)}.jsonl`), of = { marketplace: US, asin: "B000000001", day: dateKey(day(2)) };
+  L.lines[file!] = [{ ...of, share: null }, ...L.lines[file!]!.filter((line) => (line as { day: string }).day !== of.day)];
+  open(boardOf([L]));
+  await settle();
+  expect([blocks(cards()[0]!).at(-3)!.getAttribute("data-v"), cards()[0]!.querySelector(".bb-pct")!.textContent]).toEqual(["none", "80%"]);
+  document.body.replaceChildren();
+  L.lines[file!]!.push({ ...of, share: 60 });
+  open(boardOf([L]));
+  await settle();
+  expect([blocks(cards()[0]!).at(-3)!.getAttribute("data-v"), cards()[0]!.querySelector(".bb-pct")!.textContent]).toEqual(["part", "70%"]);
+});
+
 it("draws each day's foot from the problems' cards in the Inbox: the worst kind still open decides, purple only where every problem is handled; each card is read once, and none at a press", async () => {
   const L = listing("B000000001", US, { sku: "SKU-ONE", shares: { 1: 81.5, 2: 100, 3: 40 }, problems: [
     { at: day(1, 9), level: 2, title: "Warning yesterday" }, { at: day(1, 10), level: 3, title: "Urgent yesterday" },
