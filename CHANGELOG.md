@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.10.0-next.0
+
+- The Buy Box helper is told what the guard is for, whose words hold and what is news to the seller, and how it looks and what it does first are its own. The script that wrote its checks is gone.
+- Where nothing changed since the last check, there is no card and no message. This needs cx Helpers 0.22.0 or later, whose helper keeps one conversation.
+- The Buy Box page reads a check as a line of the day's file, `buy-box/<YYYY-MM-DD>.jsonl`, and Amazon's daily figure as a line of the month's, `buy-box/shares/<YYYY-MM>.jsonl`, which the helper writes with any tool. The page reads the files of 0.9.0 and before as well, where they stand, so the days before the update are as they were. A later release stops reading them, and a problem settled before 0.10.0 then loses its line of what cx did.
+- Every check leaves its lines, one that found nothing changed too.
+- The skill says again that a day's share is in the report of that day alone, and that a problem cx settled carries `doneAt`. The holder in its example line is a place to fill.
+- A day whose checks the page has not read shows its share and no 正常 / Operational; opened, it is read and says what its checks found.
+- An hour of a day says what its checks found: held, lost or not checked. In 0.9.0 an hour lost with no card said 正常 / Operational, and an hour when nobody held the Buy Box said 暂无数据 / No data.
+- A day the seller opened stays open when a file changes.
+- A list opened by 「查看其余 N 项」 / View N more ends in 「收起」 / Show less, which folds it again.
+- Switching the Inbox off or on shows on an open page without a reload.
+- The page reads sixteen files at once, eight before. The listings keep their places while the problems' cards are read, and take their order once, when all are.
+- When an open card goes from the Inbox and its listing's store is folded, the keyboard goes to that store's head. It went to the first store's.
+- A helper's background command can be stopped from this page.
+- What moved the tab's folder of before 0.3.3 and put `from` on older cards is gone.
+
 ## 0.9.0
 
 - The Buy Box page takes a problem's title, how urgent it is and whether it is done from its card in the Inbox, and reads the card again when it changes: a card marked done or given another urgency in the Inbox shows so on the page at once. It took them from a copy in the guard's own file, which a check brought up to date.

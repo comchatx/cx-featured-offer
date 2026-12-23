@@ -1,7 +1,5 @@
 // @vitest-environment happy-dom
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 
@@ -11,8 +9,10 @@ const PAGE = readFileSync(join(ROOT, "page", "buybox.html"), "utf8");
 const KIT = readFileSync(join(ROOT, "node_modules", "@comchatx", "cx-board", "kit", "kit.js"), "utf8");
 /** The parts' modules the board puts in the page before its own script, of the pinned packages: cx-schedule's rows and cx Helpers' card. */
 const PARTS = [["cx-schedule", "task-row.js"], ["cx-subagents", "helper-card.js"]].map(([name, file]) => readFileSync(join(ROOT, "node_modules", "@comchatx", name!, "page", file!), "utf8"));
-const SCRIPT = /<script>([\s\S]*)<\/script>/.exec(PAGE)![1]!;
-const BODY = /<body[^>]*>([\s\S]*?)<script>/.exec(PAGE)![1]!;
+const drawnBy = (page: string): { SCRIPT: string; BODY: string } => ({ SCRIPT: /<script>([\s\S]*)<\/script>/.exec(page)![1]!, BODY: /<body[^>]*>([\s\S]*?)<script>/.exec(page)![1]! });
+let { SCRIPT, BODY } = drawnBy(PAGE);
+/** Draws what `go` opens by the page 0.9.0 published, which goes from here with the page's reader of its files. */
+const by090 = async <T,>(go: () => Promise<T>): Promise<T> => { ({ SCRIPT, BODY } = drawnBy(readFileSync(join(ROOT, "node_modules", "cx-featured-offer-0.9.0", "page", "buybox.html"), "utf8"))); try { return await go(); } finally { ({ SCRIPT, BODY } = drawnBy(PAGE)); } };
 const US = "ATVPDKIKX0DER", CA = "A2EUQ1WTGCTBG2";
 
 /** The loads the page has ended and the draws it has made, as its element counts them. */
@@ -24,24 +24,18 @@ const loadsEnded = async (list: { mock: { calls: unknown[] } }, each?: () => voi
   do { each?.(); await new Promise((done) => setTimeout(done, 5)); } while (counts().loads === 0 || counts().loads < ownLists(list));
 };
 
-/** The board's files after a check by the package's script: `own` as they stood, `found` the check's file the helper wrote. */
-const byScript = (own: Record<string, string>, found: Record<string, unknown>): Record<string, string> => {
-  const dir = mkdtempSync(join(tmpdir(), "bb-script-"));
-  mkdirSync(join(dir, "checks"), { recursive: true });
-  for (const [file, raw] of Object.entries(own)) writeFileSync(join(dir, file), raw);
-  writeFileSync(join(dir, "checks", "found.json"), JSON.stringify(found));
-  execFileSync(process.execPath, [join(ROOT, "skills", "guard-instruction", "add-check.mjs"), join(dir, "checks", "found.json")], { encoding: "utf8" });
-  return Object.fromEntries((readdirSync(dir, { recursive: true }) as string[]).filter((one) => one.endsWith(".json")).map((one) => [one.split("\\").join("/"), readFileSync(join(dir, one), "utf8")]));
-};
-
-/** The board's asks over the page's own files and the Inbox's, as the frame answers them. */
-/** The Inbox's folder as a listing's file names it: a name of the test's, so the page is seen to take it from the file. */
-const INBOX = "inbox-of-the-file";
-/** The Inbox's cards of the problems the listings' files hold, each as the Inbox writes one. */
-const inboxOf = (own: Record<string, string>): Record<string, string> => {
-  const made: Record<string, string> = {};
-  const take = (one: { cards?: Record<string, Record<string, unknown>> }): void => { for (const [name, card] of Object.entries(one.cards ?? {})) made[name] = `---\n${["title", "level", "done", "doneAt", "did"].filter((key) => card[key] !== undefined).map((key) => `${key}: ${key === "title" || key === "did" ? JSON.stringify(card[key]) : String(card[key])}`).join("\n")}\n---\nWhy.\n`; };
-  for (const raw of Object.values(own)) { try { const held = JSON.parse(raw); if (held.listings) Object.values(held.listings).forEach((one) => take(one as never)); else take(held); } catch { /* a file the test leaves unreadable */ } }
+/** The Inbox's tab, as cx-board-tasks declares it. */
+const INBOX = "inbox";
+/** What a test says of one listing: its lines, by the file they stand in, and its problems' cards, by name. */
+type Listed = { lines: Record<string, object[]>; cards: Record<string, string> };
+type Made = { files: Record<string, string>; cards: Record<string, string> };
+/** A board: the listings' lines file by file, a line a fact, as the skill has them written, and the Inbox's cards of their problems. */
+const boardOf = (given: Listed[]): Made => {
+  const made: Made = { files: {}, cards: {} };
+  for (const one of given) {
+    for (const [file, facts] of Object.entries(one.lines)) made.files[file] = (made.files[file] ?? "") + facts.map((fact) => `${JSON.stringify(fact)}\n`).join("");
+    Object.assign(made.cards, one.cards);
+  }
   return made;
 };
 /** A file's time, another for other words. */
@@ -51,10 +45,11 @@ const CAP = 32;
 /**
  * `reach`: the board as one that lets the page reach the 帮手 tab, with that tab's files, as the platform's reach rule gives a page whose
  * package requires cx Helpers; absent, a board that names the Inbox alone. `reaches` in place of both is what the board names.
- * The Inbox holds a card for each problem of the listings given, as the listing's `cards` has it, `did` in the card, unless `inbox` holds
- * that card itself; `bare` is an Inbox that holds what `inbox` says and nothing else.
+ * The Inbox holds a card for each problem of the listings given, unless `inbox` holds that card itself; `bare` is an Inbox that holds what
+ * `inbox` says and nothing else.
  */
-function open(own: Record<string, string>, inbox: Record<string, string> = {}, locale = "en", width = 400, refuse = 0, reach?: { helpers: Record<string, string>; reaches?: unknown; wide?: boolean }, bare = false) {
+function open(given: Made | Record<string, never>, inbox: Record<string, string> = {}, locale = "en", width = 400, refuse = 0, reach?: { helpers: Record<string, string>; reaches?: unknown; wide?: boolean }, bare = false) {
+  const { files: own, cards: said } = "files" in given ? given as Made : { files: {} as Record<string, string>, cards: {} };
   document.documentElement.dataset["locale"] = locale;
   document.body.className = "kit";
   document.body.innerHTML = BODY;
@@ -68,7 +63,7 @@ function open(own: Record<string, string>, inbox: Record<string, string> = {}, l
     try { await new Promise((done) => setTimeout(done, 1)); return value(); } finally { out -= 1; }
   };
   const helpers = new Map(Object.entries(reach?.helpers ?? {}));
-  const cardsNow = (): Record<string, string> => ({ ...(bare ? {} : inboxOf(own)), ...inbox });
+  const cardsNow = (): Record<string, string> => ({ ...(bare ? {} : said), ...inbox });
   const board = {
     // `reaches: null` is a board without the reach rule, which names no `reaches` at all.
     context: { locale, ...(reach?.reaches === null ? {} : { reaches: reach === undefined ? [INBOX] : "reaches" in reach ? reach.reaches : ["helpers", INBOX] }) } as Record<string, unknown>,
@@ -77,7 +72,7 @@ function open(own: Record<string, string>, inbox: Record<string, string> = {}, l
       if (given?.tab === "helpers") return [...helpers.keys()].map((file) => ({ file, modified: 1, size: 1 }));
       if (given?.tab === INBOX) return Object.entries(cardsNow()).map(([file, raw]) => ({ file, modified: stamp(raw), size: raw.length }));
       if (refuse > 0) { refuse -= 1; throw new Error("unreadable"); }
-      return Object.keys(own).map((file) => ({ file, modified: 1, size: 1 }));
+      return Object.entries(own).map(([file, raw]) => ({ file, modified: stamp(raw), size: raw.length }));
     })),
     read: vi.fn((file: string | { tab: string; file: string }) => answer(() => {
       const text = typeof file === "string" ? own[file] : file.tab === INBOX ? cardsNow()[file.file] : file.tab === "helpers" ? helpers.get(file.file) : undefined;
@@ -114,31 +109,24 @@ const cardName = (d: Date, market: string, asin: string): string =>
 const hourKey = (d: Date): string => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}`;
 /** A check's own time as the skill now keys it: `YYYY-MM-DDTHH:MM:SSZ` in UTC. */
 const checkKey = (d: Date): string => `${hourKey(d)}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}Z`;
-/** A listing's file with its checks keyed by each check's own time, and any keys of before as given. */
-const timedListing = (checks: [Date, boolean, string][], before: [Date, boolean, string][] = []): [string, string] => {
-  const [file, raw] = listing("B000000001", US);
-  const one = JSON.parse(raw) as Record<string, unknown>;
-  one["checks"] = Object.fromEntries([...before.map(([at, won, by]) => [hourKey(at), { won, by }]), ...checks.map(([at, won, by]) => [checkKey(at), { won, by }])]);
-  return [file, JSON.stringify(one)];
-};
 const atMinute = (n: number, hour: number, minute: number): Date => { const d = day(n, hour); d.setMinutes(minute); return d; };
-type Problem = { at: Date; level: number; title: string; done?: string; doneAt?: Date; by?: string; did?: string };
-function listing(asin: string, market: string, given: { sku?: string; store?: string; shares?: Record<number, number>; problems?: Problem[]; checks?: [Date, boolean, string][]; gone?: boolean } = {}): [string, string] {
-  const problems = given.problems ?? [];
-  return [`${given.store ? `${given.store}~` : ""}${market}-${asin}.json`, JSON.stringify({
-    asin, marketplace: market, inbox: INBOX, ...(given.sku ? { sku: given.sku } : {}), ...(given.store ? { store: given.store } : {}), ...(given.gone ? { gone: true } : {}),
-    shares: Object.fromEntries(Object.entries(given.shares ?? {}).map(([n, v]) => [dateKey(day(Number(n))), v])),
-    problems: problems.map((one) => cardName(one.at, market, asin)),
-    cards: Object.fromEntries(problems.map((one) => [cardName(one.at, market, asin), { level: one.level, title: one.title, ...(one.done ? { done: one.done } : {}),
-      ...(one.doneAt ? { doneAt: one.doneAt.toISOString() } : {}), ...(one.by ? { by: one.by } : {}), ...(one.did ? { did: one.did } : {}) }])),
-    checks: Object.fromEntries((given.checks ?? []).map(([at, won, by]) => [hourKey(at), { won, by }])),
-  })];
+type Problem = { at: Date; level: number; title: string; done?: string; doneAt?: Date; did?: string };
+/** A listing's lines and cards. A check that found nothing out, at the day's start, stands for each, since a listing is there by its lines alone. */
+function listing(asin: string, marketplace: string, given: { sku?: string; store?: string; storeName?: string; shares?: Record<number, number>; problems?: Problem[]; checks?: [Date, boolean, string?][]; gone?: boolean } = {}): Listed {
+  const who = { marketplace, asin, ...(given.sku ? { sku: given.sku } : {}), ...(given.store ? { store: given.store } : {}), ...(given.storeName ? { storeName: given.storeName } : {}) };
+  const lines: Record<string, object[]> = {};
+  const put = (file: string, fact: object): void => { (lines[file] ??= []).push({ ...who, ...fact }); };
+  const check = (at: Date, found: object): void => put(`${checkKey(at).slice(0, 10)}.jsonl`, { at: checkKey(at), ...found });
+  check(day(0, 0), { failed: "no reply" });
+  for (const [at, won, by] of given.checks ?? []) check(at, { won, ...(by ? { by } : {}) });
+  if (given.gone) check(atMinute(0, 0, 1), { gone: true });
+  for (const [n, share] of Object.entries(given.shares ?? {})) put(`shares/${dateKey(day(Number(n))).slice(0, 7)}.jsonl`, { day: dateKey(day(Number(n))), share });
+  const cards = Object.fromEntries((given.problems ?? []).map((one) => [cardName(one.at, marketplace, asin),
+    `---\ntitle: ${JSON.stringify(one.title)}\nlevel: ${one.level}\n${given.store ? `store: ${JSON.stringify(given.store)}\n` : ""}${one.done ? `done: ${one.done}\n` : ""}${one.doneAt ? `doneAt: ${one.doneAt.toISOString()}\n` : ""}${one.did ? `did: ${JSON.stringify(one.did)}\n` : ""}---\nWhy.\n`]));
+  return { lines, cards };
 }
 /** The listings' cards; the strip of every listing together on the board's card is not one. */
 const cards = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>("article.bb-card")];
-/** `stores.json` as the skill writes it: each store's key, its region and Amazon's name in each marketplace. */
-const stores = (given: Record<string, [string, Record<string, string>]>): [string, string] =>
-  ["stores.json", JSON.stringify(Object.fromEntries(Object.entries(given).map(([key, [region, names]]) => [key, { region, names }])))];
 const blocks = (card: HTMLElement): HTMLButtonElement[] => [...card.querySelectorAll<HTMLButtonElement>(".bb-block")];
 const feet = (card: HTMLElement): (string | null)[] => blocks(card).map((one) => one.getAttribute("data-p"));
 /** The listing's head as drawn and heard: the state's mark before the SKU, and the heading's name for a screen reader. */
@@ -158,7 +146,7 @@ it("with no guarded listing, draws the start: 开始 puts the signed sentence in
 it("the page draws no head of its own: no last check's time and no 编辑, with the helper's card or without it", async () => {
   const L = listing("B000000001", US, { checks: [[day(1, 18), true, "Me"]] });
   for (const reach of [undefined, { helpers: Object.fromEntries([helperFile(["Check daily"])]) }]) {
-    open(Object.fromEntries([L]), {}, "zh", 400, 0, reach);
+    open(boardOf([L]), {}, "zh", 400, 0, reach);
     await settle();
     expect([document.body.textContent!.includes("上次检查"), document.body.textContent!.includes("编辑"), document.querySelector("#page > .bp-row")]).toEqual([false, false, null]);
   }
@@ -170,7 +158,7 @@ it("draws each day's foot from the problems' cards in the Inbox: the worst kind 
     { at: day(2, 9), level: 2, title: "Warning two days ago" },
     { at: day(3, 9), level: 3, title: "Handled", done: "answered" }, { at: day(3, 10), level: 2, title: "Also handled", done: "read" },
   ] });
-  const { board } = open(Object.fromEntries([L]));
+  const { board } = open(boardOf([L]));
   await settle();
   const [card] = cards();
   expect(card!.querySelector(".bb-name")!.textContent).toBe("SKU-ONE");
@@ -190,7 +178,7 @@ it("draws each day's foot from the problems' cards in the Inbox: the worst kind 
 });
 
 it("a day's card: its date over a rule, a row a problem with its mark, the Inbox's word at the right once it is over; a row opens its card in place; a quiet day says ✓ 正常; no arrow and no ×", async () => {
-  const { board } = open(Object.fromEntries([listing("B000000001", US, { shares: { 1: 80, 2: 100 }, problems: [
+  const { board } = open(boardOf([listing("B000000001", US, { shares: { 1: 80, 2: 100 }, problems: [
     { at: day(1, 9), level: 2, title: "Lost at nine" }, { at: day(1, 10), level: 3, title: "Lost at ten" }, { at: day(1, 11), level: 2, title: "Read at eleven", done: "read" },
   ] })]), {}, "en");
   const md = (d: Date): string => `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]} ${d.getDate()}`;
@@ -215,21 +203,40 @@ it("a day's card: its date over a rule, a row a problem with its mark, the Inbox
   expect(document.querySelector(".bb-tip2 .bb-icon, .bb-tip-x")).toBeNull();
 });
 
-it("a day pressed shows it by the hour in the seller's own time, each check's holder in its label and an hour with no check no data; ‹ goes back", async () => {
-  const { } = open(Object.fromEntries([listing("B000000001", US, { shares: { 1: 50 }, checks: [[day(1, 9), true, "My Store"], [day(1, 10), false, "Example Outlet"]], problems: [{ at: day(1, 10), level: 3, title: "Lost at ten" }] })]));
+it("a day pressed shows it by the hour in the seller's own time: held, lost, nobody's, or not checked; ✓ 正常 on an hour held alone; ‹ goes back", async () => {
+  const L = listing("B000000001", US, { shares: { 1: 50 }, checks: [[day(1, 9), true, "My Store"], [day(1, 10), false, "Example Outlet"], [day(1, 11), false, "Example Outlet"], [day(1, 12), false], [day(1, 14), true]], problems: [{ at: day(1, 10), level: 3, title: "Lost at ten" }] });
+  const file = `${checkKey(day(1, 13)).slice(0, 10)}.jsonl`;
+  (L.lines[file] ??= []).push({ at: checkKey(day(1, 13)), marketplace: US, asin: "B000000001", failed: "no reply" });
+  open(boardOf([L]));
   await settle();
   const card = cards()[0]!;
   blocks(card).at(-2)!.click();
   const hours = blocks(card);
   expect(hours).toHaveLength(24);
-  expect([hours[9]!.getAttribute("aria-label"), hours[10]!.getAttribute("aria-label"), hours[11]!.getAttribute("aria-label")]).toEqual(["09:00 · My Store", "10:00 · Example Outlet. Lost at ten (to do)", "11:00 · No data"]);
-  expect([hours[9]!.dataset["v"], hours[10]!.dataset["v"], hours[10]!.dataset["p"], card.querySelector(".bb-pct")!.textContent]).toEqual(["full", "part", "now", "50%"]);
+  expect(hours.slice(9, 16).map((one) => one.getAttribute("aria-label"))).toEqual(["09:00 · My Store", "10:00 · Example Outlet. Lost at ten (to do)", "11:00 · Example Outlet", "12:00 · 0 of 1 check won", "13:00 · No data", "14:00 · 1 of 1 check won", "15:00 · No data"]);
+  expect([hours[9]!.dataset["v"], hours[10]!.dataset["v"], hours[10]!.dataset["p"], hours[13]!.dataset["v"], card.querySelector(".bb-pct")!.textContent]).toEqual(["full", "part", "now", "none", "50%"]);
+  expect([9, 10, 11, 12, 13].map((n) => { hours[n]!.focus(); return dayCard().slice(2); })).toEqual([["ok Operational"], ["now Lost at ten"], [], [], []]);
   card.querySelector<HTMLButtonElement>(".bb-at button")!.click();
   expect(blocks(card)).toHaveLength(30);
 });
 
+it("a day opened stays open when the board's files change and the page draws again; ‹ closes it for good", async () => {
+  const own = boardOf([listing("B000000001", US, { shares: { 1: 50 }, checks: [[day(1, 9), true, "My Store"]] })]);
+  const { tell } = open(own);
+  await settle();
+  blocks(cards()[0]!).at(-2)!.click();
+  const file = `${checkKey(day(1, 10)).slice(0, 10)}.jsonl`;
+  own.files[file] += `${JSON.stringify({ at: checkKey(day(1, 10)), marketplace: US, asin: "B000000001", won: false, by: "Other" })}\n`;
+  await noticed(tell);
+  const card = cards()[0]!;
+  expect([blocks(card).length, blocks(card)[9]!.getAttribute("aria-label"), blocks(card)[10]!.getAttribute("aria-label"), card.querySelector(".bb-at button") !== null]).toEqual([24, "09:00 · My Store", "10:00 · Other", true]);
+  card.querySelector<HTMLButtonElement>(".bb-at button")!.click();
+  await noticed(tell);
+  expect(blocks(cards()[0]!)).toHaveLength(30);
+});
+
 it("the strip shows 15, 30, 60 or 90 days by its width, as status.claude.com does, with 15 under its thinnest bar", async () => {
-  const L = Object.fromEntries([listing("B000000001", US)]);
+  const L = boardOf([listing("B000000001", US)]);
   const seen: number[] = [];
   for (const width of [200, 400, 600, 900]) { open(L, {}, "en", width); await settle(); seen.push(blocks(cards()[0]!).length); }
   expect(seen).toEqual([15, 30, 60, 90]);
@@ -237,7 +244,7 @@ it("the strip shows 15, 30, 60 or 90 days by its width, as status.claude.com doe
 });
 
 it("a listing no longer in the store says so and lists no problem; past one marketplace, each card names its own on its line, those with a problem open first, under no group", async () => {
-  open(Object.fromEntries([
+  open(boardOf([
     listing("B000000001", US, { sku: "US-ONE" }),
     listing("B000000002", US, { sku: "US-GONE", gone: true, problems: [{ at: day(1), level: 3, title: "Old" }] }),
     listing("B000000001", CA, { sku: "CA-ONE", problems: [{ at: day(1), level: 2, title: "Lost in Canada" }] }),
@@ -249,7 +256,7 @@ it("a listing no longer in the store says so and lists no problem; past one mark
 });
 
 it("draws every one of 300 listings in three marketplaces with the board's bound on asks out at once enforced, and keeps fewer out than it", async () => {
-  const many = Object.fromEntries([US, CA, "A1AM78C64UM0Y8"].flatMap((market) => Array.from({ length: 100 }, (_, n) => listing(`B${String(n).padStart(9, "0")}`, market, { sku: `${market.slice(0, 2)}-${n}` }))));
+  const many = boardOf([US, CA, "A1AM78C64UM0Y8"].flatMap((market) => Array.from({ length: 100 }, (_, n) => listing(`B${String(n).padStart(9, "0")}`, market, { sku: `${market.slice(0, 2)}-${n}` }))));
   const { most } = open(many, {}, "en", 200);
   await vi.waitFor(() => expect(cards()).toHaveLength(300), { timeout: 20_000 });
   expect(document.querySelectorAll(".bb-group, .bb-fold")).toHaveLength(0);
@@ -265,22 +272,18 @@ const rows = (where: string): (string | undefined)[][] => [...document.querySele
 /** The board's card's three figures. */
 const sums = (): string[] => [...document.querySelectorAll(".bp-figures dd")].map((one) => one.textContent!);
 
-it("a problem's title, urgency and whether it is done are its Inbox card's, whatever the listing's file holds; a mark made in the Inbox shows at its notice, that card alone read again", async () => {
+it("a problem's title, urgency and whether it is done are its Inbox card's; a mark made in the Inbox shows at its notice, that card alone read again", async () => {
   const at = [day(1, 9), day(1, 10), day(2, 9), day(3, 9)] as const, name = (n: number): string => cardName(at[n]!, US, "B000000001");
-  const L = listing("B000000001", US, { problems: [
-    { at: at[0], level: 2, title: "Old title" }, { at: at[1], level: 3, title: "Open in the file" },
-    { at: at[2], level: 2, title: "Settled now" }, { at: at[3], level: 2, title: "Settled before", done: "read", by: "cx", did: "Price to $19.99" },
-  ] });
   const inbox: Record<string, string> = {
     [name(0)]: '---\ntitle: "The title now: \\"1\\""\nlevel: 3\n---\nWhy.\n',
     [name(1)]: '---\ntitle: \'Ticked in the seller\'\'s Inbox\'\nlevel: 3\ndone: read\ndoneAt: 2026-12-01T00:00:00.000Z\nby: "person-1"\n---\nWhy.\n',
     [name(2)]: "---\nlevel: 2\ndone: read\ndoneAt: 2026-12-02T00:00:00.000Z\ndid: Price to $18.99, held again at 09:10\n---\n# Settled now\n\nWhy.\n",
-    [name(3)]: "---\ntitle: Settled before\nlevel: 2\ndone: read\ndoneAt: 2026-11-30T00:00:00.000Z\n---\nWhy.\n",
+    "20261201-000000-something-else.md": "---\ntitle: Not the guard's\nlevel: 3\n---\n",
   };
-  const { board, tell } = open(Object.fromEntries([L]), inbox);
+  const { board, tell } = open(boardOf([listing("B000000001", US)]), inbox);
   await loadsEnded(board.list);
   expect(rows(".bb-sum")).toEqual([["now", 'The title now: "1"', undefined]]);
-  expect(rows(".bb-done")).toEqual([["done", "Settled now", "Price to $18.99, held again at 09:10"], ["done", "Ticked in the seller's Inbox", undefined], ["done", "Settled before", "Price to $19.99"]]);
+  expect(rows(".bb-done")).toEqual([["done", "Settled now", "Price to $18.99, held again at 09:10"], ["done", "Ticked in the seller's Inbox", undefined]]);
   board.read.mockClear();
   inbox[name(0)] = inbox[name(0)]!.replace("level: 3", "level: 3\ndone: read\ndoneAt: 2026-12-03T00:00:00.000Z");
   await noticed(tell);
@@ -291,7 +294,7 @@ it("a problem's title, urgency and whether it is done are its Inbox card's, what
 it("a level the seller changed in 收件箱 reaches the page at its notice, no check between; 常规 keeps the gold mark, is still open, and is heard by the Inbox's word", async () => {
   const at = day(1, 9), name = cardName(at, US, "B000000001");
   const inbox: Record<string, string> = { [name]: "---\ntitle: Lost at nine\nlevel: 3\n---\nWhy.\n" };
-  const { board, tell } = open(Object.fromEntries([listing("B000000001", US, { problems: [{ at, level: 3, title: "Lost at nine" }] })]), inbox);
+  const { board, tell } = open(boardOf([listing("B000000001", US, { problems: [{ at, level: 3, title: "Lost at nine" }] })]), inbox);
   await loadsEnded(board.list);
   const now = (): unknown[] => [feet(cards()[0]!).at(-2), head(cards()[0]!), sums()[2]];
   expect(now()).toEqual(["now", ["now", "B000000001, Very urgent"], "1"]);
@@ -310,13 +313,13 @@ it("a level the seller changed in 收件箱 reaches the page at its notice, no c
 });
 
 it("where the Inbox is off, the page says no problem and nothing in its place: no foot, no ✓ on a listing, a store or a day, and — for the counts; with the Inbox back, its cards are read", async () => {
-  const own = Object.fromEntries([stores({ na: ["na", { [US]: "Home" }], eu: ["eu", { A1PA6795UKMFR9: "Euro" }] }),
-    listing("B000000001", US, { shares: { 1: 80, 2: 90 }, problems: [{ at: day(1, 9), level: 3, title: "Lost" }, { at: day(2, 9), level: 2, title: "Done one", done: "read" }], checks: [[day(1, 18), true, "Me"]] }),
-    listing("B000000002", "A1PA6795UKMFR9", { shares: { 1: 70 } })]);
+  const own = boardOf([
+    listing("B000000001", US, { store: "na", storeName: "Home", shares: { 1: 80, 2: 90 }, problems: [{ at: day(1, 9), level: 3, title: "Lost" }, { at: day(2, 9), level: 2, title: "Done one", done: "read" }], checks: [[day(1, 18), true, "Me"]] }),
+    listing("B000000002", "A1PA6795UKMFR9", { store: "eu", storeName: "Euro", shares: { 1: 70 } })]);
   const { board, tell } = open(own, {}, "en", 400, 0, { helpers: {}, reaches: ["helpers"] });
   await loadsEnded(board.list);
   expect([sums()[1], sums()[2], rows(".bb-sum"), document.querySelector(".bb-done")!.textContent]).toEqual(["2", "—", [], "Done—"]);
-  expect([...document.querySelectorAll(".bb-fold")].map((one) => [one.getAttribute("aria-label"), one.querySelector(".bs-icon")!.getAttribute("data-k")])).toEqual([["Euro, Operational, 70%", "ok"], ["Home, 85%", null]]);
+  expect([...document.querySelectorAll(".bb-fold")].map((one) => [one.getAttribute("aria-label"), one.querySelector(".bs-icon")!.getAttribute("data-k")])).toEqual([["Euro, 70%", null], ["Home, 85%", null]]);
   document.querySelectorAll<HTMLButtonElement>(".bb-fold")[1]!.click();
   expect([feet(cards()[0]!).filter(Boolean), head(cards()[0]!)]).toEqual([[], [null, "B000000001"]]);
   blocks(cards()[0]!).at(-2)!.focus();
@@ -331,41 +334,47 @@ it("where the Inbox is off, the page says no problem and nothing in its place: n
   expect([sums()[2], rows(".bb-sum")]).toEqual(["—", []]);
 });
 
-it("a card gone from the Inbox is not counted, its day says no ✓, and its listing's and store's ✓ wait for a check after that problem that found the Buy Box held", async () => {
-  // Each: the listing's checks, the problem being yesterday's at nine, and whether the ✓ is lit.
-  for (const [checks, lit] of [[[[day(0, 0), false, "Other"]], false], [[[day(0, 0), true, "Me"]], true], [[[day(2, 9), true, "Me"]], false], [[[day(0, 0), true, "Me"], [day(0, 1), false, "Other"]], false], [[], false]] as [[Date, boolean, string][], boolean][]) {
-    const own = Object.fromEntries([stores({ na: ["na", { [US]: "Home" }], eu: ["eu", { A1PA6795UKMFR9: "Euro" }] }),
-      listing("B000000001", US, { shares: { 1: 80 }, problems: [{ at: day(1, 9), level: 3, title: "Lost" }], checks }), listing("B000000002", "A1PA6795UKMFR9", { shares: { 1: 70 } })]);
-    const { board, tell } = open(own, {}, "en", 400, 0, undefined, true);
+it("a listing is in order where nothing is open and its last check was no loss, or a card since it was last held speaks for the loss; a day with a lost check says no ✓", async () => {
+  const lost = (at: Date, done?: string): Problem => ({ at, level: 3, title: "Lost", ...(done ? { done } : {}) });
+  // Each: the listing's checks, its problems, and whether the ✓ is lit.
+  for (const [checks, problems, lit] of [
+    [[[day(0, 0), true, "Me"]], [], true], [[], [], true],
+    [[[day(1, 8), true, "Me"], [day(1, 9), false, "Other"]], [], false],
+    [[[day(1, 8), true, "Me"], [day(1, 9), false, "Other"]], [lost(day(1, 10), "dismissed")], true],
+    [[[day(2, 9), false, "Other"], [day(2, 12), true, "Me"], [day(1, 9), false, "Other"]], [lost(day(2, 10), "read")], false],
+  ] as [[Date, boolean, string][], Problem[], boolean][]) {
+    const own = boardOf([listing("B000000001", US, { store: "na", storeName: "Home", shares: { 1: 80 }, checks, problems }), listing("B000000002", "A1PA6795UKMFR9", { store: "eu", storeName: "Euro", shares: { 1: 70 } })]);
+    const { board } = open(own);
     await loadsEnded(board.list);
     const store = [...document.querySelectorAll<HTMLButtonElement>(".bb-fold")].find((one) => one.textContent!.includes("Home"))!;
     expect([store.getAttribute("aria-label"), store.querySelector(".bs-icon")!.getAttribute("data-k")]).toEqual(lit ? ["Home, Operational, 80%", "ok"] : ["Home, 80%", null]);
     store.click();
-    expect([sums()[2], rows(".bb-sum"), feet(cards()[0]!).filter(Boolean), head(cards()[0]!)[0]]).toEqual(["0", [], [], lit ? "ok" : null]);
+    expect([sums()[2], head(cards()[0]!)[0]]).toEqual(["0", lit ? "ok" : null]);
     blocks(cards()[0]!).at(-2)!.focus();
-    expect(dayCard().slice(1)).toEqual([false]);
-    // It is not asked for by name, at this load or the next.
-    await noticed(tell);
-    expect(board.read.mock.calls.some(([file]) => typeof file !== "string")).toBe(false);
+    const lostThatDay = checks.some(([at, won]) => !won && at.getDate() === day(1).getDate());
+    expect(dayCard().includes("ok Operational"), JSON.stringify(checks)).toBe(!lostThatDay);
+    document.body.replaceChildren();
   }
 });
 
-it("a card open in place closes to its listing, the keyboard on it, when its file goes from the Inbox or the Inbox is switched off", async () => {
-  for (const how of ["gone", "off"]) {
-    const at = day(1, 9), name = cardName(at, US, "B000000001"), inbox: Record<string, string> = { [name]: "---\ntitle: Lost at nine\nlevel: 3\n---\nWhy.\n" };
-    const { board, tell } = open(Object.fromEntries([listing("B000000001", US, { problems: [{ at, level: 3, title: "Lost at nine" }], checks: [[day(2, 9), true, "Me"]] }), listing("B000000002", US, {})]), inbox, "en", 400, 0, undefined, true);
+it("a card open in place closes to its listing, the keyboard on it, when its file goes from the Inbox or the Inbox is switched off; where its store is folded, to that store's head", async () => {
+  for (const how of ["gone", "off"]) for (const folded of [false, true]) {
+    const at = day(1, 9), name = cardName(at, US, "B000000001"), inbox: Record<string, string> = { [name]: `---\ntitle: Lost at nine\nlevel: 3\n${folded ? "store: two\n" : ""}---\nWhy.\n` };
+    const { board, tell } = open(boardOf([listing("B000000001", US, folded ? { store: "two", storeName: "Two" } : {}), listing("B000000002", US, folded ? { store: "one", storeName: "One" } : {})]), inbox, "en", 400, 0, undefined, true);
     await loadsEnded(board.list);
     document.querySelector<HTMLButtonElement>(".bb-sum .bb-prob")!.click();
     await settle();
     expect(view()).toEqual(["", "Lost at nine", "Very urgent", "Why."]);
     if (how === "gone") { delete inbox[name]; await noticed(tell); } else { board.context["reaches"] = []; tell("context"); }
     expect([view(), document.body.textContent!.includes("Lost at nine"), sums()[2]]).toEqual([[], false, how === "gone" ? "0" : "—"]);
-    expect(document.activeElement!.closest("article")!.querySelector(".bb-name")!.textContent).toBe("B000000001");
+    if (folded) expect(document.activeElement!.textContent).toContain("Two");
+    else expect(document.activeElement!.closest("article")!.querySelector(".bb-name")!.textContent).toBe("B000000001");
+    document.body.replaceChildren();
   }
 });
 
 it("while the cards are being read the listings stand, the counts are — and no ✓ is lit for a listing whose card is not in; a card the board refuses is asked for again 3 s later", async () => {
-  const at = day(1, 9), own = Object.fromEntries([listing("B000000001", US, { shares: { 1: 80 }, problems: [{ at, level: 2, title: "Lost" }] })]);
+  const at = day(1, 9), own = boardOf([listing("B000000001", US, { shares: { 1: 80 }, problems: [{ at, level: 2, title: "Lost" }] })]);
   const page = open(own);
   const read = page.board.read.getMockImplementation()!;
   let refuse = true;
@@ -377,18 +386,36 @@ it("while the cards are being read the listings stand, the counts are — and no
   expect([sums()[2], head(cards()[0]!)[0]]).toEqual(["1", "warn"]);
 }, 10_000);
 
-it("a card the Inbox's list has no room for, past the newest 2,000, is read by its name", async () => {
-  const at = day(80, 9), own = Object.fromEntries([listing("B000000001", US, { problems: [{ at, level: 2, title: "An old one" }] })]);
+it("the listings keep their places while the cards are read, and take the new order once, when all are", async () => {
+  const own = boardOf([1, 2, 3, 4].map((n) => listing(`B00000000${n}`, US, { sku: `S${n}`, problems: n < 3 ? [] : [{ at: day(1, 9 + n), level: 2, title: `Lost ${n}` }] })));
   const page = open(own);
-  const list = page.board.list.getMockImplementation()!;
-  page.board.list.mockImplementation((given?: { tab?: string }) => (given?.tab === INBOX ? Promise.resolve(Array.from({ length: 2000 }, (_, n) => ({ file: `newer-${n}.md`, modified: n, size: 1 }))) : list(given)));
+  const read = page.board.read.getMockImplementation()!;
+  let hold = true;
+  page.board.read.mockImplementation(async (file: string | { tab: string; file: string }) => {
+    while (hold && typeof file !== "string" && file.file.includes("b000000004")) await new Promise((done) => setTimeout(done, 5));
+    return read(file);
+  });
+  const names = (): string[] => cards().map((one) => one.querySelector(".bb-name")!.textContent!);
+  await settle();
+  page.tell("context");
+  hold = false;
   await loadsEnded(page.board.list);
-  expect(rows(".bb-sum")).toEqual([["warn", "An old one", undefined]]);
+  expect(names()).toEqual(["S3", "S4", "S1", "S2"]);
+  // A tick in the Inbox: the row stands where it was until the card is read, and moves once.
+  const seen: string[] = [];
+  const watch = new MutationObserver(() => { const now = names().join(); if (now !== "" && seen.at(-1) !== now) seen.push(now); });
+  watch.observe(document.getElementById("page")!, { childList: true, subtree: true });
+  const card = Object.keys(own.cards).find((one) => one.includes("b000000003"))!;
+  own.cards[card] = own.cards[card]!.replace("level: 2", "level: 2\ndone: read");
+  await noticed(page.tell);
+  await settle();
+  watch.disconnect();
+  expect([names(), new Set(seen).size]).toEqual([["S4", "S1", "S2", "S3"], 1]);
 });
 
 it("a day or an hour with a problem and no percentage is headed by its date or hour alone; one with neither says no data", async () => {
   for (const [locale, none, stop] of [["en", "No data", ". "], ["zh", "暂无数据", "。"]] as const) {
-    open(Object.fromEntries([listing("B000000001", US, { shares: { 1: 50 }, problems: [{ at: day(0, 9), level: 3, title: "Lost at nine" }] })]), {}, locale);
+    open(boardOf([listing("B000000001", US, { shares: { 1: 50 }, problems: [{ at: day(0, 9), level: 3, title: "Lost at nine" }] })]), {}, locale);
     await settle();
     const card = cards()[0]!;
     const [before, yesterday, today] = blocks(card).slice(-3);
@@ -414,7 +441,7 @@ const sumLines = (): string[] => [...document.querySelectorAll(".bb-sum .bb-line
 
 it("the board's card: the Buy Box percentage of every listing together, how many are guarded and how many problems are open, over one strip of all", async () => {
   for (const [locale, words] of [["en", ["Buy Box percentage 74%", "Guarded listings 2", "To do 2"]], ["zh", ["Buy Box 百分比 74%", "守护中的 listing 2", "待处理 2"]]] as const) {
-    open(Object.fromEntries([
+    open(boardOf([
       listing("B000000001", US, { shares: { 1: 100, 2: 100, 3: 40 }, problems: [{ at: day(1, 9), level: 2, title: "One" }, { at: day(2, 9), level: 3, title: "Two" }, { at: day(3, 9), level: 3, title: "Old", done: "read" }] }),
       listing("B000000002", US, { shares: { 1: 63, 3: 40 } }),
       listing("B000000003", US, { gone: true, shares: { 2: 100 }, problems: [{ at: day(1, 9), level: 3, title: "Gone" }] }),
@@ -431,7 +458,7 @@ it("the board's card: the Buy Box percentage of every listing together, how many
 });
 
 it("a day of the strip of all is not pressed into hours, and an open problem of the board's card opens its card in place", async () => {
-  const { board } = open(Object.fromEntries([listing("B000000001", US, { shares: { 1: 50 }, problems: [{ at: day(1, 9), level: 3, title: "Lost" }] })]));
+  const { board } = open(boardOf([listing("B000000001", US, { shares: { 1: 50 }, problems: [{ at: day(1, 9), level: 3, title: "Lost" }] })]));
   await settle();
   const strip = [...document.querySelectorAll<HTMLButtonElement>(".bb-sum .bb-block")];
   strip.at(-2)!.click();
@@ -447,16 +474,38 @@ it("a day of the strip of all is not pressed into hours, and an open problem of 
 
 it("past three open problems, the board's card's 查看其余 opens the rest in place, the keyboard on the first of them, and stays open through a redraw", async () => {
   const problems = [1, 2, 3, 4, 5].map((n) => ({ at: day(n, 9), level: 2, title: `Warning ${n}` }));
-  const { board, tell } = open(Object.fromEntries([listing("B000000001", US, { problems })]), {}, "zh");
+  const { board, tell } = open(boardOf([listing("B000000001", US, { problems })]), {}, "zh");
   await settle();
   expect(sumLines()).toEqual(["Warning 1", "Warning 2", "Warning 3", "查看其余 2 项"]);
   document.querySelector<HTMLButtonElement>(".bb-sum .bb-more")!.click();
-  expect(sumLines()).toEqual(["Warning 1", "Warning 2", "Warning 3", "Warning 4", "Warning 5"]);
+  expect(sumLines()).toEqual(["Warning 1", "Warning 2", "Warning 3", "Warning 4", "Warning 5", "收起"]);
   expect(document.activeElement!.textContent).toBe("Warning 4");
   expect(board.show).not.toHaveBeenCalled();
   tell("files");
   await settle();
-  expect(sumLines()).toHaveLength(5);
+  expect(sumLines()).toHaveLength(6);
+});
+
+it("收起 / Show less folds each list back to its three rows, the keyboard on 查看其余, which asks to be in view; a redraw keeps it folded, and it opens again", async () => {
+  const problems = (done: boolean) => [1, 2, 3, 4, 5].map((n) => ({ at: day(n + (done ? 10 : 0), 9), level: 2, title: `P${n}`, ...(done ? { done: "read", doneAt: day(n + 10, 10) } : {}) }));
+  const { tell } = open(boardOf([listing("B000000001", US, { problems: [...problems(false), ...problems(true)] })]));
+  await settle();
+  const asked: unknown[] = [];
+  vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement, how) { asked.push([this, how]); });
+  onTestFinished(() => { vi.restoreAllMocks(); });
+  for (const box of [".bb-sum", ".bb-done"]) {
+    const lines = (): string[] => [...document.querySelectorAll(`${box} .bb-lines > li`)].map((one) => one.textContent!), press = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>(`${box} .bb-more`)!;
+    press().click();
+    expect([lines().length, press().textContent], box).toEqual([6, "Show less"]);
+    press().click();
+    expect([lines().length, press().textContent, document.activeElement === press(), asked.at(-1)], box).toEqual([4, "View 2 more", true, [press(), { block: "nearest" }]]);
+    tell("files");
+    await settle();
+    expect(lines().length, box).toBe(4);
+    press().click();
+    expect(lines().length, box).toBe(6);
+  }
+  expect(asked).toHaveLength(2);
 });
 
 const doneLines = (): string[] => [...document.querySelectorAll(".bb-done .bb-lines > li")].map((one) => one.textContent!);
@@ -464,8 +513,8 @@ const doneLines = (): string[] => [...document.querySelectorAll(".bb-done .bb-li
 it("已处理: what cx settled carries cx's line of what it did and cx's mark before the day, the seller's the day alone, the newest first; none says so", async () => {
   Object.defineProperty(window, "CxCharacter", { configurable: true, value: undefined });
   const settledAt = day(1, 16), sellerAt = day(2, 10);
-  open(Object.fromEntries([listing("B000000001", US, { sku: "SKU-ONE", problems: [
-    { at: day(1, 15), level: 2, title: "Lost to a lower price", done: "read", doneAt: settledAt, by: "cx", did: "Price changed from $26.99 to $25.79; Buy Box back at 16:00." },
+  open(boardOf([listing("B000000001", US, { sku: "SKU-ONE", problems: [
+    { at: day(1, 15), level: 2, title: "Lost to a lower price", done: "read", doneAt: settledAt, did: "Price changed from $26.99 to $25.79; Buy Box back at 16:00." },
     { at: day(2, 9), level: 3, title: "Asked about the floor", done: "answered", doneAt: sellerAt },
     { at: day(3, 9), level: 2, title: "Dismissed one", done: "dismissed" },
     { at: day(0, 9), level: 2, title: "Still open" },
@@ -479,7 +528,7 @@ it("已处理: what cx settled carries cx's line of what it did and cx's mark be
     "Dismissed oneDismissed",
   ]);
   expect([...document.querySelectorAll(".bb-done .bs-icon")].map((one) => one.getAttribute("data-k"))).toEqual(["done", "done", "done"]);
-  open(Object.fromEntries([listing("B000000001", US, { problems: [{ at: day(0, 9), level: 2, title: "Open" }] })]), {}, "zh");
+  open(boardOf([listing("B000000001", US, { problems: [{ at: day(0, 9), level: 2, title: "Open" }] })]), {}, "zh");
   await settle();
   expect([document.querySelector(".bb-done h2")!.textContent, document.querySelector(".bb-done .board-empty")!.textContent]).toEqual(["已处理", "暂无已处理"]);
 });
@@ -489,7 +538,7 @@ it("已处理 draws cx's own figure as its mark where the board hands one, named
   figure.append(document.createElementNS("http://www.w3.org/2000/svg", "g"));
   (figure.firstChild as Element).setAttribute("class", "cx-hands");
   Object.defineProperty(window, "CxCharacter", { configurable: true, value: { MARK_W: 22, BODY_BOX: { x: 0, y: 0, w: 113, h: 77 }, mount: () => ({ element: figure }) } });
-  open(Object.fromEntries([listing("B000000001", US, { problems: [{ at: day(1, 9), level: 2, title: "Fixed", done: "read", doneAt: day(1, 10), by: "cx", did: "Lowered the price." }, { at: day(2, 9), level: 2, title: "Mine", done: "read", doneAt: day(2, 10) }] })]));
+  open(boardOf([listing("B000000001", US, { problems: [{ at: day(1, 9), level: 2, title: "Fixed", done: "read", doneAt: day(1, 10), did: "Lowered the price." }, { at: day(2, 9), level: 2, title: "Mine", done: "read", doneAt: day(2, 10) }] })]));
   await settle();
   const marks = [...document.querySelectorAll(".bb-done .bb-who")];
   expect(marks).toHaveLength(1);
@@ -499,11 +548,11 @@ it("已处理 draws cx's own figure as its mark where the board hands one, named
 
 it("past three settled, 已处理's 查看其余 opens the rest in place and the problem's line opens its card in place", async () => {
   const problems = [1, 2, 3, 4].map((n) => ({ at: day(n, 9), level: 2, title: `Done ${n}`, done: "read", doneAt: day(n, 10) }));
-  const { board } = open(Object.fromEntries([listing("B000000001", US, { problems })]));
+  const { board } = open(boardOf([listing("B000000001", US, { problems })]));
   await settle();
   expect(doneLines().at(-1)).toBe("View 1 more");
   document.querySelector<HTMLButtonElement>(".bb-done .bb-more")!.click();
-  expect(doneLines()).toHaveLength(4);
+  expect(doneLines()).toHaveLength(5);
   expect(document.activeElement!.textContent).toContain("Done 4");
   (document.activeElement as HTMLButtonElement).click();
   await settle();
@@ -513,18 +562,17 @@ it("past three settled, 已处理's 查看其余 opens the rest in place and the
 const heads = (): string[] => [...document.querySelectorAll(".bb-fold")].map((one) => `${one.querySelector(".bs-icon")!.getAttribute("data-k")} ${one.textContent} ${one.getAttribute("aria-expanded")}`);
 
 it("one store draws no head; every listing stands in one list, as one store's", async () => {
-  open(Object.fromEntries([stores({ na: ["na", { [US]: "Example Shop", [CA]: "Example Shop" }] }), listing("B000000001", US, { sku: "US-ONE" }), listing("B000000002", CA, { sku: "CA-ONE" })]));
+  open(boardOf([listing("B000000001", US, { sku: "US-ONE", storeName: "Example Shop" }), listing("B000000002", CA, { sku: "CA-ONE", storeName: "Example Shop" })]));
   await settle();
   expect(heads()).toEqual([]);
   expect(cards().map((one) => one.querySelector(".bb-name")!.textContent)).toEqual(["US-ONE", "CA-ONE"]);
 });
 
 it("two stores or more: a head each, folded, with Amazon's names, the colour of its worst open problem and its percentage; a press unfolds and folds it", async () => {
-  open(Object.fromEntries([
-    stores({ "c-aaaaaaaa": ["na", { [US]: "North Shop", [CA]: "North Shop CA" }], "c-bbbbbbbb": ["na", { [US]: "South Shop" }] }),
-    listing("B000000001", US, { store: "c-aaaaaaaa", sku: "N-US", shares: { 1: 100 }, problems: [{ at: day(1, 9), level: 2, title: "Warn" }] }),
-    listing("B000000002", CA, { store: "c-aaaaaaaa", sku: "N-CA", shares: { 1: 50 } }),
-    listing("B000000001", US, { store: "c-bbbbbbbb", sku: "S-US", shares: { 1: 80 }, problems: [{ at: day(1, 10), level: 3, title: "Urgent" }] }),
+  open(boardOf([
+    listing("B000000001", US, { store: "c-aaaaaaaa", storeName: "North Shop", sku: "N-US", shares: { 1: 100 }, problems: [{ at: day(1, 9), level: 2, title: "Warn" }] }),
+    listing("B000000002", CA, { store: "c-aaaaaaaa", storeName: "North Shop CA", sku: "N-CA", shares: { 1: 50 } }),
+    listing("B000000001", US, { store: "c-bbbbbbbb", storeName: "South Shop", sku: "S-US", shares: { 1: 80 }, problems: [{ at: day(1, 10), level: 3, title: "Urgent" }] }),
   ]), {}, "zh");
   await settle();
   expect(heads()).toEqual(["warn North Shop、North Shop CA75% false", "now South Shop80% false"]);
@@ -541,45 +589,38 @@ it("two stores or more: a head each, folded, with Amazon's names, the colour of 
   expect(sumLines()).toEqual(["UrgentSouth Shop", "WarnNorth Shop、North Shop CA · 美国站"]);
 });
 
-it("a file with no store stands under the one store whose names hold its marketplace; with two such stores, under no head, by its marketplace's name", async () => {
-  open(Object.fromEntries([
-    stores({ na: ["na", { [US]: "Home Shop" }], "c-cccccccc": ["fe", { A1VC38T7YXB528: "Japan Shop" }] }),
-    listing("B000000001", US, { sku: "HOME" }),
-    listing("B000000009", "A1VC38T7YXB528", { store: "c-cccccccc", sku: "JP" }),
+it("lines from before the seller's second store name none: they are of the one store that has the listing; with two such stores, or none, they stand under no head, by the marketplace's name", async () => {
+  open(boardOf([
+    listing("B000000001", US, { sku: "ONE", shares: { 2: 90 } }), listing("B000000001", US, { store: "a", storeName: "North", shares: { 1: 80 } }),
+    listing("B000000002", US, { store: "b", storeName: "South", sku: "TWO" }),
   ]));
   await settle();
-  expect(heads().map((one) => one.split(" ")[1])).toEqual(["Home", "Japan"]);
-  open(Object.fromEntries([
-    stores({ "c-aaaaaaaa": ["na", { [US]: "North Shop" }], "c-bbbbbbbb": ["na", { [US]: "South Shop" }] }),
-    listing("B000000001", US, { sku: "OLD" }),
-    listing("B000000002", US, { store: "c-aaaaaaaa", sku: "N" }),
-    listing("B000000003", US, { store: "c-bbbbbbbb", sku: "S" }),
+  expect([heads().map((one) => one.split(" ")[1]), document.querySelectorAll(".bb-group").length, sums()[1]]).toEqual([["North85%", "South—"], 0, "2"]);
+  open(boardOf([
+    listing("B000000001", US, { sku: "OLD" }), listing("B000000001", US, { store: "a", storeName: "North" }), listing("B000000001", US, { store: "b", storeName: "South" }),
   ]));
   await settle();
-  expect(heads().map((one) => one.split(" ")[1])).toEqual(["North", "South"]);
-  expect([...document.querySelectorAll(".bb-group")].map((one) => one.textContent)).toEqual(["United States"]);
-  expect(cards().map((one) => one.querySelector(".bb-name")!.textContent)).toEqual(["OLD"]);
+  expect([heads().map((one) => one.split(" ")[1]), [...document.querySelectorAll(".bb-group")].map((one) => one.textContent), cards().map((one) => one.querySelector(".bb-name")!.textContent)]).toEqual([["North—", "South—"], ["United States"], ["OLD"]]);
 });
 
 it("two heads that read the same words each add the marketplaces of their own listings", async () => {
-  open(Object.fromEntries([
-    stores({ na: ["na", { [US]: "Brand" }], eu: ["eu", { A1PA6795UKMFR9: "Brand" }] }),
-    listing("B000000001", US, { sku: "US" }),
-    listing("B000000001", "A1PA6795UKMFR9", { sku: "DE" }),
+  open(boardOf([
+    listing("B000000001", US, { store: "na", storeName: "Brand", sku: "US" }),
+    listing("B000000001", "A1PA6795UKMFR9", { store: "eu", storeName: "Brand", sku: "DE" }),
   ]), {}, "zh");
   await settle();
   expect(heads().map((one) => one.replace(/—|\d+%/g, "").trim())).toEqual(["ok Brand · 德国站 false", "ok Brand · 美国站 false"]);
 });
 
 it("a store whose names are not read yet is headed by its marketplaces", async () => {
-  open(Object.fromEntries([listing("B000000001", US, { store: "c-aaaaaaaa", sku: "A" }), listing("B000000002", CA, { store: "c-bbbbbbbb", sku: "B" })]), {}, "en");
+  open(boardOf([listing("B000000001", US, { store: "c-aaaaaaaa", sku: "A" }), listing("B000000002", CA, { store: "c-bbbbbbbb", sku: "B" })]), {}, "en");
   await settle();
   expect(heads().map((one) => one.split("—")[0]!.replace(/^ok /, ""))).toEqual(["Canada", "United States"]);
 });
 
 it("a list the board refuses is not an empty tab: nothing is drawn, the start is not shown, and the tab is read again 3 s later", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  const { board } = open(Object.fromEntries([listing("B000000001", US, { sku: "KEPT" })]), {}, "en", 400, 1);
+  const { board } = open(boardOf([listing("B000000001", US, { sku: "KEPT" })]), {}, "en", 400, 1);
   await vi.advanceTimersByTimeAsync(100);
   expect([document.querySelector(".bb-empty"), cards()]).toEqual([null, []]);
   const lists = (): number => board.list.mock.calls.filter(([given]) => given === undefined).length;
@@ -592,7 +633,7 @@ it("a list the board refuses is not an empty tab: nothing is drawn, the start is
 
 it("a refused list after a drawn one keeps what was drawn", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  const own = Object.fromEntries([listing("B000000001", US, { sku: "KEPT" })]);
+  const own = boardOf([listing("B000000001", US, { sku: "KEPT" })]);
   const { board, tell } = open(own);
   await vi.advanceTimersByTimeAsync(100);
   board.list.mockImplementationOnce(() => Promise.reject(new Error("unreadable")));
@@ -605,9 +646,9 @@ it("a refused list after a drawn one keeps what was drawn", async () => {
 
 it("a file the board refuses on a fresh open is not an empty store: no 开始 and no empty words, and the listing once the retry reads it", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  const own = Object.fromEntries([listing("B000000001", US, { sku: "KEPT" })]);
+  const own = boardOf([listing("B000000001", US, { sku: "KEPT" })]);
   const { board } = open(own);
-  const [file] = Object.keys(own);
+  const [file] = Object.keys(own.files);
   board.read.mockImplementationOnce(() => Promise.reject(new Error("board_unreadable")));
   await vi.advanceTimersByTimeAsync(100);
   expect([document.querySelector(".bb-empty"), document.body.textContent!.includes("Start"), cards()]).toEqual([null, false, []]);
@@ -618,15 +659,17 @@ it("a file the board refuses on a fresh open is not an empty store: no 开始 an
 
 it("a refused file after a drawn load keeps every listing it drew until the retry reads them all", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  const own = Object.fromEntries([listing("B000000001", US, { sku: "ONE" }), listing("B000000002", US, { sku: "TWO" })]);
+  const own = boardOf([listing("B000000001", US, { sku: "ONE" }), listing("B000000002", US, { sku: "TWO" })]);
   const { board, tell } = open(own);
   await vi.advanceTimersByTimeAsync(100);
+  const [file] = Object.keys(own.files);
+  own.files[file!] += `${JSON.stringify({ at: checkKey(atMinute(0, 0, 2)), marketplace: US, asin: "B000000003", sku: "THREE", won: true })}\n`;
   board.read.mockImplementationOnce(() => Promise.reject(new Error("board_unreadable")));
   tell("files");
   await vi.advanceTimersByTimeAsync(100);
   expect(cards().map((one) => one.querySelector(".bb-name")!.textContent).sort()).toEqual(["ONE", "TWO"]);
   await vi.advanceTimersByTimeAsync(3100);
-  expect(cards().map((one) => one.querySelector(".bb-name")!.textContent).sort()).toEqual(["ONE", "TWO"]);
+  expect(cards().map((one) => one.querySelector(".bb-name")!.textContent).sort()).toEqual(["ONE", "THREE", "TWO"]);
 });
 
 it("a list that answers empty draws the start at once", async () => {
@@ -637,7 +680,7 @@ it("a list that answers empty draws the start at once", async () => {
 });
 
 it("引用 at the end of a listing's head quotes its SKU, ASIN and marketplace, titled by its SKU and marketplace, and sends nothing", async () => {
-  const { board } = open(Object.fromEntries([listing("B000000001", US, { sku: "SKU-ONE" })]), {}, "zh");
+  const { board } = open(boardOf([listing("B000000001", US, { sku: "SKU-ONE" })]), {}, "zh");
   await settle();
   const key = cards()[0]!.querySelector<HTMLButtonElement>(".bb-key")!;
   expect(key.getAttribute("aria-label")).toBe("引用“SKU-ONE · 美国站”");
@@ -649,7 +692,7 @@ it("引用 at the end of a listing's head quotes its SKU, ASIN and marketplace, 
 it("draws today from today's own checks, which Amazon's report does not have yet: held at each, at some or at none, and nothing before the first; the figure stays the report's", async () => {
   const today = (won: boolean[]) => listing("B000000001", US, { shares: { 1: 80, 2: 100 }, checks: won.map((one, k): [Date, boolean, string] => [day(0, 9 + k), one, one ? "Me" : "Example Outlet"]) });
   for (const [won, v] of [[[true, true, true], "full"], [[true, false, true], "part"], [[false, false], "part"], [[], "none"]] as const) {
-    open(Object.fromEntries([today([...won])]), {}, "zh");
+    open(boardOf([today([...won])]), {}, "zh");
     await settle();
     const [card] = cards();
     const last = blocks(card!).at(-1)!;
@@ -661,7 +704,7 @@ it("draws today from today's own checks, which Amazon's report does not have yet
 });
 
 it("says today's count on the copy seat's line: checks won of checks made, one check in the singular", async () => {
-  const one = (won: boolean[], locale: "zh" | "en") => { open(Object.fromEntries([listing("B000000001", US, { checks: won.map((each, k): [Date, boolean, string] => [day(0, 9 + k), each, "Me"]) })]), {}, locale); };
+  const one = (won: boolean[], locale: "zh" | "en") => { open(boardOf([listing("B000000001", US, { checks: won.map((each, k): [Date, boolean, string] => [day(0, 9 + k), each, "Me"]) })]), {}, locale); };
   for (const [won, locale, line] of [[[true, false, true], "zh", "3 次检查中赢得 2 次"], [[true, false, true], "en", "2 of 3 checks won"], [[true], "en", "1 of 1 check won"], [[false], "en", "0 of 1 check won"], [[false], "zh", "1 次检查中赢得 0 次"]] as const) {
     one([...won], locale);
     await settle();
@@ -683,7 +726,7 @@ function job(run: string, title: string, state: string, at: number, ended?: numb
   const facts: [string, unknown][] = [["kind", "helper"], ["agent", "buy-box"], ["title", title], ["face", 3], ["state", state], ["at", iso(at)], ...(ended === undefined ? [] : [["ended", iso(ended)], ["took", 60]] as [string, unknown][]), ["run", run]];
   return [`20261215-0${run}-subagent-${run}.md`, `---\n${facts.map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join("\n")}\n---\n\nBuy Box check of every guarded listing\n`];
 }
-const GUARDED = Object.fromEntries([listing("B000000001", US, { sku: "ONE", problems: [{ at: day(0, 9), level: 2, title: "Open" }] }), listing("B000000002", US, { sku: "TWO" })]);
+const GUARDED = boardOf([listing("B000000001", US, { sku: "ONE", problems: [{ at: day(0, 9), level: 2, title: "Open" }] }), listing("B000000002", US, { sku: "TWO" })]);
 const helperCard = (): HTMLElement | null => document.querySelector(".bb-helper .hc-helper");
 const order = (): string[] => [...document.getElementById("page")!.children].map((one) => one.className.split(" ")[0]!);
 
@@ -745,7 +788,7 @@ it("where the board lets the page reach no 帮手 tab, the page draws as it does
     const { board } = open(GUARDED, {}, "zh", 400, 0, { helpers: Object.fromEntries([helperFile(["A"])]), reaches });
     await settle();
     expect([order(), document.querySelector(".bb-helper"), document.getElementById("page")!.classList.contains("bb-cols")]).toEqual([["entry", "bb-list", "bb-done"], null, false]);
-    expect(board.list.mock.calls.some(([given]) => given !== undefined)).toBe(false);
+    expect(board.list.mock.calls.some(([given]) => given?.tab === "helpers")).toBe(false);
   }
   open(GUARDED, {}, "zh");
   await settle();
@@ -808,7 +851,7 @@ it("reckons today again at each draw of a card: after midnight yesterday's check
   vi.setSystemTime(late);
   try {
     const at = (hour: number): Date => { const d = new Date(late); d.setHours(hour, 0, 0, 0); return d; };
-    open(Object.fromEntries([listing("B000000001", US, { checks: [[at(9), true, "Me"], [at(10), false, "Example Outlet"], [at(11), true, "Me"]] })]), {}, "zh");
+    open(boardOf([listing("B000000001", US, { checks: [[at(9), true, "Me"], [at(10), false, "Example Outlet"], [at(11), true, "Me"]] })]), {}, "zh");
     await settle();
     expect(blocks(cards()[0]!).at(-1)!.getAttribute("aria-label")).toContain("3 次检查中赢得 2 次");
     // An hour on, past midnight: a day is opened and closed, and the strip is drawn again.
@@ -825,13 +868,13 @@ it("reckons today again at each draw of a card: after midnight yesterday's check
 });
 
 it("counts every check of today, several in one hour, beside a check of before kept under its hour", async () => {
-  open(Object.fromEntries([timedListing([[atMinute(0, 9, 5), true, "Me"], [atMinute(0, 9, 25), false, "Example Outlet"], [atMinute(0, 9, 45), true, "Me"]], [[day(0, 8), true, "Me"]])]), {}, "en");
+  open(boardOf([listing("B000000001", US, { checks: [...[[day(0, 8), true, "Me"]], ...[[atMinute(0, 9, 5), true, "Me"], [atMinute(0, 9, 25), false, "Example Outlet"], [atMinute(0, 9, 45), true, "Me"]]] as [Date, boolean, string][] })]), {}, "en");
   await settle();
   expect(blocks(cards()[0]!).at(-1)!.getAttribute("aria-label")).toContain("3 of 4 checks won");
 });
 
 it("an hour of a day pressed is the share of its checks held, naming who held it at the hour's last check; an hour of before is its one check", async () => {
-  open(Object.fromEntries([timedListing([[atMinute(1, 9, 5), true, "My Store"], [atMinute(1, 9, 25), false, "Example Outlet"], [atMinute(1, 9, 45), false, "Example Outlet"]], [[day(1, 10), true, "My Store"]])]));
+  open(boardOf([listing("B000000001", US, { checks: [...[[day(1, 10), true, "My Store"]], ...[[atMinute(1, 9, 5), true, "My Store"], [atMinute(1, 9, 25), false, "Example Outlet"], [atMinute(1, 9, 45), false, "Example Outlet"]]] as [Date, boolean, string][] })]));
   await settle();
   const card = cards()[0]!;
   blocks(card).at(-2)!.click();
@@ -841,88 +884,116 @@ it("an hour of a day pressed is the share of its checks held, naming who held it
   expect([hours[10]!.getAttribute("aria-label"), hours[10]!.dataset["v"]]).toEqual(["10:00 · My Store", "full"]);
 });
 
-/** A listing's file without checks, and its checks in day files as the package's script writes them, one a UTC day. */
-const withDayFiles = (checks: [Date, boolean, string][], shares: Record<number, number> = {}): Record<string, string> => {
-  const [file, held] = listing("B000000001", US, { shares });
-  const { checks: _none, ...one } = JSON.parse(held) as Record<string, unknown>;
-  const raw = JSON.stringify(one);
-  const days: Record<string, Record<string, Record<string, unknown>>> = {};
-  for (const [at, won, by] of checks) ((days[checkKey(at).slice(0, 10)] ??= {})[file.replace(/\.json$/, "")] ??= {})[checkKey(at)] = { won, by };
-  return Object.fromEntries([[file, raw], ...Object.entries(days).map(([date, held]) => [`checks/${date}.json`, JSON.stringify(held)])]);
-};
 
-it("today's count is of the checks in today's day files, the listing's file holding none", async () => {
-  const own = withDayFiles([[atMinute(0, 9, 5), true, "Me"], [atMinute(0, 9, 25), false, "Example Outlet"], [atMinute(0, 11, 0), true, "Me"]]);
-  expect(JSON.parse(own[`${US}-B000000001.json`]!)).not.toHaveProperty("checks");
-  open(own, {}, "en");
+it("ten listings open with one read of the day's file for them all, and one of the month's shares", async () => {
+  const { board } = open(boardOf(Array.from({ length: 10 }, (_, n) => listing(`B00000001${n}`, US, { shares: { 0: 90 }, checks: [[atMinute(0, 0, 5), n % 2 === 0, "Me"]] }))), {}, "en");
   await settle();
-  expect(blocks(cards()[0]!).at(-1)!.getAttribute("aria-label")).toContain("2 of 3 checks won");
+  expect(board.read.mock.calls.map(([file]) => String(file)).sort()).toEqual([`${checkKey(day(0, 0)).slice(0, 10)}.jsonl`, `shares/${dateKey(day(0)).slice(0, 7)}.jsonl`].sort());
+  expect([cards().length, board.list.mock.calls.filter(([given]) => given === undefined).length]).toEqual([10, 1]);
 });
 
-it("ten listings open with one read of today's day file for them all, beside the list and their own files", async () => {
-  const own: Record<string, string> = {};
-  const today: Record<string, Record<string, unknown>> = {};
-  const at = atMinute(0, 12, 0);
-  for (let n = 0; n < 10; n += 1) {
-    const [file, raw] = listing(`B00000001${n}`, US);
-    own[file] = raw;
-    today[file.replace(/\.json$/, "")] = { [checkKey(at)]: { won: n % 2 === 0, by: "Me" } };
-  }
-  own[`checks/${checkKey(at).slice(0, 10)}.json`] = JSON.stringify(today);
-  const { board } = open(own, {}, "en");
+it("a day Amazon's report has a figure for has its checks read when the day is opened and not before; days not drawn are never read", async () => {
+  const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90]));
+  const { board } = open(boardOf([listing("B000000001", US, { shares, checks: [[atMinute(1, 12, 0), true, "My Store"], [atMinute(2, 12, 0), true, "My Store"], [atMinute(5, 9, 5), true, "My Store"], [atMinute(5, 9, 45), false, "Example Outlet"], [atMinute(40, 9, 0), true, "My Store"], [atMinute(120, 9, 0), true, "My Store"]] })]));
   await settle();
-  const reads = board.read.mock.calls.map(([file]) => String(file));
-  expect([reads.filter((file) => file.startsWith("checks/")).length, reads.filter((file) => !file.startsWith("checks/")).length, board.list.mock.calls.filter(([given]) => given === undefined).length]).toEqual([1, 10, 1]);
-  expect(cards().map((card) => blocks(card).at(-1)!.getAttribute("aria-label")!.includes("1 of 1 check won")).filter(Boolean)).toHaveLength(5);
-});
-
-it("a day Amazon's report has a figure for has its day's files read when the day is opened and not before; days not drawn are never read", async () => {
-  const own = withDayFiles([[atMinute(3, 9, 5), true, "My Store"], [atMinute(3, 9, 45), false, "Example Outlet"], [atMinute(40, 9, 0), true, "My Store"]], { 2: 90, 3: 80, 4: 90, 39: 90, 40: 70, 41: 90 });
-  const dayOf = (at: Date): string => `checks/${checkKey(at).slice(0, 10)}.json`;
-  const { board } = open(own);
+  const read = (): string[] => board.read.mock.calls.map(([file]) => String(file)), fileOf = (at: Date): string => `${checkKey(at).slice(0, 10)}.jsonl`;
+  for (const n of [5, 40, 120]) expect(read(), String(n)).not.toContain(fileOf(atMinute(n, 9, 5)));
+  blocks(cards()[0]!).at(-6)!.click();
   await settle();
-  const read = (): string[] => board.read.mock.calls.map(([file]) => String(file)).filter((file) => file.startsWith("checks/"));
-  expect(read()).toEqual([]);
-  const card = cards()[0]!;
-  blocks(card).at(-4)!.click();
-  await settle();
-  const hours = blocks(card);
+  const hours = blocks(cards()[0]!);
   expect([hours[9]!.getAttribute("aria-label"), hours[9]!.dataset["v"]]).toEqual(["09:00 · Example Outlet", "part"]);
-  expect(read()).toContain(dayOf(atMinute(3, 9, 5)));
-  expect(read()).not.toContain(dayOf(atMinute(40, 9, 0)));
+  expect(read()).toContain(fileOf(atMinute(5, 9, 5)));
+  for (const n of [40, 120]) expect(read(), String(n)).not.toContain(fileOf(atMinute(n, 9, 0)));
 });
 
 it("a past day opened on one listing, then on another: each names its own holder from the one day's file, read once", async () => {
-  const shares = { 2: 90, 3: 80, 4: 90 };
-  const [fileA, rawA] = listing("B000000001", US, { sku: "A-ONE", shares });
-  const [fileB, rawB] = listing("B000000002", US, { sku: "B-TWO", shares });
-  const strip = (raw: string): string => { const { checks: _none, ...one } = JSON.parse(raw) as Record<string, unknown>; return JSON.stringify(one); };
-  const at = atMinute(3, 9, 45), dayFile = `checks/${checkKey(at).slice(0, 10)}.json`;
-  const held = { [fileA.replace(/\.json$/, "")]: { [checkKey(at)]: { won: false, by: "Outlet A" } }, [fileB.replace(/\.json$/, "")]: { [checkKey(at)]: { won: false, by: "Outlet B" } } };
-  const { board } = open({ [fileA]: strip(rawA), [fileB]: strip(rawB), [dayFile]: JSON.stringify(held) });
+  const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), at = atMinute(5, 9, 45);
+  const { board } = open(boardOf([listing("B000000001", US, { sku: "A-ONE", shares, checks: [[at, false, "Outlet A"], [day(2), true, "Me"], [day(1), true, "Me"]] }), listing("B000000002", US, { sku: "B-TWO", shares, checks: [[at, false, "Outlet B"]] })]));
   await settle();
-  const named = async (card: HTMLElement): Promise<string> => {
-    blocks(card).at(-4)!.click();
+  const named = async (sku: string): Promise<string> => {
+    const card = (): HTMLElement => cards().find((one) => one.querySelector(".bb-name")!.textContent === sku)!;
+    blocks(card()).at(-6)!.click();
     await settle();
-    const said = blocks(card)[9]!.getAttribute("aria-label")!;
-    card.querySelector<HTMLButtonElement>(".bb-icon")!.click();
-    await settle();
-    return said;
+    return blocks(card())[9]!.getAttribute("aria-label")!;
   };
-  const card = (sku: string): HTMLElement => cards().find((one) => one.querySelector(".bb-name")!.textContent === sku)!;
-  expect([await named(card("A-ONE")), await named(card("B-TWO"))]).toEqual(["09:00 · Outlet A", "09:00 · Outlet B"]);
-  expect(board.read.mock.calls.filter(([file]) => file === dayFile)).toHaveLength(1);
+  // Once A's day has had the file read, B's same day, not opened, says no more than its own check in it: a loss.
+  const word = (): boolean => { blocks(cards().find((one) => one.querySelector(".bb-name")!.textContent === "B-TWO")!).at(-6)!.focus(); return dayCard().includes("ok Operational"); };
+  const before = word(), first = await named("A-ONE");
+  expect([before, word()]).toEqual([false, false]);
+  expect([first, await named("B-TWO")]).toEqual(["09:00 · Outlet A", "09:00 · Outlet B"]);
+  expect(board.read.mock.calls.filter(([file]) => file === `${checkKey(at).slice(0, 10)}.jsonl`)).toHaveLength(1);
 });
 
-it("a day whose day file the board refuses is asked for once when opened, and again only at the next load, never at each draw", async () => {
-  const own = withDayFiles([[atMinute(3, 9, 5), true, "My Store"], [atMinute(3, 9, 45), false, "Example Outlet"]], { 2: 90, 3: 80, 4: 90 });
-  const refusedDay = `checks/${checkKey(atMinute(3, 9, 5)).slice(0, 10)}.json`;
-  const { board, tell } = open(own);
-  const read = board.read.getMockImplementation()!;
-  board.read.mockImplementation(async (file: string | { tab: string; file: string }) => { if (file === refusedDay) throw new Error("unavailable"); return read(file); });
+it("a day opened and closed again before its file is in says what the file holds once it is, with no press more", async () => {
+  const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), at = atMinute(5, 9, 45);
+  const { board } = open(boardOf([listing("B000000001", US, { shares, checks: [[at, false, "Outlet"], [day(2), true, "Me"], [day(1), true, "Me"]] })])), read = board.read.getMockImplementation()!;
+  await loadsEnded(board.list);
+  let goOn = (): void => {};
+  const held = new Promise<void>((done) => { goOn = done; });
+  board.read.mockImplementation(async (file: string | { tab: string; file: string }) => { await held; return read(file); });
+  blocks(cards()[0]!).at(-6)!.click();
+  document.querySelector<HTMLButtonElement>(".bb-at .bb-icon")!.click();
+  goOn();
   await settle();
-  const asked = (): number => board.read.mock.calls.filter(([file]) => file === refusedDay).length;
-  blocks(cards()[0]!).at(-4)!.click();
+  blocks(cards()[0]!).at(-5)!.focus();
+  blocks(cards()[0]!).at(-6)!.focus();
+  expect(dayCard()).toEqual([expect.stringContaining("90%"), false]);
+});
+
+it("while a load goes on, a day has no word once a new loss's file is in, or its card is listed, though a day's card was opened a moment before", async () => {
+  const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), then = `${checkKey(day(2)).slice(0, 10)}.jsonl`, month = `shares/${dateKey(day(0)).slice(0, 7)}.jsonl`;
+  const now = checkKey(new Date()), today = `${now.slice(0, 10)}.jsonl`;
+  for (const kind of ["file", "card"]) {
+    const { files } = boardOf([listing("B000000001", US, { shares, checks: [[day(2), true, "Me"]] })]), cards_: Record<string, string> = {};
+    for (const file of Object.keys(files)) if (!file.startsWith("shares/") && file !== then) delete files[file];
+    // Today's file is there from the start and holds a win; its loss is written over it.
+    files[today] = `${JSON.stringify({ at: now, marketplace: US, asin: "B000000001", won: true })}\n`;
+    const { board, tell } = open({ files, cards: {} }, cards_), read = board.read.getMockImplementation()!, list = board.list.getMockImplementation()!;
+    await loadsEnded(board.list);
+    const word = (): boolean => { blocks(cards()[0]!).at(-2)!.focus(); blocks(cards()[0]!).at(-1)!.focus(); return dayCard().includes("ok Operational"); };
+    const gate = (): { open: () => void; shut: Promise<void> } => { let go = (): void => {}; const shut = new Promise<void>((done) => { go = done; }); return { open: () => go(), shut }; };
+    const first = gate(), last = gate();
+    if (kind === "file") files[today] = `${JSON.stringify({ at: now, marketplace: US, asin: "B000000001", won: false, by: "Outlet" })}\n`;
+    else cards_[`${now.slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}-buybox-${US.toLowerCase()}-b000000001.md`] = "---\nlevel: 3\n---\n# Lost\n";
+    files[month] += "\n";
+    board.list.mockImplementation(async (given?: { tab?: string }) => { if (kind === "card" && given?.tab === INBOX) await first.shut; return list(given); });
+    board.read.mockImplementation(async (one: string | { tab: string; file: string }) => { await (one === today ? first : last).shut; return read(one); });
+    tell("files");
+    await settle();
+    // Not in yet, and asked: what is read says ✓.
+    expect(word(), kind).toBe(true);
+    first.open();
+    await settle();
+    expect(word(), kind).toBe(false);
+    last.open();
+    await loadsEnded(board.list);
+    expect(word(), kind).toBe(false);
+  }
+});
+
+it("a day opened that shows a listing's last check to be a loss takes its ✓ and its store's away, the keyboard staying in the day", async () => {
+  const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), files = boardOf([
+    listing("B000000001", US, { sku: "GUARDED", store: "two", storeName: "Two", shares, checks: [[day(2), true, "Me"], [day(1), true, "Me"]] }),
+    listing("B000000002", CA, { sku: "STOPPED", store: "one", storeName: "One", shares, checks: [[day(5), false, "Outlet"]] }),
+  ]).files;
+  const { board } = open({ files, cards: {} });
+  await loadsEnded(board.list);
+  const store = (): string | null => [...document.querySelectorAll(".bb-fold")].find((one) => one.textContent!.includes("One"))!.getAttribute("aria-label"), stopped = (): HTMLElement => cards().find((one) => one.textContent!.includes("STOPPED"))!;
+  document.querySelectorAll<HTMLButtonElement>('.bb-fold[aria-expanded="false"]').forEach((one) => one.click());
+  expect([store(), head(stopped())[0]]).toEqual(["One, Operational, 90%", "ok"]);
+  blocks(stopped()).at(-6)!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+  await settle();
+  expect([store(), head(stopped())[0], blocks(stopped()).length, stopped().contains(document.activeElement)]).toEqual(["One, 90%", null, 24, true]);
+});
+
+it("a day whose file the board refuses is asked for once when opened, and again only at the next load, never at each draw", async () => {
+  const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), at = atMinute(5, 9, 5), refused = `${checkKey(at).slice(0, 10)}.jsonl`;
+  const { board, tell } = open(boardOf([listing("B000000001", US, { shares, checks: [[at, true, "My Store"], [day(2), true, "Me"], [day(1), true, "Me"]] })]));
+  const read = board.read.getMockImplementation()!;
+  board.read.mockImplementation(async (file: string | { tab: string; file: string }) => { if (file === refused) throw new Error("unavailable"); return read(file); });
+  await settle();
+  const asked = (): number => board.read.mock.calls.filter(([file]) => file === refused).length;
+  blocks(cards()[0]!).at(-6)!.click();
   await settle();
   await new Promise((done) => setTimeout(done, 300));
   expect(asked()).toBe(1);
@@ -932,25 +1003,240 @@ it("a day whose day file the board refuses is asked for once when opened, and ag
   expect(asked()).toBeLessThanOrEqual(2);
 });
 
-it("an account of 0.6.1 updated: after the first check by the package's script, its file taken into its marketplace's, yesterday's hours and today's checks stand as before, with the new one", async () => {
-  const [file, raw] = timedListing([], [[day(1, 9), true, "My Store"], [day(1, 10), false, "Example Outlet"], [day(0, 0), true, "My Store"]]);
-  const drawn = async (own: Record<string, string>): Promise<{ yesterday: string[]; today: string }> => {
-    open(own);
-    await settle();
-    const card = cards()[0]!;
-    const today = blocks(card).at(-1)!.getAttribute("aria-label")!;
+/**
+ * The same listings as 0.9.0 kept them, to be drawn the same: a marketplace's file with each listing's shares and its problems' cards by
+ * name, the days' checks, Amazon's names of the stores. `own` is each listing in a file of its own with its checks in it, by the hour, as
+ * before 0.7.1. `named` puts the store in the file's name.
+ */
+function older(given: Listed[], { stores, own = false, named = false }: { stores?: object; own?: boolean; named?: boolean } = {}): Record<string, string> {
+  type Fact = { marketplace: string; asin: string; sku?: string; store?: string; at?: string; day?: string; share?: number; won?: boolean; by?: string; gone?: boolean };
+  const markets: Record<string, { marketplace: string; store?: string; listings: Record<string, Record<string, any>> }> = {}, days: Record<string, Record<string, Record<string, object>>> = {};
+  for (const { lines, cards } of given) for (const one of Object.values(lines).flat() as Fact[]) {
+    const market = `${named && one.store ? `${one.store}~` : ""}${one.marketplace}`, L = ((markets[market] ??= { marketplace: one.marketplace, ...(named && one.store ? { store: one.store } : {}), listings: {} }).listings[one.asin] ??= { asin: one.asin, sku: one.sku, shares: {}, checks: {}, problems: Object.keys(cards) });
+    if (one.share !== undefined) L["shares"][one.day!] = one.share;
+    else if (one.gone) L["gone"] = true;
+    else if (one.won !== undefined) { if (own) L["checks"][one.at!.slice(0, 13)] = { won: one.won, by: one.by }; else ((days[one.at!.slice(0, 10)] ??= {})[`${market}-${one.asin}`] ??= {})[one.at!] = { won: one.won, by: one.by }; }
+  }
+  return { ...Object.fromEntries(Object.entries(markets).flatMap(([market, { listings, ...of }]) => (own ? Object.entries(listings).map(([asin, L]) => [`${market}-${asin}.json`, JSON.stringify({ ...L, ...of, inbox: INBOX })]) : [[`${market}.json`, JSON.stringify({ ...of, inbox: INBOX, listings })]]))),
+    ...Object.fromEntries(Object.entries(days).map(([date, held]) => [`checks/${date}.json`, JSON.stringify(held)])), ...(stores ? { "stores.json": JSON.stringify(stores) } : {}) };
+}
+/** What the page shows of the listings: the figures, and each listing's strip as heard, with its first checked day by the hour. */
+const drawnAll = async (): Promise<unknown> => {
+  document.querySelectorAll<HTMLButtonElement>('.bb-fold[aria-expanded="false"]').forEach((one) => one.click());
+  const said = [];
+  for (const card of cards()) {
+    const strip = blocks(card).map((one) => one.getAttribute("aria-label"));
     blocks(card).at(-2)!.click();
     await settle();
-    return { yesterday: blocks(card).slice(9, 11).map((one) => one.getAttribute("aria-label")!), today };
+    said.push([head(card), strip, blocks(card).map((one) => one.getAttribute("aria-label"))]);
+  }
+  return [sums(), heads().map((one) => one.replace(/ (true|false)$/, "")), rows(".bb-sum"), rows(".bb-done"), said];
+};
+
+it("a seller who comes from an earlier version sees the days before the update as they were, from the first opening on, by the older files alone: from 0.9.0, and from before 0.7.1", async () => {
+  const given = [
+    listing("B000000001", US, { sku: "ONE", shares: { 2: 80, 3: 100, 40: 70 }, checks: [[day(1, 9), true, "Me"], [day(1, 10), false, "Other"], [day(5, 9), true, "Me"]], problems: [{ at: day(1, 10), level: 3, title: "Lost at ten" }] }),
+    listing("B000000002", US, { sku: "TWO", shares: { 2: 90 }, checks: [[day(1, 9), true, "Me"]], problems: [{ at: day(4, 9), level: 2, title: "Settled", done: "read", did: "Price to $18.99" }] }),
+    listing("B000000003", CA, { sku: "OUT", gone: true, shares: { 2: 60 } }),
+  ];
+  const whole = boardOf(given), seen: unknown[] = [];
+  for (const files of [whole.files, older(given), older(given, { own: true })]) {
+    const { board } = open({ files, cards: whole.cards });
+    await loadsEnded(board.list);
+    seen.push(await drawnAll());
+    document.body.replaceChildren();
+  }
+  expect(seen[1]).toEqual(seen[0]);
+  expect(seen[2]).toEqual(seen[0]);
+  expect(JSON.stringify(seen[0])).toContain("10:00 · Other. Lost at ten (to do)");
+});
+
+it("the first check after the update adds to the older days and stands over them: the day of the update holds both, a share and a listing come back are the new line's", async () => {
+  const before = [listing("B000000001", US, { sku: "ONE", shares: { 1: 50, 2: 80 }, checks: [[atMinute(0, 0, 1), false, "Other"]] }), listing("B000000002", US, { sku: "TWO", gone: true })];
+  const after = boardOf([listing("B000000001", US, { sku: "ONE", shares: { 1: 60 }, checks: [[atMinute(0, 0, 2), true, "Me"]] }), listing("B000000002", US, { sku: "TWO", checks: [[atMinute(0, 0, 3), true, "Me"]] })]);
+  const { board } = open({ files: { ...older(before), ...after.files }, cards: {} });
+  await loadsEnded(board.list);
+  expect([cards().length, sums()[1]]).toEqual([2, "2"]);
+  const strip = blocks(cards()[0]!).map((one) => one.getAttribute("aria-label")!);
+  expect([strip.at(-1)!.includes("1 of 2 checks won"), strip.at(-2)!.includes("60%"), strip.at(-3)!.includes("80%")]).toEqual([true, true, true]);
+});
+
+it("older days stand under the store they were of, as 0.9.0 drew them, and with the new lines of the same store, whatever word those name it by", async () => {
+  const stores = { "c-one": { region: "na", names: { [US]: "North" } }, "c-two": { region: "na", names: { [US]: "South" } }, eu: { region: "eu", names: { A1PA6795UKMFR9: "Euro" } } };
+  const before = { ...older([listing("B000000001", US, { sku: "N", store: "c-one", shares: { 2: 80 } }), listing("B000000001", US, { sku: "S", store: "c-two", shares: { 2: 60 } })], { named: true }), ...older([listing("B000000002", "A1PA6795UKMFR9", { sku: "E", shares: { 2: 90 } })], { stores }) };
+  for (const word of [undefined, "c-one", "another-word"]) {
+    const after = word === undefined ? { files: {} } : boardOf([listing("B000000001", US, { sku: "N", store: word, storeName: "North", shares: { 1: 100 } })]);
+    const { board } = open({ files: { ...before, ...after.files }, cards: {} });
+    await loadsEnded(board.list);
+    expect(heads().map((one) => one.split(" ")[1]), String(word)).toEqual(["Euro90%", word === undefined ? "North80%" : "North90%", "South60%"]);
+    expect(document.querySelectorAll(".bb-group")).toHaveLength(0);
+    document.body.replaceChildren();
+  }
+});
+
+it("what cx did about a problem settled before stands from the older file where the card's head has none; the head's own stands over it", async () => {
+  const files = older([listing("B000000001", US)]), name = (n: number): string => cardName(day(n, 9), US, "B000000001");
+  const market = JSON.parse(files[`${US}.json`]!);
+  market.listings.B000000001.cards = { [name(1)]: { by: "cx", did: "Older one" }, [name(2)]: { by: "cx", did: "Older two" }, [name(3)]: { by: "cx" }, [name(4)]: { by: "person-1" }, [name(5)]: { by: "cx", did: "Not settled" } };
+  files[`${US}.json`] = JSON.stringify(market);
+  const card = (n: number, more = "done: read\n"): string => `---\ntitle: P${n}\nlevel: 2\n${more}---\nWhy.\n`;
+  Object.defineProperty(window, "CxCharacter", { configurable: true, value: { MARK_W: 22, BODY_BOX: { x: 0, y: 0, w: 113, h: 77 }, mount: () => ({ element: document.createElementNS("http://www.w3.org/2000/svg", "svg") }) } });
+  const { board } = open({ files, cards: { [name(1)]: card(1), [name(2)]: card(2, "done: read\ndid: From the head\n"), [name(3)]: card(3), [name(4)]: card(4), [name(5)]: card(5, "") } });
+  await loadsEnded(board.list);
+  document.querySelector<HTMLButtonElement>(".bb-done .bb-more")?.click();
+  expect([rows(".bb-sum"), rows(".bb-done").map(([, title, did]) => [title, did])]).toEqual([[["warn", "P5", undefined]], [["P1", "Older one"], ["P2", "From the head"], ["P3", undefined], ["P4", undefined]]]);
+  expect(document.querySelectorAll(".bb-done .bb-who")).toHaveLength(3);
+  Object.defineProperty(window, "CxCharacter", { configurable: true, value: undefined });
+});
+
+it("an older file that is not what it should be holds nothing and is not asked for again; one the board refuses is", async () => {
+  const given = [listing("B000000001", US, { sku: "ONE", shares: Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), checks: [[day(1, 12), true, "Me"], [day(3, 12), true, "Me"], [day(30, 12), false, "Other"]] })];
+  const files: Record<string, string> = { ...older(given), [`${CA}.json`]: '{"marketplace":', "stores.json": "[]", "A1PA6795UKMFR9.json": '{"listings":{"B000000009":null,"no":{}}}' };
+  const { board } = open({ files, cards: {} }), read = board.read.getMockImplementation()!;
+  let refused = 1;
+  board.read.mockImplementation((file: string | { tab: string; file: string }) => (file === `${US}.json` && refused-- > 0 ? Promise.reject(new Error("unavailable")) : read(file)));
+  await loadsEnded(board.list);
+  while (ownLists(board.list) < 2) await new Promise((done) => setTimeout(done, 20));
+  await loadsEnded(board.list);
+  const asked = (file: string): number => board.read.mock.calls.filter(([one]) => one === file).length;
+  expect([cards().length, asked(`${US}.json`), asked(`${CA}.json`), asked("stores.json")]).toEqual([1, 2, 1, 1]);
+}, 10_000);
+
+it("a listing that left the store before the update stays out: its older checks, which do not say so, shade its strip and bring neither it nor its problem back, before a day is opened and after", async () => {
+  const given = [listing("B000000001", US, { sku: "ONE", shares: { 1: 80 }, checks: [[day(1, 9), true, "Me"], [day(2, 9), true, "Me"]] }),
+    listing("B000000002", US, { sku: "LEFT", gone: true, shares: { 20: 60 }, checks: [[day(1, 9), true, "Me"], [day(9, 9), true, "Me"]], problems: [{ at: day(9, 8), level: 2, title: "An old warning" }] })];
+  const { board } = open({ files: older(given), cards: boardOf(given).cards });
+  await loadsEnded(board.list);
+  const left = (): HTMLElement => cards().find((one) => one.textContent!.includes("LEFT"))!;
+  const says = (): unknown[] => [sums()[1], sums()[2], rows(".bb-sum"), left().classList.contains("bb-gone")];
+  expect(says()).toEqual(["1", "0", [], true]);
+  expect(blocks(left()).at(-10)!.getAttribute("aria-label")).toContain("1 of 1 check won");
+  blocks(left()).at(-10)!.click();
+  await settle();
+  expect(says()).toEqual(["1", "0", [], true]);
+});
+
+it("a problem 0.9.0's file names whose card is not in the Inbox, moved to the organisation's or past the board's newest 2,000, withholds its listing's ✓, its store's and its day's until a later check finds the Buy Box held", async () => {
+  const stores = { na: { region: "na", names: { [US]: "Home" } }, eu: { region: "eu", names: { A1PA6795UKMFR9: "Euro" } } };
+  // Each: the older checks, a new line's, the problem being yesterday's at nine, and whether the ✓ is lit.
+  for (const [checks, since, lit] of [[[[day(0, 0), false, "Other"]], undefined, false], [[[day(0, 0), true, "Me"]], undefined, true], [[[day(2, 9), true, "Me"]], undefined, false], [[], undefined, false],
+    [[[day(2, 9), true, "Me"]], true, true], [[[day(2, 9), true, "Me"]], false, false]] as [[Date, boolean, string][], boolean | undefined, boolean][]) for (const full of [false, true]) {
+    const files = { ...older([listing("B000000001", US, { shares: { 1: 80 }, problems: [{ at: day(1, 9), level: 3, title: "Lost" }], checks }), listing("B000000002", "A1PA6795UKMFR9", { shares: { 1: 70 } })], { stores }),
+      ...(since === undefined ? {} : { [`${checkKey(atMinute(0, 0, 2)).slice(0, 10)}.jsonl`]: `${JSON.stringify({ at: checkKey(atMinute(0, 0, 2)), marketplace: US, asin: "B000000001", store: "na", storeName: "Home", won: since })}\n` }) };
+    const { board } = open({ files, cards: {} }), list = board.list.getMockImplementation()!;
+    if (full) board.list.mockImplementation((one?: { tab?: string }) => (one?.tab === INBOX ? Promise.resolve(Array.from({ length: 2000 }, (_, n) => ({ file: `newer-${n}.md`, modified: n, size: 1 }))) : list(one)));
+    await loadsEnded(board.list);
+    const store = [...document.querySelectorAll<HTMLButtonElement>(".bb-fold")].find((one) => one.textContent!.includes("Home"))!, why = JSON.stringify([checks, since, full]);
+    expect(store.getAttribute("aria-label"), why).toBe(lit ? "Home, Operational, 80%" : "Home, 80%");
+    store.click();
+    expect([sums()[2], rows(".bb-sum"), head(cards()[0]!)[0]], why).toEqual(["0", [], lit ? "ok" : null]);
+    blocks(cards()[0]!).at(-2)!.focus();
+    expect(dayCard().slice(1), why).toEqual([false]);
+    document.body.replaceChildren();
+  }
+});
+
+it("a day whose checks are not read shows its share and no word on the day: before it is opened, while it is read and where the board refuses it; opened and closed again, it says what its checks found; a day nothing was checked on says ✓", async () => {
+  const L = listing("B000000001", US, { shares: Object.fromEntries(Array.from({ length: 91 }, (_, n) => [n, 80])), checks: [[day(1, 12), true, "Me"], [day(3, 12), true, "Me"], [day(12, 12), false, "Other"], [day(16, 12), true, "Me"], [day(20, 12), true, "Me"]] });
+  for (const files of [boardOf([L]).files, older([L])]) {
+    // The two newest days with a file, in UTC, are read; whether the third day back is one of them is the time zone's.
+    const third = Object.keys(files).filter((file) => /\d{4}-\d{2}-\d{2}\.json/.test(file)).sort().slice(-2).some((file) => file.includes(checkKey(day(3, 12)).slice(0, 10)));
+    const { board } = open({ files, cards: {} }), read = board.read.getMockImplementation()!;
+    await loadsEnded(board.list);
+    let goOn = (): void => {}, refuse = false;
+    const held = new Promise<void>((done) => { goOn = done; });
+    board.read.mockImplementation(async (file: string | { tab: string; file: string }) => { if (refuse) throw new Error("unavailable"); await held; return read(file); });
+    const card = (): HTMLElement => cards()[0]!;
+    const word = (back: number): boolean => { blocks(card()).at(-1 - back)!.focus(); return dayCard().includes("ok Operational"); };
+    expect([1, 7, 3, 12, 16, 20].map(word)).toEqual([true, true, third, false, false, false]);
+    blocks(card()).at(-1 - 12)!.focus();
+    expect(dayCard()[0]).toContain("80%");
+    for (const back of [12, 16]) {
+      blocks(card()).at(-1 - back)!.click();
+      blocks(card())[12]!.focus();
+      expect(dayCard().includes("ok Operational"), `${back} while it is read`).toBe(false);
+      goOn();
+      await settle();
+      blocks(card())[12]!.focus();
+      expect(dayCard().includes("ok Operational"), `${back} read`).toBe(back === 16);
+      document.querySelector<HTMLButtonElement>(".bb-at .bb-icon")!.click();
+      expect(word(back), `${back} closed again`).toBe(back === 16);
+    }
+    refuse = true;
+    blocks(card()).at(-1 - 20)!.click();
+    await settle();
+    document.querySelector<HTMLButtonElement>(".bb-at .bb-icon")!.click();
+    expect(word(20)).toBe(false);
+    document.body.replaceChildren();
+  }
+});
+
+it("two stores of one listing in one marketplace, from 0.9.0: drawn as 0.9.0 drew them, a card that names no store under the store whose file names it", async () => {
+  const stores = { "c-one": { region: "na", names: { [US]: "North" } }, "c-two": { region: "na", names: { [US]: "South" } } };
+  const given = [
+    listing("B000000001", US, { sku: "N", store: "c-one", shares: { 1: 80, 2: 90 }, checks: [[day(1, 9), true, "North"], [day(2, 9), true, "North"], [day(5, 9), false, "Other"]], problems: [{ at: day(1, 10), level: 3, title: "North lost" }, { at: day(3, 9), level: 2, title: "North settled", done: "read", doneAt: day(3, 10) }] }),
+    listing("B000000001", US, { sku: "S", store: "c-two", shares: { 1: 60, 3: 70 }, checks: [[day(1, 9), true, "South"], [day(4, 9), false]], problems: [{ at: day(2, 11), level: 2, title: "South warned" }] }),
+    listing("B000000002", US, { sku: "S2", store: "c-two", shares: { 1: 100 }, checks: [[day(1, 9), true, "South"]] }),
+  ];
+  const cardsOf = Object.fromEntries(Object.entries(boardOf(given).cards).map(([name, raw]) => [name, raw.replace(/^store: .*\n/m, "")]));
+  const draw = async (): Promise<unknown> => {
+    const { board } = open({ files: older(given, { stores, named: true }), cards: cardsOf });
+    await loadsEnded(board.list);
+    const shown = [await drawnAll(), cards().map((card) => feet(card).slice(-6))];
+    document.body.replaceChildren();
+    return shown;
   };
-  const before = await drawn({ [file]: raw });
-  const after = byScript({ [file]: raw }, { [`${US}.json`]: { listings: { B000000001: { won: false, holder: "Example Outlet" } } } });
-  expect(after[file]).toBeUndefined();
-  expect(JSON.parse(after[`${US}.json`]!)["listings"]["B000000001"]).not.toHaveProperty("checks");
-  const now = await drawn(after);
-  expect(before.yesterday).toEqual(["09:00 · My Store", "10:00 · Example Outlet"]);
-  expect(now.yesterday).toEqual(before.yesterday);
-  expect([before.today.includes("1 of 1 check won"), now.today.includes("1 of 2 checks won")]).toEqual([true, true]);
+  const before = await by090(draw), after = await draw();
+  expect(after).toEqual(before);
+  expect(JSON.stringify(after)).toContain("North lost");
+});
+
+it("a new card that names no store, where two stores have its listing, stands on both and leaves neither in order", async () => {
+  const both = ["one", "two"].map((store) => listing("B000000001", US, { store, storeName: store, sku: store, shares: { 1: 80 }, checks: [[day(1, 9), true, "Me"]] }));
+  const name = cardName(day(1, 10), US, "B000000001");
+  const { board } = open({ files: boardOf(both).files, cards: { [name]: "---\ntitle: Lost at ten\nlevel: 3\n---\nWhy.\n" } });
+  await loadsEnded(board.list);
+  document.querySelectorAll<HTMLButtonElement>('.bb-fold[aria-expanded="false"]').forEach((one) => one.click());
+  expect(cards().map((card) => [head(card)[0], feet(card).at(-2)])).toEqual([["now", "now"], ["now", "now"]]);
+});
+
+it("a share that is not a number is no share: it is not drawn or reckoned with, and leaves the one that stands", async () => {
+  const good = listing("B000000001", US, { shares: { 1: 80, 2: 60 } }), files = boardOf([good]).files;
+  const bad = (n: number, share: unknown): void => { const at = dateKey(day(n)), file = `shares/${at.slice(0, 7)}.jsonl`; files[file] = `${files[file] ?? ""}${JSON.stringify({ day: at, marketplace: US, asin: "B000000001", share })}\n`; };
+  for (const [n, share] of [[1, null], [2, "60"], [3, "80"], [4, "80%"], [5, true], [6, []]] as [number, unknown][]) bad(n, share);
+  const { board } = open({ files, cards: {} });
+  await loadsEnded(board.list);
+  expect([cards()[0]!.querySelector(".bb-pct")!.textContent, blocks(cards()[0]!).slice(-7, -1).map((one) => one.dataset["v"])]).toEqual(["70%", ["none", "none", "none", "none", "part", "part"]]);
+});
+
+it("a past day's older file is asked for only when that day is opened, where every day has Amazon's figure", async () => {
+  const given = [listing("B000000001", US, { sku: "ONE", shares: Object.fromEntries(Array.from({ length: 91 }, (_, n) => [n, 90])), checks: [[day(1, 12), true, "Me"], [day(3, 12), true, "Me"], [day(20, 12), false, "Other"]] })];
+  const { board } = open({ files: older(given), cards: {} }), old = `checks/${checkKey(day(20, 12)).slice(0, 10)}.json`;
+  const asked = (): number => board.read.mock.calls.filter(([one]) => one === old).length;
+  await loadsEnded(board.list);
+  expect(asked()).toBe(0);
+  blocks(cards()[0]!).at(-21)!.click();
+  await settle();
+  expect([asked(), blocks(cards()[0]!).some((one) => one.getAttribute("aria-label")!.includes("12:00 · Other"))]).toEqual([1, true]);
+});
+
+it("the skill's own example lines and card name are what the page reads: a listing lost to who holds it, and its day's share", async () => {
+  const said = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8"), [check, share] = [...said.matchAll(/^ {2}(\{.*\})$/gm)].map((one) => JSON.parse(one[1]!) as Record<string, unknown>);
+  const today = { ...check, at: checkKey(atMinute(0, 0, 1)) }, yesterday = { ...share, day: dateKey(day(1)) };
+  const { board } = open({ files: { [`${today.at.slice(0, 10)}.jsonl`]: `${JSON.stringify(today)}\n`, [`shares/${yesterday.day.slice(0, 7)}.jsonl`]: `${JSON.stringify(yesterday)}\n` }, cards: {} });
+  await loadsEnded(board.list);
+  expect([cards().length, cards()[0]!.querySelector(".bb-name")!.textContent, cards()[0]!.querySelector(".bb-pct")!.textContent]).toEqual([1, check!["sku"], "96%"]);
+  blocks(cards()[0]!).at(-1)!.click();
+  await settle();
+  expect(blocks(cards()[0]!)[0]!.getAttribute("aria-label")).toBe(`00:00 · ${String(check!["by"])}`);
+});
+
+it("a line that is no fact, as a check cut off leaves, is passed over, and the file's others stand", async () => {
+  const own = boardOf([listing("B000000001", US, { sku: "ONE", checks: [[atMinute(0, 0, 2), true, "Me"]] })]), [file] = Object.keys(own.files);
+  own.files[file!] = `null\n[1]\n{"at":5,"asin":"B000000009"}\n${own.files[file!]}{"at":"${checkKey(atMinute(0, 0, 3))}","marketplace":"${US}","as`;
+  open(own);
+  await settle();
+  expect([cards().length, blocks(cards()[0]!).at(-1)!.getAttribute("aria-label")!.includes("1 of 1 check won")]).toEqual([1, true]);
 });
 
 it("where the board's window has no message box, the start is drawn without 开始; a board that does not say so keeps it", async () => {
@@ -966,7 +1252,7 @@ it("where the board's window has no message box, the start is drawn without 开�
 it("a day before today with checks and no figure of Amazon's is drawn by its checks, on today's line; a figure, once it comes, takes its place; with neither it stays striped", async () => {
   const checks: [Date, boolean, string][] = [[atMinute(1, 9, 5), true, "Me"], [atMinute(1, 10, 5), false, "Example Outlet"], [atMinute(1, 11, 5), true, "Me"]];
   // Yesterday: checks, no figure. The day before: a figure and checks. Three days back: neither.
-  const own = withDayFiles([...checks, [atMinute(2, 9, 5), false, "Example Outlet"]], { 2: 100, 5: 80 });
+  const own = boardOf([listing("B000000001", US, { checks: [...checks, [atMinute(2, 9, 5), false, "Example Outlet"]] as [Date, boolean, string][], shares: { 2: 100, 5: 80 } })]);
   open(own, {}, "zh");
   await settle();
   const strip = blocks(cards()[0]!);
@@ -978,7 +1264,7 @@ it("a day before today with checks and no figure of Amazon's is drawn by its che
 });
 
 it("a checked day before today moves neither the listing's figure nor the board's card: those are Amazon's figures alone", async () => {
-  const own = withDayFiles([[atMinute(1, 9, 5), false, "Example Outlet"], [atMinute(1, 10, 5), false, "Example Outlet"]], { 2: 100, 3: 80 });
+  const own = boardOf([listing("B000000001", US, { checks: [[atMinute(1, 9, 5), false, "Example Outlet"], [atMinute(1, 10, 5), false, "Example Outlet"]] as [Date, boolean, string][], shares: { 2: 100, 3: 80 } })]);
   open(own, {}, "en");
   await settle();
   expect(blocks(cards()[0]!).at(-2)!.dataset["v"]).toBe("part");
@@ -994,7 +1280,7 @@ const view = (): string[] => { const one = document.querySelector<HTMLElement>("
 
 it("a problem's row opens its card in place, read from the Inbox at the press, in the helper's view of a job: the way back, its title, how it stands, its words; back puts the keyboard on the row", async () => {
   const at = day(1, 9), file = cardName(at, US, "B000000001");
-  const { board } = open(Object.fromEntries([listing("B000000001", US, { problems: [{ at, level: 3, title: "Lost at nine" }] })]), { [file]: inboxCard("Lost at nine", 3, "Another seller holds the Buy Box.\n\nThe price was left.") }, "zh");
+  const { board } = open(boardOf([listing("B000000001", US, { problems: [{ at, level: 3, title: "Lost at nine" }] })]), { [file]: inboxCard("Lost at nine", 3, "Another seller holds the Buy Box.\n\nThe price was left.") }, "zh");
   await settle();
   document.querySelector<HTMLButtonElement>(".bb-sum .bb-prob")!.click();
   await settle();
@@ -1006,7 +1292,7 @@ it("a problem's row opens its card in place, read from the Inbox at the press, i
 });
 
 it("a card the Inbox does not give at the press opens with main's line in the failed form; back, the row stands as it was", async () => {
-  const { board } = open(Object.fromEntries([listing("B000000001", US, { problems: [{ at: day(1, 9), level: 2, title: "Lost at nine", done: "read", doneAt: day(1, 10) }] })]), {}, "zh");
+  const { board } = open(boardOf([listing("B000000001", US, { problems: [{ at: day(1, 9), level: 2, title: "Lost at nine", done: "read", doneAt: day(1, 10) }] })]), {}, "zh");
   await settle();
   board.read.mockImplementation(() => Promise.reject(new Error("unreadable")));
   document.querySelector<HTMLButtonElement>(".bb-done .bb-prob")!.click();
@@ -1027,95 +1313,49 @@ it("the classes the opened card borrows stand in the part of cx Helpers the test
 it("names every marketplace on Amazon's list by its country, in the reader's language, the UK by GB, two in Chinese shorter; an id not on the list prints as it is", async () => {
   const ids = ["A2Q3Y263D00KWC", "A1F83G8C2ARO7P", "A17E79C6D8DWNP", "A2VIGQ35RCS4UG", "A39IBJ37TRP1C6", "A1VC38T7YXB528", "AXXXXXXXXXXXXX"];
   for (const [locale, names] of [["zh", ["巴西站", "英国站", "沙特站", "阿联酋站", "澳大利亚站", "日本站", "AXXXXXXXXXXXXX"]], ["en", ["Brazil", "United Kingdom", "Saudi Arabia", "United Arab Emirates", "Australia", "Japan", "AXXXXXXXXXXXXX"]]] as const) {
-    open(Object.fromEntries([listing("B000000001", US), ...ids.map((id, k) => listing(`B00000001${k}`, id))]), {}, locale);
+    open(boardOf([listing("B000000001", US), ...ids.map((id, k) => listing(`B00000001${k}`, id))]), {}, locale);
     await settle();
     expect([...document.querySelectorAll(".bb-where")].map((one) => one.textContent), locale).toEqual(locale === "zh" ? ["美国站", ...names] : ["United States", ...names]);
   }
 });
 
 /** 130 listings of one marketplace, each with a share three days ago. */
-const many = (): Record<string, string> => Object.fromEntries(Array.from({ length: 130 }, (_, k) => listing(`B0${String(k + 1).padStart(8, "0")}`, US, { sku: `SKU-${k + 1}`, shares: { 3: 90 } })));
-const counted: Record<string, number | string> = {};
-afterEach(() => { if (Object.keys(counted).length > 0) writeFileSync(join(tmpdir(), "cx-featured-offer-reads.json"), JSON.stringify(counted, null, 1)); });
+const many = (): Made => boardOf(Array.from({ length: 130 }, (_, k) => listing(`B0${String(k + 1).padStart(8, "0")}`, US, { sku: `SKU-${k + 1}`, shares: { 3: 90 } })));
 
-it("of 130 listings, every tenth refused at first and one refused for good, draws those read when the load ends, asks again for the refused alone at the next load, and the figures wait until all are read", async () => {
-  const own = many();
-  const files = Object.keys(own).sort();
-  const lost = files[64]!;
-  const page = open(own, {}, "en", 200);
-  const read = page.board.read.getMockImplementation()!;
-  const asked = new Map<string, number>();
+it("of forty days' files, every tenth refused at first and one refused for good, the page draws what is read when the load ends and asks again for the refused alone; the figures wait for the months' and the newest days'", async () => {
+  const own = boardOf([listing("B000000001", US, { shares: { 5: 90 }, checks: Array.from({ length: 40 }, (_, n): [Date, boolean, string] => [day(n + 1, 12), true, "Me"]) })]);
+  const files = Object.keys(own.files).filter((file) => !file.startsWith("shares/")).sort();
+  const lost = files[4]!, page = open(own, {}, "en", 200), read = page.board.read.getMockImplementation()!, asked = new Map<string, number>();
   page.board.read.mockImplementation((file: string | { tab: string; file: string }) => {
-    const name = typeof file === "string" ? file : file.file;
-    const n = (asked.get(name) ?? 0) + 1;
+    const name = String(file), n = (asked.get(name) ?? 0) + 1;
     asked.set(name, n);
-    if (name === lost || (n === 1 && files.indexOf(name) % 10 === 9)) return Promise.reject(new Error("unavailable"));
-    return read(file);
+    return name === lost || (n === 1 && files.indexOf(name) % 10 === 7) ? Promise.reject(new Error("unavailable")) : read(file);
   });
   await loadsEnded(page.board.list);
-  const first = cards().length, firstDraws = counts().draws;
-  const figures = [...document.querySelectorAll(".bp-figures dd")].map((one) => one.textContent);
-  // The page's own retry, 3 s after a load the board refused part of.
+  expect([cards().length, sums()[0]]).toEqual([1, "90%"]);
   while (ownLists(page.board.list) < 2) await new Promise((done) => setTimeout(done, 20));
   await loadsEnded(page.board.list);
-  counted["refused: reads after the second load"] = [...asked.values()].reduce((a, b) => a + b, 0);
-  counted["refused: draws of the first load, of the second"] = `${firstDraws}, ${counts().draws - firstDraws}`;
-  expect(first).toBe(130 - 13 - 1);
-  expect(figures.slice(0, 2)).toEqual(["—", "—"]);
-  expect(cards().length).toBe(129);
-  expect(asked.get(files[0]!)).toBe(1);
-  expect(asked.get(files[9]!)).toBe(2);
-  expect(asked.get(lost)).toBe(2);
-  // 116 files read in the first load: at 8, 16, 32 and 64, and at its end; 13 in the second: at 8 and at its end.
-  expect([firstDraws, counts().draws - firstDraws]).toEqual([5, 2]);
+  const again = files.filter((_, n) => n % 10 === 7);
+  expect([asked.get(files[0]!), ...again.map((file) => asked.get(file)), asked.get(lost)]).toEqual([1, ...again.map(() => 2), 2]);
 }, 10_000);
 
-it("opened cold in the middle of a check that writes 130 listings' files one by one, a notice each, draws the listings before the check ends and reads only what changed", async () => {
-  const own = many();
-  const files = Object.keys(own).sort();
-  const modified = new Map(files.map((file) => [file, 1]));
+it("opened cold while a check adds 130 listings' lines to the day's file, a notice each: the listings are drawn before the check ends, and only that file is read again", async () => {
+  const whole = many(), [today, lines] = Object.entries(whole.files).find(([file]) => !file.startsWith("shares/"))!, all = lines.trim().split("\n");
+  const own: Made = { files: { ...whole.files, [today]: "" }, cards: {} };
   const page = open(own, {}, "en", 200);
-  page.board.list.mockImplementation(async () => { await new Promise((done) => setTimeout(done, 1)); return files.map((file) => ({ file, modified: modified.get(file)!, size: 1 })); });
   let midway = -1;
-  for (let k = 0; k < 130; k += 1) {
-    modified.set(files[k]!, 2);
+  for (const [k, line] of all.entries()) {
+    own.files[today] += `${line}\n`;
     page.tell("files");
     await new Promise((done) => setTimeout(done, 3));
     if (k === 100) midway = cards().length;
   }
-  const writing = page.board.read.mock.calls.length;
   await loadsEnded(page.board.list);
-  counted["130 changes, opened cold: listings drawn at the 100th write"] = midway;
-  counted["130 changes, opened cold: reads while the check wrote"] = writing;
-  counted["130 changes, opened cold: reads in all"] = page.board.read.mock.calls.length;
-  counted["130 changes, opened cold: loads, draws"] = `${counts().loads}, ${counts().draws}`;
   expect(midway).toBe(130);
   expect(cards().length).toBe(130);
-  expect(page.board.read.mock.calls.length).toBeLessThanOrEqual(130 + 130);
+  const reads = page.board.read.mock.calls.map(([file]) => String(file));
+  expect([reads.filter((file) => file.startsWith("shares/")).length, reads.filter((file) => file === today).length <= counts().loads]).toEqual([1, true]);
 }, 30_000);
-
-/** A shop after 0.7.0, a quarter of the size measured in Chrome: 150 listings in 10 marketplaces, one share each, and the day's hourly checks; as 150 files of before or 10 of now. */
-const TEN = ["ATVPDKIKX0DER", "A2EUQ1WTGCTBG2", "A1AM78C64UM0Y8", "A2Q3Y263D00KWC", "A28R8C7NBKEWEA", "A1RKKUPIHCS9HS", "A1F83G8C2ARO7P", "A13V1IB3VIYZZH", "AMEN7PMS3EDWL", "A1805IZSGTT6HS"];
-function shop(shape: "old" | "new"): Record<string, string> {
-  const own: Record<string, string> = { "stores.json": JSON.stringify({ na: { region: "na", names: { [US]: "One" } } }) };
-  const markets: Record<string, Record<string, unknown>> = {};
-  const names: string[] = [];
-  for (let k = 0; k < 150; k += 1) {
-    const market = TEN[k % 10]!, asin = `B0${String(k + 1).padStart(8, "0")}`;
-    const one = { asin, sku: `SKU-${k + 1}`, shares: { [dateKey(day(3))]: 95 } };
-    if (shape === "old") own[`${market}-${asin}.json`] = JSON.stringify({ ...one, marketplace: market, inbox: INBOX });
-    else (markets[market] ??= {})[asin] = one;
-    names.push(`${market}-${asin}`);
-  }
-  for (const [market, listings] of Object.entries(markets)) own[`${market}.json`] = JSON.stringify({ marketplace: market, inbox: INBOX, listings });
-  const days: Record<string, Record<string, Record<string, unknown>>> = {};
-  for (let hour = 0; hour < 24; hour += 1) {
-    const at = atMinute(1, hour, 36);
-    for (const name of names) ((days[`checks/${checkKey(at).slice(0, 10)}.json`] ??= {})[name] ??= {})[checkKey(at)] = { won: true, by: "One" };
-  }
-  for (const [file, held] of Object.entries(days)) own[file] = JSON.stringify(held);
-  return own;
-}
 
 it("a load whose draw throws still ends: the error is said in the console, and the next notice loads and draws", async () => {
   const own = many();
@@ -1143,72 +1383,32 @@ it("a draw reads the rows' width once, before any row draws, whatever the number
   const page = open(own, {}, "en", 900);
   Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get(this: HTMLElement) { if (this.classList.contains("bb-track")) { if (this.isConnected) reads += 1; return 900; } return 0; } });
   await loadsEnded(page.board.list);
-  counted["130 listings: draws, reads of the rows' width"] = `${counts().draws}, ${reads}`;
   expect(cards().length).toBe(130);
   expect(reads).toBe(counts().draws);
 });
 
-it("A shop of 150 listings, as 150 files of before and as 10 of now: at most 8 reads out at once, the first rows after the first few reads, every file read once but the one refused once, asked again alone; the draws counted", async () => {
-  for (const shape of ["old", "new"] as const) {
-    const own = shop(shape);
-    const files = Object.keys(own).filter((file) => !file.startsWith("checks/") && file !== "stores.json").sort();
-    const refusedOnce = files[3]!;
-    // At the board's narrowest, 15 days to a strip; the large shop, 600, stands in the Chrome measure, past a runner's heap here.
-    const page = open(own, {}, "en", 200);
-    const read = page.board.read.getMockImplementation()!;
-    const asked = new Map<string, number>();
-    let out = 0, most = 0, readAtFirstRows = -1;
-    page.board.read.mockImplementation(async (file: string | { tab: string; file: string }) => {
-      const name = typeof file === "string" ? file : file.file;
-      asked.set(name, (asked.get(name) ?? 0) + 1);
-      out += 1; most = Math.max(most, out);
-      try {
-        // A read slower than the page's first draw, 150 ms after the first file, where there are few files.
-        await new Promise((done) => setTimeout(done, shape === "new" ? 200 : 20));
-        if (name === refusedOnce && asked.get(name) === 1) throw new Error("unavailable");
-        return await read(file);
-      } finally { out -= 1; }
-    });
-    await loadsEnded(page.board.list, () => { if (readAtFirstRows < 0 && cards().length > 0) readAtFirstRows = page.board.read.mock.calls.length; });
-    // The refused file's own retry, 3 s after the load.
-    while (ownLists(page.board.list) < 2) await new Promise((done) => setTimeout(done, 20));
-    await loadsEnded(page.board.list);
-    counted[`150 listings, ${files.length} files: loads, draws`] = `${counts().loads}, ${counts().draws}`;
-    expect(counts().draws, shape).toBeLessThanOrEqual(shape === "old" ? 10 : 5);
-    counted[`150 listings, ${files.length} files: reads when the first rows stood`] = readAtFirstRows;
-    counted[`150 listings, ${files.length} files: reads`] = page.board.read.mock.calls.length;
-    counted[`150 listings, ${files.length} files: most reads out at once`] = most;
-    expect(cards().length, shape).toBe(150);
-    expect(most, shape).toBeLessThanOrEqual(8);
-    expect(readAtFirstRows, shape).toBeGreaterThan(0);
-    expect(readAtFirstRows, shape).toBeLessThan(page.board.read.mock.calls.length);
-    expect(asked.get(refusedOnce), shape).toBe(2);
-    expect(files.filter((file) => file !== refusedOnce).every((file) => asked.get(file) === 1), shape).toBe(true);
-    document.body.replaceChildren();
-  }
-}, 150_000);
+it("a shop of 150 listings with ninety days of checks and no figure of Amazon's: at most 16 reads out at once, the first rows after the first few, each file read once", async () => {
+  const checks = Array.from({ length: 89 }, (_, n): [Date, boolean, string] => [day(n + 1, 12), true, "One"]);
+  const page = open(boardOf(Array.from({ length: 150 }, (_, k) => listing(`B0${String(k + 1).padStart(8, "0")}`, US, { sku: `SKU-${k + 1}`, checks }))), {}, "en", 200);
+  let readAtFirstRows = -1;
+  await loadsEnded(page.board.list, () => { if (readAtFirstRows < 0 && cards().length > 0) readAtFirstRows = page.board.read.mock.calls.length; });
+  const reads = page.board.read.mock.calls.map(([file]) => String(file));
+  expect([cards().length, new Set(reads).size, page.most() <= 16, readAtFirstRows > 0 && readAtFirstRows < reads.length, counts().draws <= 6]).toEqual([150, reads.length, true, true, true]);
+}, 60_000);
 
-it("a store's head carries ✓ and its word only when every file of that store and every problem's card is read, and neither ✓ nor ! before; another store still read keeps neither", async () => {
-  const DE = "A1PA6795UKMFR9", JP = "A1VC38T7YXB528", MX = "A1AM78C64UM0Y8";
-  const own = Object.fromEntries([stores({ na: ["na", { [US]: "Home" }], eu: ["eu", { [DE]: "Euro" }], fe: ["fe", { [JP]: "Far" }], mx: ["mx", { [MX]: "Mex" }] }), listing("B000000001", US, { sku: "US-ONE" }), listing("B000000002", DE, { sku: "DE-LOST", problems: [{ at: atMinute(0, 8, 0), level: 3, title: "Lost" }] }), listing("B000000003", DE, { sku: "DE-HELD" }), listing("B000000004", JP, { sku: "JP-HELD" }), listing("B000000005", JP, { sku: "JP-READ" }),
-    // Eight files of a fourth store, so that the load draws, at its eighth file read, before the held ones and some of these are read.
-    ...Array.from({ length: 8 }, (_, k) => listing(`B00000002${k}`, MX, { sku: `MX-${k}` }))]);
-  const page = open(own, {}, "en", 900);
-  const read = page.board.read.getMockImplementation()!;
+it("a store's head carries ✓ and its word only when every file the strips need and every problem's card is read, and neither before", async () => {
+  const DE = "A1PA6795UKMFR9";
+  const own = boardOf([listing("B000000001", US, { store: "na", storeName: "Home", shares: { 1: 90 } }), listing("B000000002", DE, { store: "eu", storeName: "Euro", problems: Array.from({ length: 9 }, (_, n) => ({ at: day(n + 1, 8), level: 3, title: `Lost ${n}` })) })]);
+  const page = open(own, {}, "en", 900), read = page.board.read.getMockImplementation()!;
   let hold = true;
   page.board.read.mockImplementation(async (file: string | { tab: string; file: string }) => {
-    while (hold && (file === `${DE}-B000000003.json` || file === `${JP}-B000000004.json`)) await new Promise((done) => setTimeout(done, 5));
+    while (hold && String(file).startsWith("shares/")) await new Promise((done) => setTimeout(done, 5));
     return read(file);
   });
-  // The load's first draw, at its eighth file read, while two files are held.
   while (counts().draws === 0) await new Promise((done) => setTimeout(done, 5));
-  const heads = (): [string, string | null][] => [...document.querySelectorAll(".bb-fold")].map((one) => [one.getAttribute("aria-label")!, one.querySelector(".bs-icon")!.getAttribute("data-k")]);
-  const figures = (): (string | null)[] => [...document.querySelectorAll(".bp-figures dd")].map((one) => one.textContent);
-  const earlyHeads = heads(), earlyFigures = figures();
+  const marks = (): (string | null)[][] => [...document.querySelectorAll(".bb-fold")].map((one) => [one.querySelector("[dir]")!.textContent, one.querySelector(".bs-icon")!.getAttribute("data-k")]);
+  expect([marks(), sums()[0]]).toEqual([[["Euro", "now"], ["Home", null]], "—"]);
   hold = false;
   await loadsEnded(page.board.list);
-  expect(Object.fromEntries(earlyHeads.map(([said, mark]) => [said.split(",")[0], [mark, said.includes("Operational")]]))).toEqual({ Euro: [null, false], Far: [null, false], Home: ["ok", true], Mex: [null, false] });
-  expect(earlyFigures).toEqual(["—", "—", "—"]);
-  expect(heads().map(([, mark]) => mark).sort()).toEqual(["now", "ok", "ok", "ok"]);
-  expect(figures()).not.toEqual(["—", "—", "—"]);
+  expect([marks(), sums()]).toEqual([[["Euro", "now"], ["Home", "ok"]], ["90%", "2", "9"]]);
 }, 20_000);

@@ -1,6 +1,6 @@
 {
   "name": "@comchatx/cx-featured-offer",
-  "version": "0.9.0",
+  "version": "0.10.0-next.0",
   "description": "Has cx guard your Buy Box and fix what you allow when it's lost.",
   "license": "MIT",
   "author": "ComChatX",
@@ -60,7 +60,8 @@
         "en": "Buy Box"
       },
       "commands": [
-        "cron"
+        "cron",
+        "cx-background"
       ]
     },
     "skills": {
@@ -87,8 +88,7 @@
   "type": "module",
   "pi": {
     "extensions": [
-      "./extensions/buy-box-folder.ts",
-      "./extensions/card-from.ts"
+      "./extensions/helper-name.ts"
     ],
     "skills": [
       "./skills"
@@ -121,11 +121,12 @@
     "@amaster.ai/pi-task-scheduler": "0.1.45",
     "@comchatx/cx-board": "0.7.1",
     "@comchatx/cx-board-tasks": "0.6.3",
-    "@comchatx/cx-schedule": "0.13.0",
-    "@comchatx/cx-subagents": "0.21.0",
+    "@comchatx/cx-schedule": "0.14.0",
+    "@comchatx/cx-subagents": "0.22.0",
     "@earendil-works/pi-ai": "1.8.0",
     "@earendil-works/pi-coding-agent": "1.8.0",
     "@types/node": "26.2.0",
+    "cx-featured-offer-0.9.0": "npm:@comchatx/cx-featured-offer@0.9.0",
     "happy-dom": "20.14.5",
     "pi-subagents": "0.90.0",
     "typescript": "7.0.2",
