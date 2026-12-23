@@ -40,14 +40,15 @@ function cx(body: Body, last: string) {
   // A guard as an earlier version made it: a task whose prompt is a turn of cx's.
   if (last.startsWith("OLD C")) return call("scheduler_create", { name: GUARD_C, type: "cron", schedule: "0 9 * * *", prompt: `Check the Buy Box of ${C} as its featured-offer.md says.` });
   if (last.startsWith("MOVE C")) return call("scheduler_update", { taskId: last.split(" ")[2], prompt: guard(C) });
-  const ask = /Answer with helper_message, run ([\w-]+)/.exec(last);
-  if (ask !== null && !made(body).includes("helper_message")) return call("helper_message", { run: ask[1], message: "Leave the price; the seller answers on the card." });
+  if (last.includes("Answer with helper_message.") && !made(body).includes("helper_message")) return call("helper_message", { agent: "buy-box", message: "Leave the price; the seller answers on the card." });
   return say("Noted.");
 }
 
-// The scripted helper reads each listing its task names, and asks cx on a check of B.
-function helper(body: Body) {
-  const task = words((body.contents ?? []).find((one) => one.role === "user")?.parts);
+// The scripted helper reads each listing its newest task names, its earlier ones standing before it in its one conversation, and asks cx on
+// a check of B.
+function helper(whole: Body) {
+  const contents = whole.contents ?? [], at = contents.findLastIndex((one) => one.role === "user" && words(one.parts).includes("Buy Box check of "));
+  const body: Body = { contents: contents.slice(at) }, given = words(contents[at]?.parts), task = given.slice(given.lastIndexOf("Buy Box check of "));
   const scope: string[] = task.match(/B0[0-9A-Z]{8}/g) ?? [];
   const steps = made(body);
   const read = steps.filter((step) => step === "read").length;
@@ -147,7 +148,7 @@ it("a guard is a scheduled task naming buy-box: its time starts the helper with 
   const folders = () => (existsSync(runs) ? readdirSync(runs).filter((run) => !run.startsWith(".")).map((run) => join(runs, run)) : []);
   const statuses = () => folders().map((dir) => join(dir, "status.json")).filter(existsSync).map((file) => ({ run: file, ...JSON.parse(readFileSync(file, "utf8")) as Status }));
   const tasksFile = () => (existsSync(data) ? readdirSync(data).find((one) => /^tasks-[0-9a-f]{64}\.json$/.test(one)) : undefined);
-  const tasks = () => { const file = tasksFile(); return file === undefined ? [] : JSON.parse(readFileSync(join(data, file), "utf8")) as { id: string; name?: string; prompt: string; lastStatus?: string; runHistory?: unknown[] }[]; };
+  const tasks = () => { const file = tasksFile(); return file === undefined ? [] : JSON.parse(readFileSync(join(data, file), "utf8")) as { id: string; name?: string; enabled?: boolean; prompt: string; lastStatus?: string; runHistory?: unknown[] }[]; };
   // What a failure says: each run's own record, the scheduler's file, and pi's stderr; nothing of the machine beyond these paths.
   explain = () => [
     ...folders().map((dir) => `run ${dir} status: ${tail(join(dir, "status.json"), 1)} events: ${tail(join(dir, "events.jsonl"), 6)}`),
@@ -195,6 +196,10 @@ it("a guard is a scheduled task naming buy-box: its time starts the helper with 
   expect(cards("background-tasks").concat(cards("后台任务")).find((card) => card.includes(GUARD_A))).toContain('runner: "buy-box"');
   expect(cards("helpers").concat(cards("帮手")).some((card) => card.includes(`Buy Box check of ${A}`))).toBe(true);
 
+  // A comes due each minute, and would go into the conversation B is asked in.
+  send({ type: "prompt", message: `/cron disable ${idOf(GUARD_A)}` });
+  await until(() => (tasks().find((one) => one.name === GUARD_A)?.enabled === false ? true : undefined), 15_000, "A switched off");
+
   // B, by ▶: the helper asks, cx answers, and the helper's end gives cx one more turn.
   const pressed = Date.now();
   // ▶ calls the scheduler's own command, which starts no turn of cx's.
@@ -202,7 +207,7 @@ it("a guard is a scheduled task naming buy-box: its time starts the helper with 
   await until(() => done(2), 90_000, "B's run, which asks");
   await pause(3_000);
   expect(cxBetween(pressed, firstHelper(pressed)!)).toEqual([]);
-  expect(cxSince(pressed).some((one) => one.last.includes("(buy-box) asks you"))).toBe(true);
+  expect(cxSince(pressed).some((one) => one.last.includes("buy-box asks you"))).toBe(true);
   expect(readsOf(B)).toEqual([B]);
 
   // C: a guard an earlier version made is a turn of cx's; changing its task moves it to the helper, the same task, its id kept.
