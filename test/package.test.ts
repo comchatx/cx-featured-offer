@@ -10,7 +10,7 @@ const SENTENCE = "Guard the Buy Box of [ASINs]. What you may change, and the low
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const manifest = (): Record<string, any> => JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 
-it("the pinned pi loads one template, /featured-offer-guard, one skill, guard-instruction, and one extension, which says the helper's name", async () => {
+it("the pinned pi loads one template, /featured-offer-guard, one skill, guard-instruction, and two extensions, which say the helper's name and fetch the past days", async () => {
   const { loader } = await loadPackage(ROOT);
   const prompts = loader.getPrompts();
   expect(prompts.diagnostics).toEqual([]);
@@ -19,7 +19,7 @@ it("the pinned pi loads one template, /featured-offer-guard, one skill, guard-in
   expect(skills.diagnostics).toEqual([]);
   expect(skills.skills.map((skill) => [skill.name, skill.filePath])).toEqual([["guard-instruction", join(ROOT, "skills", "guard-instruction", "SKILL.md")]]);
   expect(manifest()["comchatx"]["skills"]).toEqual({ "guard-instruction": { zh: "说明 Buy Box 守护怎么设置，指令和检查结果各在哪里。", en: "How a Buy Box guard is set up, and where its instructions and findings are kept." } });
-  expect(loader.getExtensions().extensions.map((one) => one.path)).toEqual([join(ROOT, "extensions", "helper-name.ts")]);
+  expect(loader.getExtensions().extensions.map((one) => one.path)).toEqual([join(ROOT, "extensions", "helper-name.ts"), join(ROOT, "extensions", "past-days.ts")]);
 });
 
 it("/featured-offer-guard reaches the model as its sentence, and with words after it as the sentence then the words", async () => {
@@ -36,7 +36,7 @@ it("is @comchatx/cx-featured-offer; the Plugins page installs every borrowed plu
   expect([manifest()["name"], manifest()["repository"]["url"]]).toEqual(["@comchatx/cx-featured-offer", "git+https://github.com/comchatx/cx-featured-offer.git"]);
   expect(manifest()["comchatx"]["needs"]).toEqual(["@comchatx/cx-schedule"]);
   expect(manifest()["comchatx"]["builds"]).toEqual(["@comchatx/cx-schedule", "cx-listing-playbook", { on: "cx-amazon-sp-api", why: { en: "Reads your offers and changes your prices.", zh: "用于读取报价，并在店铺里改价。" } }, { on: "cx-keepa", need: "optional", why: { en: "Lets cx read the Buy\u00a0Box's history as it looks for why.", zh: "用于让 cx 查原因时也看 Buy\u00a0Box 的历史。" } }, "@comchatx/cx-board", "@comchatx/cx-board-tasks", "@comchatx/cx-subagents"]);
-  expect(manifest()["pi"]).toEqual({ extensions: ["./extensions/helper-name.ts"], skills: ["./skills"], prompts: ["./prompts"] });
+  expect(manifest()["pi"]).toEqual({ extensions: ["./extensions/helper-name.ts", "./extensions/past-days.ts"], skills: ["./skills"], prompts: ["./prompts"] });
   for (const field of ["dependencies", "bundleDependencies", "bundledDependencies"]) expect(manifest()[field], field).toBeUndefined();
 });
 
@@ -49,10 +49,14 @@ it("ships one helper for pi-subagents, buy-box, named to cx, in the background, 
   expect(facts).toMatchObject({ name: "buy-box", advertise: "true", async: "true", timeoutMs: "2147483647", systemPromptMode: "append", inheritProjectContext: "true", inheritSkills: "true" });
   const words = body(file).replace(/\s+/g, " ");
   // What a check is stands here, where every request of the helper has it: a skill read once is folded away.
-  expect(words).toContain("A check covers the listings its task names; for a whole store, those the store has at this check. `won` is what Amazon answered at this check; an earlier file, or what you remember, is not that answer. A listing this check got no answer for is written `failed`, and that is news to the seller.");
+  expect(words).toContain("A check covers the listings its task names; for a whole store, those the store has at this check. `won` is what Amazon answered at this check; an earlier file, or what you remember, is not that answer. A listing this check got no answer for is written `failed`, and that is news to the seller. The asking is complete when each of its listings has its line, answered or `failed`; the task's next check asks again.");
   // What the guard is for, whose words hold, and what is news; how to look and what to do first are the helper's.
   for (const said of ["When it is lost or at risk, find out why, change in the shop what the seller allows, and leave a plan for what needs the seller or Amazon.", "`helpers/agent-buy-box.md`", "`/tenant/listings/<ASIN>/featured-offer.md`", "no price goes below it.",
-    "Where they say to change nothing, the seller gets the cause and a plan.", "What may cost the Buy Box later, such as stock or a shipment on its way, is a warning and is news too. How urgent a problem is follows what this seller said.", "A cause you did not find is told as not found, with what you looked at."]) expect(words).toContain(said);
+    "Where they say to change nothing, the seller gets the cause and a plan.", "What may cost the Buy Box later, such as stock or a shipment on its way, is a warning and is news too. How urgent a problem is follows what this seller said.", "A cause you did not find is told as not found, with what you looked at.",
+    "Where the seller gave a floor and allows price changes, the floor is also written as Amazon's own minimum price, on every listing it covers and also when nothing is lost. A price they later set by hand below it can stop the offer. The seller hears once that the minimum is written, in a check with no other news too. The minimum is no guarantee: whoever may change the price may change it.",
+    "Amazon gives a number for an offer, its featured offer expected price: at or below it the offer can win the Buy Box, which is no promise. Where the floor is above that number, going down to it will most likely not win, and each sale brings the seller that much less. A lower price is one way of several.",
+    // cx Helpers' own words in its `helper.md` (0.22.3): a plugin's helper starts with its own text alone.
+    "The seller reads what you return too, and knows a file by its title, not its path. Its path, given once, is for cx, which opens it. What you want to know of the seller reaches them through cx. The seller knows a listing as the Buy Box page names it, by its SKU, or its ASIN where it has none; a baseline and what a call costs are not words of theirs."]) expect(words).toContain(said);
   expect(words).not.toMatch(/ask the seller|make no change|in one line|\.jsonl?\b|script|out_of_scope|cx raw/);
 });
 
@@ -62,14 +66,14 @@ it("the guard's purpose stands where a model reads before it opens a file: the h
   expect(body(file).trim().split("\n")[0]).toMatch(/^You guard the seller's Buy Box\. When it is lost or at risk, find out why/);
 });
 
-it("the tarball holds the helper, the template, the skill, the extension, the board page, the README and the licence alone", () => {
+it("the tarball holds the helper, the template, the skill, the extensions, the board page, the README and the licence alone", () => {
   const out = scratch();
   // npm 11 answers an array of packs and npm 12 an object keyed by the package's name.
   const answer = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts", "--pack-destination", out], { cwd: ROOT, encoding: "utf8" })) as
     { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>;
   const packs = Array.isArray(answer) ? answer : Object.values(answer);
   expect(packs).toHaveLength(1);
-  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/helper-name.ts", "package.json", "page/buybox.html", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
+  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/helper-name.ts", "extensions/past-days.ts", "package.json", "page/buybox.html", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
 }, 60_000);
 
 it("the comchatx field carries no description, which the Plugins page never draws: the card's Chinese line is about", () => {
