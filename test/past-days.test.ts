@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import extension, { type Amazon, AT_ONCE, fillAll, lacking, PACE, REST } from "../extensions/past-days.js";
 
-const DAY = 86_400_000, START = Date.UTC(2026, 11, 23, 18), US = "ATVPDKIKX0DER", UK = "A1F83G8C2ARO7P";
+const DAY = 86_400_000, START = Date.UTC(2026, 11, 23, 18), US = "ATVPDKIKX0DER", UK = "A1F83G8C2ARO7P", CA = "A2EUQ1WTGCTBG2";
 const day = (back: number): string => new Date(START - back * DAY).toISOString().slice(0, 10);
 let tree: string, dir: string;
 beforeEach(() => { tree = mkdtempSync(join(tmpdir(), "past-days-")); dir = join(tree, "board", "p1", "buy-box"); mkdirSync(join(dir, "shares"), { recursive: true }); });
@@ -16,21 +16,21 @@ type Ended = Awaited<ReturnType<Amazon["getReports"]>>[number];
 type Asked = Parameters<Amazon["getReports"]>[2];
 
 /** Amazon's plugin as a stand-in: `end` says how each report ends, else done with a share of 90 for each ASIN of `rows`. The clock jumps. */
-function world(rows: string[], end: (day: string, now: number) => Partial<Ended> | undefined = () => undefined, other = 200) {
+function world(rows: string[], end: (day: string, marketplace: string) => Partial<Ended> | undefined = () => undefined) {
   let now = START, n = 0;
-  const calls: { at: number; asked: Asked; again: number }[] = [], cx: string[][] = [];
-  const amazon: Amazon = { ORIGINS: { na: "na.example", eu: "eu.example", fe: "fe.example" }, getReports: async (ports, _tree, asked) => {
+  const calls: { at: number; asked: Asked; again: number }[] = [];
+  const amazon: Amazon = { getReports: async (ports, _tree, asked) => {
     calls.push({ at: now, asked, again: ports.again });
     now += 60_000;
     return asked.reports.map((one) => {
-      const said = end(one.dataStartTime!.slice(0, 10), now), file = `report-${++n}.json`;
+      const said = end(one.dataStartTime!.slice(0, 10), one.marketplaceIds[0]!), file = `report-${++n}.json`;
       if (said === undefined) writeFileSync(join(tree, file), JSON.stringify({ salesAndTrafficByAsin: rows.map((asin) => ({ parentAsin: "B0PARENT00", childAsin: asin, trafficByAsin: { buyBoxPercentage: 90 } })) }));
       return { state: "done", reportType: one.reportType, reportId: String(n), how: "made", file, bytes: 1, ...said } as Ended;
     });
   } };
-  const ports = { now: () => now, sleep: async (ms: number) => { now += ms; }, read: async () => "", fetch: async () => ({ status: 200, bytes: Buffer.from("") }), cx: async (args: readonly string[]) => { cx.push([...args]); return { code: 0, stdout: JSON.stringify({ paths: [{ http_status: other }] }), stderr: "" }; } };
+  const ports = { now: () => now, sleep: async (ms: number) => { now += ms; }, read: async () => "", fetch: async () => ({ status: 200, bytes: Buffer.from("") }), cx: async () => ({ code: 0, stdout: "", stderr: "" }) };
   const asked = new Map<string, number>();
-  return { calls, cx, go: (signal = new AbortController().signal) => fillAll(dir, tree, amazon, ports, asked, signal), wait: (ms: number) => { now += ms; }, days: () => calls.flatMap((one) => one.asked.reports.map((each) => each.dataStartTime!.slice(0, 10))) };
+  return { calls, go: (signal = new AbortController().signal) => fillAll(dir, tree, amazon, ports, asked, signal), wait: (ms: number) => { now += ms; }, days: () => calls.flatMap((one) => one.asked.reports.map((each) => each.dataStartTime!.slice(0, 10))) };
 }
 const failed = (status?: number): Partial<Ended> => ({ state: "failed", step: "createReport", words: "Unauthorized", ...(status === undefined ? {} : { status }) }) as Partial<Ended>;
 
@@ -62,7 +62,7 @@ it("asks each store for its own days, in its marketplace's region and by its nam
 
 it("writes `null` for a day over three days old with no row, leaves a newer one out, and asks for that again six hours later at the soonest", async () => {
   check("B000000001");
-  const w = world([], (of) => (of === day(5) ? { state: "cancelled" } : undefined));
+  const w = world([]);
   await w.go();
   expect(shares().every((one) => one["share"] === null)).toBe(true);
   expect([1, 2, 3, 4, 5].map((back) => shares().some((one) => one["day"] === day(back)))).toEqual([false, false, false, true, true]);
@@ -90,23 +90,26 @@ it("writes nothing of a report that failed or is no report, and leaves off where
   expect([w.calls.length, shares()]).toEqual([1, []]);
 });
 
-it("says in the month's file that the role is missing where the same address answers for another role's report, once, and that it is over", async () => {
+it("writes `null` for an old day whose report Amazon cancelled or whose row has no figure, and nothing for a new one", async () => {
   check("B000000001");
-  let role = false;
-  const w = world(["B000000001"], () => (role ? undefined : failed(403)));
-  await w.go(); await w.go();
-  expect([w.calls.length, shares()]).toEqual([2, [{ at: expect.any(String), region: "na", refused: "Unauthorized" }]]);
-  expect(w.cx[0]).toEqual(["raw", "amazon-sp-api", "--origin", "na.example", "--method", "GET", "--path", "/reports/2021-06-30/reports", "--query", "reportTypes=GET_MERCHANT_LISTINGS_ALL_DATA", "--json"]);
-  role = true;
-  await w.go();
-  expect(shares().filter((one) => "refused" in one).map((one) => one["refused"])).toEqual(["Unauthorized", null]);
+  writeFileSync(join(tree, "bare.json"), JSON.stringify({ salesAndTrafficByAsin: [{ parentAsin: "B0PARENT00", childAsin: "B000000001", trafficByAsin: { sessions: 3 } }] }));
+  await world(["B000000001"], (of) => (of === day(10) || of === day(2) ? { state: "cancelled" } : of === day(11) ? { file: "bare.json" } : undefined)).go();
+  expect([2, 9, 10, 11].map((back) => shares().find((one) => one["day"] === day(back))?.["share"])).toEqual([undefined, 90, null, null]);
 });
 
-it("says nothing of the role where Amazon refuses that question too", async () => {
-  check("B000000001");
-  const w = world([], () => failed(403), 403);
+it("ends the round of a marketplace Amazon refuses, and goes on with the store's others", async () => {
+  check("B000000001"); check("B000000001", { marketplace: CA });
+  const w = world(["B000000001"], (_day, marketplace) => (marketplace === CA ? failed(403) : undefined));
   await w.go();
-  expect(shares()).toEqual([]);
+  expect([shares().length, new Set(shares().map((one) => one["marketplace"]))]).toEqual([89, new Set([US])]);
+  expect(w.calls.flatMap((one) => one.asked.reports).filter((one) => one.marketplaceIds[0] === CA)).toHaveLength(1);
+});
+
+it("lets no second round begin beside a store that still runs when another throws", async () => {
+  check("B000000001", { store: "one" }); check("B000000001", { store: "two" });
+  const w = world(["B000000001"], () => { if (w.calls.at(-1)!.asked.store === "one") throw new Error("broken"); return undefined; });
+  await w.go();
+  expect(shares().filter((one) => one["store"] === "two")).toHaveLength(89);
 });
 
 it("does nothing in a helper's own process, and in cx's begins at the session's start and ends with it", () => {

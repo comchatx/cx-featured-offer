@@ -152,26 +152,6 @@ it("the page draws no head of its own: no last check's time and no 编辑, with 
   }
 });
 
-it("where Amazon refuses a store's past days for want of the role, the page says so above the days, once for that store, until they come", async () => {
-  const words = "Brand Analytics access is missing for past days' Buy Box percentage.", file = `shares/${dateKey(day(0)).slice(0, 7)}.jsonl`;
-  const said = async (given: Listed[], ...lines: object[]): Promise<Element[]> => {
-    document.body.replaceChildren();
-    const made = boardOf(given);
-    made.files[file] = (made.files[file] ?? "") + lines.map((one) => `${JSON.stringify(one)}\n`).join("");
-    open(made);
-    await settle();
-    return [...document.querySelectorAll(".bb-barred")];
-  };
-  const no = { at: "2026-12-23T18:00:00Z", region: "na", refused: "Unauthorized" }, one = listing("B000000001", US, { shares: { 1: 80 } });
-  const [shown, ...more] = await said([one], no);
-  expect([shown!.textContent, more.length, shown!.nextElementSibling!.querySelector(".bb-track") !== null]).toEqual([words, 0, true]);
-  expect(cards()).toHaveLength(1);
-  expect(await said([one], no, { ...no, at: "2026-12-23T20:00:00Z", refused: null })).toEqual([]);
-  const two = ["one", "two"].map((store, n) => listing(`B00000000${n + 1}`, US, { store, storeName: `Shop ${store}` }));
-  const under = await said(two, { ...no, store: "two", storeName: "Shop two" });
-  expect(under.map((each) => [each.textContent, each.closest(".bb-store")!.querySelector("h2")!.textContent!.includes("Shop two")])).toEqual([[words, true]]);
-});
-
 it("a day whose share is `null`, for which Amazon has no figure, is drawn as no data and counts in no mean; a figure that comes later takes its place", async () => {
   const L = listing("B000000001", US, { shares: { 1: 80, 2: 60 } });
   const [file] = Object.keys(L.lines).filter((name) => name === `shares/${dateKey(day(2)).slice(0, 7)}.jsonl`), of = { marketplace: US, asin: "B000000001", day: dateKey(day(2)) };
