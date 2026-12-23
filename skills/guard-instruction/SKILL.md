@@ -25,7 +25,7 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 
 ## What the Buy Box page reads
 
-These files are the guard's own record, and each check adds its lines, also one that found nothing changed. Each listing's line stands by itself: it can be written, and the seller told of a loss, as soon as Amazon has answered for that listing. The lines of one check need not come together.
+These files are the guard's own record, and each check adds its lines, also one that found nothing changed. Each listing's line stands by itself, as soon as Amazon has answered for that listing, and a loss is told then; the lines of one check need not come together. The day's file holds the earlier checks of the day too, each with its own answer.
 
 - `buy-box/<YYYY-MM-DD>.jsonl` on the seller's board, the day in UTC, a line for each listing of each check:
 

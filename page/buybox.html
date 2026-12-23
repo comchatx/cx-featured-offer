@@ -267,8 +267,10 @@
     return { file, at, hour: at.getHours(), urgency, level: urgency === 3 ? "now" : "warn", title: text(head.title) ?? text(head.heading) ?? file.replace(/\.md$/i, ""), done,
       doneAt: Number.isFinite(doneAt) ? new Date(doneAt) : undefined, byCx: did !== undefined || (done !== undefined && before?.byCx === true), did };
   }
-  /** Whether a listing may be said to be in order: every card read, none open, each problem with no card here before a last check that was won, and that check no loss, unless a card since the Buy Box was last held speaks for that loss. */
-  const inOrder = (L) => { const held = L.checks.findLast((one) => one.won === true)?.at ?? 0, last = L.checks.findLast((one) => one.won !== undefined); return !L.unread && L.unsaid.every((at) => last?.won === true && last.at > at) && openOf(L).length === 0 && (last?.won !== false || L.problems.some((one) => one.at > held)); };
+  /** Whether the latest of these checks got no answer: what stands now is not known then, whatever one before it found. */
+  const unanswered = (checks) => checks.at(-1)?.failed === true;
+  /** Whether a listing may be said to be in order: every card read, its latest check answered, none open, each problem with no card here before a last check that was won, and that check no loss, unless a card since the Buy Box was last held speaks for that loss. */
+  const inOrder = (L) => { const held = L.checks.findLast((one) => one.won === true)?.at ?? 0, last = L.checks.findLast((one) => one.won !== undefined); return !L.unread && !unanswered(L.checks) && L.unsaid.every((at) => last?.won === true && last.at > at) && openOf(L).length === 0 && (last?.won !== false || L.problems.some((one) => one.at > held)); };
   const isShare = (share) => typeof share === "number" && share >= 0 && share <= 100;
   /** The facts of a file by listing: a line a fact, a check's finding or a day's share. A line that is not one, as a check cut off leaves, is passed over. */
   function factsOf(raw) {
@@ -283,7 +285,7 @@
       L.sku = text(one.sku) ?? L.sku;
       L.storeName = text(one.storeName) ?? L.storeName;
       if (typeof one.day === "string" && one.share !== undefined) { if (isShare(one.share)) L.shares.push([one.day, one.share]); }
-      else if (Number.isFinite(at)) L.checks.push({ at: new Date(at), won: typeof one.won === "boolean" ? one.won : undefined, by: text(one.by), gone: one.gone === true });
+      else if (Number.isFinite(at)) L.checks.push({ at: new Date(at), won: typeof one.won === "boolean" ? one.won : undefined, by: text(one.by), gone: one.gone === true, failed: one.failed !== undefined && typeof one.won !== "boolean" });
     }
     return found;
   }
@@ -410,8 +412,8 @@
     });
     S.listings = all.filter((L) => lined.has(L.file));
     S.others = all.filter((L) => !lined.has(L.file));
-    // Who a won check names is the seller.
-    S.own = new Set(all.flatMap((L) => L.checks.filter((one) => one.won && one.by !== undefined).map((one) => one.by)));
+    // Who a won check names by its seller id is the seller; two sellers can share a name.
+    S.own = new Set(all.flatMap((L) => L.checks.filter((one) => one.won && /^A[0-9A-Z]{9,}$/.test(one.by)).map((one) => one.by)));
     S.whole = needed.every(fresh);
     S.said = on && all.every((L) => !L.unread);
     // The listings keep their places while cards are read, and take the new order once, when all are.
@@ -636,8 +638,8 @@
     const monthUnread = (d) => [`shares/${keyOf(d).slice(0, 7)}.jsonl`].filter((file) => listed.has(file) && !kept.has(file));
     /** A day's files not read yet: its checks' and its share's. */
     const unreadOn = (d) => [...utcDates(d).flatMap((date) => dayFiles.get(date) ?? []).filter((file) => !kept.has(file)), ...monthUnread(d)];
-    /** Whether this day, or its `hour`, may not be said to be in order: its checks or the listing's cards are not all read, one lost, or a problem of it has no card here. */
-    const unsaidOn = (d, hour) => L.unread || unreadOn(d).length > 0 || L.unsaid.some((one) => keyOf(one) === keyOf(d) && (hour === undefined || one.getHours() === hour)) || L.checks.some((one) => one.won === false && keyOf(one.at) === keyOf(d) && (hour === undefined || one.at.getHours() === hour));
+    /** Whether this day, or its `hour`, may not be said to be in order: its checks or the listing's cards are not all read, its latest check got no answer, one lost, or a problem of it has no card here. */
+    const unsaidOn = (d, hour) => L.unread || unreadOn(d).length > 0 || unanswered(L.checks.filter((one) => keyOf(one.at) === keyOf(d) && (hour === undefined || one.at.getHours() === hour))) || L.unsaid.some((one) => keyOf(one) === keyOf(d) && (hour === undefined || one.getHours() === hour)) || L.checks.some((one) => one.won === false && keyOf(one.at) === keyOf(d) && (hour === undefined || one.at.getHours() === hour));
     let span = 30, at = days.findIndex((d) => keyOf(d) === openDays.get(L.file)), openFor = null, touchMode = false, hideTimer;
     if (at < 0) at = null;
     /** Opens a day by the hour, or folds it with none; it stays so when the page draws the listing again. */

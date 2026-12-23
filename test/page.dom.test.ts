@@ -111,13 +111,13 @@ const hourKey = (d: Date): string => `${d.getUTCFullYear()}-${pad(d.getUTCMonth(
 const checkKey = (d: Date): string => `${hourKey(d)}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}Z`;
 const atMinute = (n: number, hour: number, minute: number): Date => { const d = day(n, hour); d.setMinutes(minute); return d; };
 type Problem = { at: Date; level: number; title: string; done?: string; doneAt?: Date; did?: string };
-/** A listing's lines and cards. A check that found nothing out, at the day's start, stands for each, since a listing is there by its lines alone. */
+/** A listing's lines and cards. A line that says nothing found, at the day's start, stands for each, since a listing is there by its lines alone. */
 function listing(asin: string, marketplace: string, given: { sku?: string; store?: string; storeName?: string; shares?: Record<number, number>; problems?: Problem[]; checks?: [Date, boolean, string?][]; gone?: boolean } = {}): Listed {
   const who = { marketplace, asin, ...(given.sku ? { sku: given.sku } : {}), ...(given.store ? { store: given.store } : {}), ...(given.storeName ? { storeName: given.storeName } : {}) };
   const lines: Record<string, object[]> = {};
   const put = (file: string, fact: object): void => { (lines[file] ??= []).push({ ...who, ...fact }); };
   const check = (at: Date, found: object): void => put(`${checkKey(at).slice(0, 10)}.jsonl`, { at: checkKey(at), ...found });
-  check(day(0, 0), { failed: "no reply" });
+  check(day(0, 0), {});
   for (const [at, won, by] of given.checks ?? []) check(at, { won, ...(by ? { by } : {}) });
   if (given.gone) check(atMinute(0, 0, 1), { gone: true });
   for (const [n, share] of Object.entries(given.shares ?? {})) put(`shares/${dateKey(day(Number(n))).slice(0, 7)}.jsonl`, { day: dateKey(day(Number(n))), share });
@@ -222,10 +222,10 @@ it("a day pressed shows it by the hour in the seller's own time: held, lost, nob
 
 it("an hour another offer of the seller's own won says so, not the seller's code a second time", async () => {
   for (const [locale, words] of [["en", "Another offer of yours"], ["zh", "你的另一个报价"]] as const) {
-    open(boardOf([listing("B000000001", US, { shares: { 1: 50 }, checks: [[day(1, 9), true, "A2SELLER"], [day(1, 10), false, "A2SELLER"], [day(1, 11), false, "A3OTHER"]] })]), {}, locale);
+    open(boardOf([listing("B000000001", US, { shares: { 1: 50 }, checks: [[day(1, 9), true, "A2SELLER00001"], [day(1, 10), false, "A2SELLER00001"], [day(1, 11), false, "A3OTHER000001"]] })]), {}, locale);
     await settle();
     blocks(cards()[0]!).at(-2)!.click();
-    expect(blocks(cards()[0]!).slice(9, 12).map((one) => one.getAttribute("aria-label"))).toEqual(["09:00 · A2SELLER", `10:00 · ${words}`, "11:00 · A3OTHER"]);
+    expect(blocks(cards()[0]!).slice(9, 12).map((one) => one.getAttribute("aria-label"))).toEqual(["09:00 · A2SELLER00001", `10:00 · ${words}`, "11:00 · A3OTHER000001"]);
   }
 });
 
@@ -241,6 +241,35 @@ it("a month's file the board refuses leaves its days without a figure and withou
   refuse = false;
   await noticed(page.tell);
   expect(one()).toEqual([`${md(day(1))} · 50%`, "50%"]);
+});
+
+it("a check half written: a listing whose latest check got no answer has no ✓, nor its day, hour or store, before any card; one lost and one with no line yet stand as they are; the answer that comes later brings the ✓ back", async () => {
+  const [a, b, c] = [listing("B000000001", US, { sku: "ONE", shares: { 1: 90 }, checks: [[atMinute(0, 0, 1), true, "Me"]] }), listing("B000000002", US, { sku: "TWO", shares: { 1: 90 }, checks: [[atMinute(0, 0, 1), true, "Me"], [atMinute(0, 0, 3), false, "Other"]] }), listing("B000000003", US, { sku: "THREE", shares: { 1: 90 }, checks: [[atMinute(0, 0, 1), true, "Me"]] })];
+  const own = boardOf([a!, b!, c!]), file = `${checkKey(atMinute(0, 0, 3)).slice(0, 10)}.jsonl`, add = (minute: number, more: Record<string, unknown>): void => { own.files[file] += `${JSON.stringify({ at: checkKey(atMinute(0, 0, minute)), marketplace: US, asin: "B000000001", sku: "ONE", ...more })}\n`; };
+  add(3, { failed: "no answer" });
+  const { tell } = open(own);
+  await settle();
+  const card = (name: string): HTMLElement => cards().find((one) => one.textContent!.includes(name))!;
+  const ticks = (): boolean[] => ["ONE", "TWO", "THREE"].map((name) => card(name).querySelector('.bs-name .bs-icon[data-k="ok"]') !== null);
+  const today = (): (string | boolean)[] => { blocks(card("ONE")).at(-1)!.focus(); return dayCard(); };
+  expect([ticks(), today()]).toEqual([[false, false, true], [`${today()[0]}`, false]]);
+  expect(today()[0]).toContain("100% (1 check)");
+  add(4, { won: true, by: "Me" });
+  await noticed(tell);
+  expect([ticks(), today().slice(1)]).toEqual([[true, false, true], [true, "ok Operational"]]);
+  // Its hour and its store's head, on a store of one listing beside another.
+  for (const answered of [false, true]) {
+    const two = boardOf([listing("B000000001", US, { store: "na", storeName: "Home", shares: { 1: 80 }, checks: [[atMinute(0, 0, 1), true, "Me"]] }), listing("B000000002", "A1PA6795UKMFR9", { store: "eu", storeName: "Euro", shares: { 1: 70 } })]);
+    for (const [minute, found] of [[3, { failed: "no answer" }], ...(answered ? [[4, { won: true, by: "Me" }]] : [])] as [number, object][]) two.files[file] += `${JSON.stringify({ at: checkKey(atMinute(0, 0, minute)), marketplace: US, asin: "B000000001", store: "na", storeName: "Home", ...found })}\n`;
+    const { board } = open(two);
+    await loadsEnded(board.list);
+    const store = [...document.querySelectorAll<HTMLButtonElement>(".bb-fold")].find((one) => one.textContent!.includes("Home"))!;
+    expect(store.getAttribute("aria-label")).toBe(answered ? "Home, Operational, 80%" : "Home, 80%");
+    store.click();
+    blocks(cards()[0]!).at(-1)!.click();
+    blocks(cards()[0]!)[0]!.focus();
+    expect(dayCard().includes("ok Operational")).toBe(answered);
+  }
 });
 
 it("a day opened stays open when the board's files change and the page draws again; ‹ closes it for good", async () => {
