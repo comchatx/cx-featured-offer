@@ -5,11 +5,11 @@
 - A day of the guard's own checks is headed by its percentage, with the number of checks in brackets: 「12 月 22 日 · 100%（6 次检查）」 / "Dec 22 · 100% (6 checks)", where it read 「6 次检查中赢得 6 次」 / "6 of 6 checks won". An hour with nobody's name says it the same way. Amazon's figure takes the place once it comes, without brackets. A day with one check lost never says 100%.
 - The skill says that the page shows up to 90 days, and how Amazon gives the days before the guard was set up, so the helper can fill them.
 - The skill says that each listing's line can be written, and a loss told, as soon as Amazon has answered for that listing, so one without an answer need not keep the others waiting. The helper is told that `failed` means no answer so far.
-- The helper is told that a floor the seller gave stands in Amazon's own minimum price too, where the listing has one, and that the seller hears what follows from it. How Amazon keeps it is in cx-amazon-sp-api 0.1.27.
+- The helper is told that a floor the seller gave stands in Amazon's own minimum price too, where the listing has one and the seller allows price changes, and that the seller hears what follows from it. How Amazon keeps it is in cx-amazon-sp-api 0.1.27.
 - What Keepa says of a past time is kept and shown as Keepa's, never as a check of the guard's own.
 - An hour that another offer of the seller's own won says 「你的另一个报价」 / "Another offer of yours", where it gave the seller's own code.
 - A day whose file could not be read shows its date alone, and its card no percentage, until it is read. It said 暂无数据 / No data, and the card the mean of the other days.
-- The helper is told how the seller reads what it returns: a file by its title, a listing by its name and ASIN.
+- The helper is told how the seller reads what it returns: a file by its title, a listing as the page names it.
 
 ## 0.10.0
 
