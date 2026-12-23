@@ -57,4 +57,4 @@ npm test
 
 ## Release
 
-A `v*` tag whose name is the version publishes by npm's trusted publishing (`.github/workflows/release.yml`, copied from `comchatx/cx-schedule`). The first publish is a maintainer's, by hand, after which this workflow is set as the package's trusted publisher.
+A `v*` tag whose name is the version publishes by npm's trusted publishing (`.github/workflows/release.yml`, copied from `comchatx/cx-schedule`). A version with a `-`, such as `0.10.0-next.0`, goes out under npm's tag `next`, and `latest` stays where it is. The first publish is a maintainer's, by hand, after which this workflow is set as the package's trusted publisher.
