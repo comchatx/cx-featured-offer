@@ -41,7 +41,11 @@ function append(file: string, added: readonly Line[]): void {
   appendFileSync(file, `${was === "" || was.endsWith("\n") ? "" : "\n"}${added.map((one) => `${JSON.stringify(one)}\n`).join("")}`);
 }
 
-/** What the page lacks, by store: the listings are those of the checks of today and yesterday that are still in the shop. */
+/**
+ * What the page lacks, by store: the listings are those of the checks of today and yesterday that are still in the shop. A line names its
+ * store only once the seller has several, so with a second one connected the first one's past days all count as lacking and are asked for
+ * once more: about 90 of Amazon's reports for each marketplace, no money. The page draws each day's figure once all the same.
+ */
 export function lacking(dir: string, now: number): Map<string, Store> {
   const listings = new Map<string, Listing>(), stores = new Map<string, Store>();
   const key = (one: Line): string => JSON.stringify([one["store"] ?? one["storeName"] ?? "", one["marketplace"], one["asin"]]);
