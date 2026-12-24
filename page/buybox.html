@@ -945,24 +945,37 @@
   function totalOf(listings) {
     const days = new Set(listings.flatMap((one) => [...one.shares.keys()]));
     const shares = new Map([...days].map((key) => [key, meanOf(listings.map((one) => one.shares.get(key) ?? null)) ?? null]).filter(([, v]) => v !== null));
-    return { file: "all", asin: "", market: "", name: W.all(), gone: false, shares, problems: [], unsaid: [], checks: [], checked: checkedOf(listings, (at) => (days.has(keyOf(at)) ? undefined : keyOf(at))) };
+    return { file: "all", asin: "", market: "", name: W.all(), gone: false, shares, problems: [], unsaid: [], checks: [], checked: checkedOf(listings, (day) => (days.has(day) ? undefined : day)) };
   }
-  /** The guard's own checks of a set of listings, by what `of` calls their time, none left out: the mean of the listings' shares of checks won, and the most checks one listing had. */
+  /** A listing's checks won and made by day, counted once for each reading of its files. They stand in order of time, so a day is asked for only where the one before has ended. */
+  const counted = new WeakMap();
+  function daysOf({ checks }) {
+    const days = counted.get(checks) ?? new Map();
+    if (counted.has(checks)) return days;
+    counted.set(checks, days);
+    let end = 0, day;
+    for (const { at, won } of checks) if (typeof won === "boolean") {
+      if (+at >= end) { end = new Date(at).setHours(24, 0, 0, 0); days.set(keyOf(at), (day = { won: 0, made: 0 })); }
+      day.won += won; day.made += 1;
+    }
+    return days;
+  }
+  /** The guard's own checks of a set of listings, by what `of` calls their day, none left out: the mean of the listings' shares of checks won, and the most checks one listing had. */
   function checkedOf(listings, of) {
     const found = new Map();
     for (const one of listings) {
       const own = new Map();
-      for (const { at, won } of one.checks) { const key = typeof won === "boolean" ? of(at) : undefined; if (key !== undefined) own.set(key, [...(own.get(key) ?? []), won]); }
-      for (const [key, all] of own) found.set(key, [...(found.get(key) ?? []), { v: wonOf(all.filter(Boolean).length, all.length), made: all.length }]);
+      for (const [day, { won, made }] of daysOf(one)) { const key = of(day), was = own.get(key); if (key !== undefined) own.set(key, { won: won + (was?.won ?? 0), made: made + (was?.made ?? 0) }); }
+      for (const [key, { won, made }] of own) { const all = found.get(key) ?? { v: [], made: 0 }; found.set(key, all); all.v.push(wonOf(won, made)); all.made = Math.max(all.made, made); }
     }
-    return new Map([...found].map(([key, all]) => [key, { v: meanOf(all.map((one) => one.v)), made: Math.max(...all.map((one) => one.made)) }]));
+    return new Map([...found].map(([key, { v, made }]) => [key, { v: meanOf(v), made }]));
   }
   /** A store's figure over the last `span` days: Amazon's mean, never 100 while one figure in it is under it; with none of Amazon's, the guard's own checks and how many; else —. */
   function spanFigure(listings, span) {
     const today = new Date(); today.setHours(12, 0, 0, 0);
     const keys = Array.from({ length: span }, (_, n) => { const d = new Date(today); d.setDate(d.getDate() - n); return keyOf(d); });
     const mean = meanOf(listings.flatMap((one) => keys.map((key) => one.shares.get(key) ?? null)));
-    const own = mean === undefined ? checkedOf(listings, (at) => (keys.includes(keyOf(at)) ? "span" : undefined)).get("span") : undefined;
+    const own = mean === undefined ? checkedOf(listings, (day) => (keys.includes(day) ? "span" : undefined)).get("span") : undefined;
     return own ? `${own.v}%${W.checks(own.made)}` : mean === undefined ? "—" : `${mean}%`;
   }
 
