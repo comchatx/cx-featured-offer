@@ -1386,7 +1386,24 @@ it("a checked day before today moves neither the listing's figure nor the board'
   expect(cards()[0]!.querySelector(".bb-pct")!.textContent).toBe("90%");
   const total = [...document.querySelectorAll<HTMLElement>(".bb-total .bb-block")];
   expect(total.length).toBeGreaterThan(0);
-  expect([total.at(-2)!.dataset["v"], total.at(-2)!.getAttribute("aria-label")!.includes("check")]).toEqual(["none", false]);
+  // The bar over all listings shows them, as Amazon has nothing for the day; the board's own figure does not count them.
+  expect([total.at(-2)!.dataset["v"], total.at(-2)!.getAttribute("aria-label")!.endsWith("0% (2 checks)")]).toEqual(["part", true]);
+  expect(document.querySelector(".bb-sum .bp-figures dd")!.textContent).toBe("90%");
+});
+
+it("the bar over all listings and a store's row show the guard's own checks where Amazon has no figure, and never mix the two", async () => {
+  const won = (back: number, all: boolean[]): [Date, boolean, string][] => all.map((each, k) => [atMinute(back, 1 + k, 5), each, "x"]);
+  open(boardOf([
+    // Europe: Amazon gave no figure for any day, as where it refuses the report.
+    listing("B000000001", US, { store: "S2", storeName: "East", checks: [...won(1, [true, true, true, true]), ...won(2, [true, false])] }),
+    listing("B000000002", US, { store: "S2", storeName: "East", checks: [...won(1, [true, false, false, true]), ...won(2, [true])] }),
+    listing("B000000003", US, { store: "S1", storeName: "West", checks: won(2, [false]), shares: { 2: 80, 3: 60 } }),
+  ]), {}, "zh");
+  await settle();
+  const said = [...document.querySelectorAll<HTMLElement>(".bb-total .bb-block")].slice(-4).map((one) => one.getAttribute("aria-label")!.split(" · ")[1]);
+  expect(said).toEqual(["60%", "80%", "75%（4 次检查）", "暂无数据"]);
+  expect([...document.querySelectorAll(".bb-fold")].map((one) => [one.querySelector(".bb-fold-name")!.textContent, one.querySelector(".bb-fold-pct")!.textContent])).toEqual([["East", "72%（6 次检查）"], ["West", "70%"]]);
+  expect(document.querySelector(".bb-sum .bp-figures dd")!.textContent).toBe("70%");
 });
 
 /** A problem's card as the helper writes it in the Inbox, in cx-board-tasks' form. */
