@@ -21,7 +21,7 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 
 - A problem is a card in the seller's Inbox, in the `cx-board-tasks` skill's form, named `<YYYYMMDD-HHMMSS>-buybox-<marketplace>-<asin>.md`, the time in UTC: the Buy Box page finds the listing by that name. Its head has `from: "@comchatx/cx-featured-offer"` and, where the seller has several stores, `store`.
 - What is a problem stands in the seller's words: to one any loss, to another a low share. A card is for the seller to act on; the page shows what is not held without one.
-- Not held at a listing's earliest check is how things stand, not a new loss. A known holder belongs on the card even if the cause is unknown. Another winning SKU of the seller's own keeps the Buy Box for the store. A check that found nothing new leaves no card and no message.
+- A known holder belongs on the card even if the cause is unknown. Another winning SKU of the seller's own keeps the Buy Box for the store. A check that found nothing new leaves no card and no message.
 - The guard settles its own open cards, also one that is no problem to this seller, with `done: read`, `doneAt` and `did`, what you changed or found, in their language. A card done with no `did` is the seller's.
 
 ## What the Buy Box page reads

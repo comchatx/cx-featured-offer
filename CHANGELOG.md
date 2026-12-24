@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The skill leaves to the helper's judgment, by the seller's own words, what is a problem that deserves a card in the Inbox. It says that the page shows what is not held without one, and that not held at a listing's earliest check is not a new loss.
+- The skill leaves to the helper's judgment, by the seller's own words, what is a problem that deserves a card in the Inbox. It says that the page shows what is not held without one.
 - The skill says that a known holder belongs on the card even if the cause is unknown, and that another winning SKU of the seller's own keeps the Buy Box for the store. It no longer has a loss told before its cause is looked for; a new loss still does not wait for the other listings.
 - The skill says that the guard settles its own open cards, also one that is no problem to this seller, and leaves on it what it changed or found. A card the seller answered, ticked or dismissed is the seller's.
 - The Buy Box page counts a check that found another offer of the seller's own in the Buy Box as held by the store, in the day's percentage, its hours and the ✓. It read as a loss, 0% or 50%, until Amazon's figure for the day came. The hour still says 「你的另一个报价」 / Another offer of yours.

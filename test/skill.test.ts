@@ -45,7 +45,7 @@ it("a guard is a scheduled task whose first line names the helper; a problem is 
   says("named `<YYYYMMDD-HHMMSS>-buybox-<marketplace>-<asin>.md`, the time in UTC");
   says("A card done with no `did` is the seller's.");
   says("What is a problem stands in the seller's words: to one any loss, to another a low share. A card is for the seller to act on; the page shows what is not held without one.");
-  says("Not held at a listing's earliest check is how things stand, not a new loss. A known holder belongs on the card even if the cause is unknown. Another winning SKU of the seller's own keeps the Buy Box for the store. A check that found nothing new leaves no card and no message.");
+  says("A known holder belongs on the card even if the cause is unknown. Another winning SKU of the seller's own keeps the Buy Box for the store. A check that found nothing new leaves no card and no message.");
   says("The guard settles its own open cards, also one that is no problem to this seller, with `done: read`, `doneAt` and `did`, what you changed or found, in their language.");
   expect(flat).not.toContain("are news to the seller");
 });
