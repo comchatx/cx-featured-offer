@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The skill says that a listing nobody holds is `won: false`. Only its example line showed it.
+
 ## 0.10.2
 
 - The past days of a second region or store begin with its first check, also while another's are being filled. They waited until the other was done, two hours or more, and the page said 「暂无数据」 / No data for them meanwhile.
