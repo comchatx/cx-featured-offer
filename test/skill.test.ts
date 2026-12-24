@@ -52,11 +52,11 @@ it("a guard is a scheduled task whose first line names the helper; a problem is 
 
 it("the files are the guard's own record, to which each check adds its lines, one that found nothing changed too; the older files are named as what they hold", () => {
   says("These files are the guard's own record, and each check adds its lines, also one that found nothing changed.");
-  says("Each listing's line is written by itself as soon as Amazon has answered for it, before its cause, any change or the minimum price, and a loss is told then; the lines of one check need not come together. The day's file holds the earlier checks of the day too, each with its own answer.");
-  says("`by` with the seller's own id is another offer of theirs: the store holds the Buy Box.");
+  says("Each listing's line is written by itself as soon as Amazon has answered for it, before its cause, any change or the minimum price; a new loss is told without waiting for the other listings. The day's file holds the earlier checks of the day too, each with its own answer.");
+  says("`by` is known also where the cause is not, and the seller hears it with the loss. With their own id it is another offer of theirs: the store holds the Buy Box.");
   says("A line is one check of the guard's own. What Keepa says of a past time is Keepa's record, kept and shown under its name.");
   says("The page shows up to 90 days. After each check the guard's own program fetches the ones it still lacks and writes their lines in `shares/`; a check does neither.");
-  says("The `.json` files in `buy-box/` and `buy-box/checks/` hold the days before this form, and what was done about problems settled then. The page reads them too.");
+  says("The `.json` files in `buy-box/` and `buy-box/checks/` are the days before this form; the page reads them too.");
   expect(flat).not.toMatch(/\.mjs|\bnode\b/);
   // The holder in the example is a place to fill: a model copied a name that stood there.
   expect(/"by":"([^"]*)"/.exec(skill)![1]).toMatch(/^<.*nobody.*>$/);
