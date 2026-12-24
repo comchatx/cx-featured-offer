@@ -346,7 +346,7 @@
    * problems are drawn and no strip. `whole`: every file the strips need is read, until when the board's card's figures stand at —; `said`:
    * every problem's card is. `waits`: the listings with a problem open when the cards were last all read.
    */
-  const S = { listings: [], others: [], loaded: false, whole: false, said: false, waits: new Set(), own: new Set() };
+  const S = { listings: [], others: [], loaded: false, whole: false, said: false, waits: new Set() };
   // The board answers a page's asks out at once up to a bound (the proxy's 32) and refuses past it, so this page keeps few out.
   const MOST = 16;
   let out = 0;
@@ -410,10 +410,14 @@
       const checks = [...seen.values()].sort((a, b) => a.at - b.at);
       return { ...L, name: L.sku ?? L.asin, gone: checks.at(-1)?.gone ?? L.gone === true, checks, unread: !on || L.unread };
     });
+    // Who a store's won check names by its seller id is that store; two sellers can share a name, and one store's win says nothing of another's.
+    // A check of the store's that finds this id in place of the offer it asked about found another offer of the store's own: the store holds the
+    // Buy Box. A store with no check won yet has no id known here.
+    const own = new Map();
+    for (const L of all) for (const one of L.checks) if (one.won && /^A[0-9A-Z]{9,}$/.test(one.by)) own.set(L.store, (own.get(L.store) ?? new Set()).add(one.by));
+    for (const L of all) L.checks = L.checks.map((one) => (one.won === false && own.get(L.store)?.has(one.by) ? { ...one, won: true, other: true } : one));
     S.listings = all.filter((L) => lined.has(L.file));
     S.others = all.filter((L) => !lined.has(L.file));
-    // Who a won check names by its seller id is the seller; two sellers can share a name.
-    S.own = new Set(all.flatMap((L) => L.checks.filter((one) => one.won && /^A[0-9A-Z]{9,}$/.test(one.by)).map((one) => one.by)));
     S.whole = needed.every(fresh);
     S.said = on && all.every((L) => !L.unread);
     // The listings keep their places while cards are read, and take the new order once, when all are.
@@ -681,7 +685,8 @@
           h("span", { class: "bs-tip-left" }, discOf(kindOf(problem)), h("span", { class: "bs-tip-name", dir: "auto" }, problem.title)),
           end === undefined || !over ? undefined : h("span", { class: "bs-tip-end" }, end)));
       });
-      const body = rows.length ? h("ul", { class: "bb-tip-list bs-tip-list" }, rows) : v === null || v === undefined || unsaid ? undefined : h("p", { class: "bs-tip-state" }, discOf("ok"), h("span", {}, W.ok()));
+      // A day at 0% was never held: its figure alone, no word.
+      const body = rows.length ? h("ul", { class: "bb-tip-list bs-tip-list" }, rows) : !v || unsaid ? undefined : h("p", { class: "bs-tip-state" }, discOf("ok"), h("span", {}, W.ok()));
       return [h("p", { class: "bb-tip-head bs-tip-date" }, head), body ? h("hr", { class: "bs-tip-rule" }) : undefined, body].filter(Boolean);
     }
     function show(one, content, touch) {
@@ -769,7 +774,7 @@
     const hourNow = (d, hour) => {
       const made = L.checks.filter((one) => keyOf(one.at) === keyOf(d) && one.at.getHours() === hour && typeof one.won === "boolean"), found = made.at(-1);
       const v = found === undefined ? null : wonOf(made.filter((one) => one.won).length, made.length), problems = problemsOf(d).filter((one) => one.hour === hour);
-      const held = found?.won === false && S.own.has(found.by) ? W.mine() : found?.by ?? (found?.won ? L.storeName : undefined);
+      const held = found?.other ? W.mine() : found?.by ?? (found?.won ? L.storeName : undefined);
       return { v, problems, unsaid: unsaidOn(d, hour), head: `${clock(hour)}${held === undefined ? says(v, made.length, problems.length > 0 || unreadOn(d).length > 0) : `${dot}${held}`}` };
     };
     /** A block of `said`, which says it again, of the listing as it is by then, under the pointer or the keyboard. */

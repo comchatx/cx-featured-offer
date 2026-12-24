@@ -191,6 +191,13 @@ it("draws each day's foot from the problems' cards in the Inbox: the worst kind 
   expect(inboxReads()).toBe(5);
 });
 
+it("a past day at 0% has its figure alone, no ✓ and no 正常; a day held in part says them as before", async () => {
+  open(boardOf([listing("B000000001", US, { shares: { 1: 0, 2: 100, 3: 10 }, problems: [] })]), {}, "en");
+  await settle();
+  const card = (n: number) => { blocks(cards()[0]!).at(-1 - n)!.focus(); return dayCard(); };
+  expect([card(1), card(2), card(3)].map(([head, ...rest]) => [String(head).split(" · ")[1], ...rest])).toEqual([["0%", false], ["100%", true, "ok Operational"], ["10%", true, "ok Operational"]]);
+});
+
 it("a day's card: its date over a rule, a row a problem with its mark, the Inbox's word at the right once it is over; a row opens its card in place; a quiet day says ✓ 正常; no arrow and no ×", async () => {
   const { board } = open(boardOf([listing("B000000001", US, { shares: { 1: 80, 2: 100 }, problems: [
     { at: day(1, 9), level: 2, title: "Lost at nine" }, { at: day(1, 10), level: 3, title: "Lost at ten" }, { at: day(1, 11), level: 2, title: "Read at eleven", done: "read" },
@@ -241,6 +248,33 @@ it("an hour another offer of the seller's own won says so, not the seller's code
     blocks(cards()[0]!).at(-2)!.click();
     expect(blocks(cards()[0]!).slice(9, 12).map((one) => one.getAttribute("aria-label"))).toEqual(["09:00 · A2SELLER00001", `10:00 · ${words}`, "11:00 · A3OTHER000001"]);
   }
+});
+
+it("a check that found another offer of the seller's own counts as held, in the day, the hour and the mark; one another seller won does not", async () => {
+  const me = "A2SELLER00001", at = (hour: number, asin: string, sku: string, won: boolean, by: string) => ({ at: day(1, hour).toISOString(), marketplace: US, asin, sku, won, by });
+  const lines = [at(9, "B000000001", "JARS", true, me), at(10, "B000000001", "JARS-MF", false, me), at(9, "B000000002", "BOWLS-MF", false, me), at(9, "B000000003", "TRAY", false, "A3OTHER000001")];
+  const files: Record<string, string> = {};
+  for (const line of lines) { const file = `${line.at.slice(0, 10)}.jsonl`; files[file] = `${files[file] ?? ""}${JSON.stringify(line)}\n`; }
+  open({ files, cards: {} });
+  await settle();
+  const card = (sku: string) => cards().find((one) => one.textContent!.includes(sku))!;
+  const said = (sku: string) => blocks(card(sku)).at(-2)!.getAttribute("aria-label")!.replace(/^.*? · /, "");
+  expect(["JARS-MF", "BOWLS-MF", "TRAY"].map(said)).toEqual(["100% (2 checks)", "100% (1 check)", "0% (1 check)"]);
+  expect(["JARS-MF", "BOWLS-MF", "TRAY"].map((sku) => card(sku).querySelector('.bs-name .bs-icon[data-k="ok"]') !== null)).toEqual([true, true, false]);
+  blocks(card("BOWLS-MF")).at(-2)!.click();
+  const hour = blocks(card("BOWLS-MF"))[9]!;
+  expect([hour.getAttribute("aria-label"), hour.dataset["v"]]).toEqual(["09:00 · Another offer of yours", "full"]);
+});
+
+it("a store's own id is learnt from that store's wins alone: a win of one store does not turn another's loss into a held Buy Box", async () => {
+  const A = "A2SELLER00001", B = "A4SELLER00002", at = (store: string, asin: string, sku: string, won: boolean, by: string) => ({ at: day(1, 9).toISOString(), marketplace: US, asin, sku, won, by, store, storeName: `Store ${store}` });
+  const lines = [at("a", "B000000001", "A-ONE", true, A), at("a", "B000000002", "A-TWO", false, A), at("b", "B000000001", "B-ONE", false, A), at("b", "B000000003", "B-THREE", true, B), at("b", "B000000004", "B-FOUR", false, B)];
+  open({ files: { [`${lines[0]!.at.slice(0, 10)}.jsonl`]: lines.map((one) => `${JSON.stringify(one)}\n`).join("") }, cards: {} });
+  await settle();
+  for (const head of document.querySelectorAll<HTMLElement>('.bb-store[aria-expanded="false"], .bb-store [aria-expanded="false"]')) head.click();
+  const card = (sku: string) => cards().find((one) => one.querySelector(".bb-name")?.textContent === sku)!;
+  const stands = (sku: string) => [blocks(card(sku)).at(-2)!.getAttribute("aria-label")!.replace(/^.*? · /, ""), card(sku).querySelector('.bs-name .bs-icon[data-k="ok"]') !== null];
+  expect(["A-ONE", "A-TWO", "B-ONE", "B-THREE", "B-FOUR"].map(stands)).toEqual([["100% (1 check)", true], ["100% (1 check)", true], ["0% (1 check)", false], ["100% (1 check)", true], ["100% (1 check)", true]]);
 });
 
 it("a month's file the board refuses leaves its days without a figure and without the word for none; read, they have both", async () => {
