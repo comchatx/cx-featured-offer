@@ -385,14 +385,11 @@
     const keyed = new Map();
     for (const [name, one] of facts) if (one.store !== undefined) keyed.set(`${one.market}-${one.asin}`, (keyed.get(`${one.market}-${one.asin}`) ?? new Set()).add(name));
     const whose = (market, asin) => { const all = [...(keyed.get(`${market}-${asin}`) ?? [])]; return all.length === 1 ? all[0] : `${market}-${asin}`; };
-    // Who a won check names by its seller id is the seller; two sellers can share a name. A check that finds the seller's own id in place of the
-    // offer it asked about found another offer of theirs: the store holds the Buy Box. With no check won yet, the seller's id is not known here.
-    const own = new Set(facts.flatMap(([, one]) => one.checks.filter((check) => check.won && /^A[0-9A-Z]{9,}$/.test(check.by)).map((check) => check.by)));
     for (const [name, one] of facts) {
       const L = at(one.store === undefined ? whose(one.market, one.asin) : name, one);
       L.sku = one.sku ?? L.sku; L.storeName = one.storeName ?? L.storeName; L.store ??= one.store;
       for (const [day, share] of one.shares) L.shares.set(day, share);
-      for (const check of one.checks) L.seen.set(+check.at, check.won === false && own.has(check.by) ? { ...check, won: true, other: true } : check);
+      for (const check of one.checks) L.seen.set(+check.at, check);
       if (one.gone !== undefined) L.gone = one.gone;
       for (const [card, was] of one.did ?? []) before.set(card, was);
       for (const card of one.names ?? []) owners.set(card, [...(owners.get(card) ?? []), L]);
@@ -413,6 +410,12 @@
       const checks = [...seen.values()].sort((a, b) => a.at - b.at);
       return { ...L, name: L.sku ?? L.asin, gone: checks.at(-1)?.gone ?? L.gone === true, checks, unread: !on || L.unread };
     });
+    // Who a store's won check names by its seller id is that store; two sellers can share a name, and one store's win says nothing of another's.
+    // A check of the store's that finds this id in place of the offer it asked about found another offer of the store's own: the store holds the
+    // Buy Box. A store with no check won yet has no id known here.
+    const own = new Map();
+    for (const L of all) for (const one of L.checks) if (one.won && /^A[0-9A-Z]{9,}$/.test(one.by)) own.set(L.store, (own.get(L.store) ?? new Set()).add(one.by));
+    for (const L of all) L.checks = L.checks.map((one) => (one.won === false && own.get(L.store)?.has(one.by) ? { ...one, won: true, other: true } : one));
     S.listings = all.filter((L) => lined.has(L.file));
     S.others = all.filter((L) => !lined.has(L.file));
     S.whole = needed.every(fresh);
