@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The past days of a second region or store begin with its first check, also while another's are being filled. They waited until the other was done, two hours or more, and the page said 「暂无数据」 / No data for them meanwhile.
+
 ## 0.10.1
 
 - A day of the guard's own checks is headed by its percentage, with the number of checks in brackets: 「12 月 22 日 · 100%（6 次检查）」 / "Dec 22 · 100% (6 checks)", where it read 「6 次检查中赢得 6 次」 / "6 of 6 checks won". An hour with nobody's name says it the same way. Amazon's figure takes the place once it comes, without brackets. A day with one check lost never says 100%.

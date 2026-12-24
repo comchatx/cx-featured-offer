@@ -112,6 +112,41 @@ it("lets no second round begin beside a store that still runs when another throw
   expect(shares().filter((one) => one["store"] === "two")).toHaveLength(89);
 });
 
+it("begins a second region within a minute of its first line, beside the first region's round, and never a second round of either", async () => {
+  const calls: { at: number; origin: string; days: string[] }[] = [];
+  vi.useFakeTimers({ now: START });
+  vi.stubEnv("PI_SUBAGENT_CHILD", ""); vi.stubEnv("CX_PERSON_FACTS", ""); vi.stubEnv("CMX_TENANT_ROOT", tree);
+  vi.doMock("cx-amazon-sp-api/extensions/report.js", () => ({ getReports: async (_ports: unknown, _tree: string, asked: Asked) => {
+    calls.push({ at: Date.now(), origin: asked.origin, days: asked.reports.map((one) => one.dataStartTime!.slice(0, 10)) });
+    return asked.reports.map((one) => ({ state: "cancelled", reportType: one.reportType }));
+  } }));
+  // Loaded before the clock is moved: loading takes real time.
+  await import("cx-amazon-sp-api/extensions/report.js");
+  const on = new Map<string, (...of: unknown[]) => void>();
+  try {
+    extension({ on: (name: string, run: (...of: unknown[]) => void) => on.set(name, run), exec: vi.fn() } as never);
+    on.get("session_start")!({}, { cwd: tree });
+    // The first check writes each line as Amazon answers: North America's first, Europe's a minute later, and one more of each after that.
+    await vi.advanceTimersByTimeAsync(20_000);
+    check("B000000001");
+    await vi.advanceTimersByTimeAsync(60_000);
+    check("B000000001", { marketplace: UK });
+    const line = Date.now();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls.map((one) => one.origin)).toEqual(["na", "eu"]);
+    expect(calls[1]!.at - line).toBeLessThan(60_000);
+    check("B000000002"); check("B000000002", { marketplace: UK });
+    await vi.advanceTimersByTimeAsync(2 * PACE);
+    for (const region of ["na", "eu"]) {
+      const its = calls.filter((one) => one.origin === region);
+      expect(its.length).toBeGreaterThan(2);
+      expect(its.slice(1).every((one, n) => one.at - its[n]!.at >= PACE)).toBe(true);
+      // The listing that came after the first three days has them asked for again.
+      expect(its[1]!.days).toEqual(its[0]!.days);
+    }
+  } finally { on.get("session_shutdown")?.(); vi.useRealTimers(); vi.doUnmock("cx-amazon-sp-api/extensions/report.js"); }
+});
+
 it("does nothing in a helper's own process, and in cx's begins at the session's start and ends with it", () => {
   const on = vi.fn();
   vi.stubEnv("PI_SUBAGENT_CHILD", "1");

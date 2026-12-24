@@ -93,11 +93,14 @@ async function fill(dir: string, tree: string, id: string, amazon: Amazon, ports
   }
 }
 
-/** Every store's missing days, each store at its own pace. */
-export async function fillAll(dir: string, tree: string, amazon: Amazon, ports: Ports, asked: Map<string, number>, signal: AbortSignal): Promise<void> {
+/** Every store's missing days, each store at its own pace, but for those `under` way: a store or region whose lines came later begins beside them. */
+export async function fillAll(dir: string, tree: string, amazon: Amazon, ports: Ports, asked: Map<string, number>, signal: AbortSignal, under = new Set<string>()): Promise<void> {
   mkdirSync(join(dir, "shares"), { recursive: true });
   // A second apart: a call's own folder is named by its time. One that throws leaves the others to their end, so no second round begins beside them.
-  await Promise.allSettled([...lacking(dir, ports.now()).keys()].map(async (id, n) => { await ports.sleep(n * 1000, signal); await fill(dir, tree, id, amazon, ports, asked, signal); }));
+  await Promise.allSettled([...lacking(dir, ports.now()).keys()].filter((id) => !under.has(id)).map(async (id, n) => {
+    under.add(id);
+    try { await ports.sleep(n * 1000, signal); await fill(dir, tree, id, amazon, ports, asked, signal); } finally { under.delete(id); }
+  }));
 }
 
 /** The seller's board: the one the computer names (`CX_PERSON_FACTS`), else the one directory under `board/`. */
@@ -127,13 +130,14 @@ export default function (pi: ExtensionAPI): void {
       sleep: (ms, on) => new Promise((done, fail) => { const wait = setTimeout(done, ms); on?.addEventListener("abort", () => { clearTimeout(wait); fail(on.reason); }, { once: true }); }),
       read: (file) => readFile(file, "utf8"),
     };
-    let seen = "", running = false;
+    const under = new Set<string>();
+    let seen = "";
     const look = async (): Promise<void> => {
       const now = [1, 0].map((back) => { try { const { size, mtimeMs } = statSync(join(dir, `${day(Date.now() - back * DAY)}.jsonl`)); return `${size}:${mtimeMs}`; } catch { return ""; } }).join(" ");
-      if (running || now === " " || now === seen) return;
-      seen = now; running = true;
+      if (now === " " || now === seen) return;
+      seen = now;
       // With no Amazon plugin there is nothing to ask; what fails is asked for again after the next check.
-      try { await fillAll(dir, tree, await import("cx-amazon-sp-api/extensions/report.js") as unknown as Amazon, ports, asked, signal); } catch { /* as said */ } finally { running = false; }
+      try { await fillAll(dir, tree, await import("cx-amazon-sp-api/extensions/report.js") as unknown as Amazon, ports, asked, signal, under); } catch { /* as said */ }
     };
     timer = setInterval(() => void look(), LOOK);
     timer.unref();
