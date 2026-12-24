@@ -191,6 +191,13 @@ it("draws each day's foot from the problems' cards in the Inbox: the worst kind 
   expect(inboxReads()).toBe(5);
 });
 
+it("a past day at 0% has its figure alone, no ✓ and no 正常; a day held in part says them as before", async () => {
+  open(boardOf([listing("B000000001", US, { shares: { 1: 0, 2: 100, 3: 10 }, problems: [] })]), {}, "en");
+  await settle();
+  const card = (n: number) => { blocks(cards()[0]!).at(-1 - n)!.focus(); return dayCard(); };
+  expect([card(1), card(2), card(3)].map(([head, ...rest]) => [String(head).split(" · ")[1], ...rest])).toEqual([["0%", false], ["100%", true, "ok Operational"], ["10%", true, "ok Operational"]]);
+});
+
 it("a day's card: its date over a rule, a row a problem with its mark, the Inbox's word at the right once it is over; a row opens its card in place; a quiet day says ✓ 正常; no arrow and no ×", async () => {
   const { board } = open(boardOf([listing("B000000001", US, { shares: { 1: 80, 2: 100 }, problems: [
     { at: day(1, 9), level: 2, title: "Lost at nine" }, { at: day(1, 10), level: 3, title: "Lost at ten" }, { at: day(1, 11), level: 2, title: "Read at eleven", done: "read" },
