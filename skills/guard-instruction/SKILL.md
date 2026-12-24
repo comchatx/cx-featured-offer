@@ -20,9 +20,9 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 ## A problem
 
 - A problem is a card in the seller's Inbox, in the `cx-board-tasks` skill's form, named `<YYYYMMDD-HHMMSS>-buybox-<marketplace>-<asin>.md`, the time in UTC: the Buy Box page finds the listing by that name. Its head has `from: "@comchatx/cx-featured-offer"` and, where the seller has several stores, `store`.
-- The card alone says the problem's title, how urgent it is and whether it is done.
-- `did` in its head, with `done: read` and `doneAt`, the time it was settled, is what you changed that brought the Buy Box back, in the seller's language. A card done with no `did` is the seller's.
-- A new loss, a Buy Box that came back and a listing that could not be checked are news to the seller. A check that found nothing changed leaves no card and no message.
+- What is a problem stands in the seller's words: to one any loss, to another a low share. A card is for the seller to act on; the page shows what is not held without one.
+- Not held at a listing's earliest check is how things stand, not a new loss. A check that found nothing new leaves no card and no message.
+- The guard settles its own open cards, also one that is no problem to this seller, with `done: read`, `doneAt` and `did`, what you changed or found, in their language. A card done with no `did` is the seller's.
 
 ## What the Buy Box page reads
 
@@ -33,6 +33,7 @@ These files are the guard's own record, and each check adds its lines, also one 
   {"at":"2026-12-22T08:17:00Z","marketplace":"ATVPDKIKX0DER","asin":"B000000000","sku":"KETTLE-1","won":false,"by":"<who holds the Buy Box, the seller id or name Amazon gives; with nobody, or nobody known, the line has no by>"}
 
 - A line is one check of the guard's own. What Keepa says of a past time is Keepa's record, kept and shown under its name.
+- `by` with the seller's own id is another offer of theirs: the store holds the Buy Box.
 - `at` is when Amazon answered: `fetched_at` in the `.ask.json` beside the reply the line was read from.
 - `cx raw` saves a reply only when one came, and an error reply is saved too. After a call with no answer, the newest saved reply is an earlier check's; the call's exit code is then not 0.
 - `won` is the check's finding. In place of `won`, `failed` says why there is no finding, and `gone: true` that the listing is no longer in the store.
@@ -40,7 +41,7 @@ These files are the guard's own record, and each check adds its lines, also one 
 
   {"day":"2026-12-20","marketplace":"ATVPDKIKX0DER","asin":"B000000000","share":96.4}
 
-- The page shows up to 90 days. After each check the guard's own program fetches the ones it still lacks and writes their lines in `shares/`; a check does neither. Amazon has each day's share for two years back, in a report for each day and marketplace, and takes three requests for them in five minutes.
+- The page shows up to 90 days. After each check the guard's own program fetches the ones it still lacks and writes their lines in `shares/`; a check does neither.
 
 - Where the seller has several stores, `store` stands on each line, and `storeName`, Amazon's name for it.
 - The `.json` files in `buy-box/` and `buy-box/checks/` hold the days before this form, and what was done about problems settled then. The page reads them too.

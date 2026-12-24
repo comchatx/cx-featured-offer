@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- What deserves a card in the Inbox is the helper's to judge, by the seller's own words. A guard's earliest check no longer puts a card there for every listing that does not hold the Buy Box: the skill says that the page shows those without one, and that not held at that check is how things stand, not a new loss.
+- The skill says that a Buy Box held by another offer of the seller's own is not lost to the store.
+- The skill says that the guard settles its own open cards, also one that is no problem to this seller, and leaves on it what it changed or found. A card the seller answered, ticked or dismissed stays as they left it.
+
 ## 0.10.1
 
 - A day of the guard's own checks is headed by its percentage, with the number of checks in brackets: 「12 月 22 日 · 100%（6 次检查）」 / "Dec 22 · 100% (6 checks)", where it read 「6 次检查中赢得 6 次」 / "6 of 6 checks won". An hour with nobody's name says it the same way. Amazon's figure takes the place once it comes, without brackets. A day with one check lost never says 100%.
