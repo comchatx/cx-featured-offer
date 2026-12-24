@@ -243,6 +243,22 @@ it("an hour another offer of the seller's own won says so, not the seller's code
   }
 });
 
+it("a check that found another offer of the seller's own counts as held, in the day, the hour and the mark; one another seller won does not", async () => {
+  const me = "A2SELLER00001", at = (hour: number, asin: string, sku: string, won: boolean, by: string) => ({ at: day(1, hour).toISOString(), marketplace: US, asin, sku, won, by });
+  const lines = [at(9, "B000000001", "JARS", true, me), at(10, "B000000001", "JARS-MF", false, me), at(9, "B000000002", "BOWLS-MF", false, me), at(9, "B000000003", "TRAY", false, "A3OTHER000001")];
+  const files: Record<string, string> = {};
+  for (const line of lines) { const file = `${line.at.slice(0, 10)}.jsonl`; files[file] = `${files[file] ?? ""}${JSON.stringify(line)}\n`; }
+  open({ files, cards: {} });
+  await settle();
+  const card = (sku: string) => cards().find((one) => one.textContent!.includes(sku))!;
+  const said = (sku: string) => blocks(card(sku)).at(-2)!.getAttribute("aria-label")!.replace(/^.*? · /, "");
+  expect(["JARS-MF", "BOWLS-MF", "TRAY"].map(said)).toEqual(["100% (2 checks)", "100% (1 check)", "0% (1 check)"]);
+  expect(["JARS-MF", "BOWLS-MF", "TRAY"].map((sku) => card(sku).querySelector('.bs-name .bs-icon[data-k="ok"]') !== null)).toEqual([true, true, false]);
+  blocks(card("BOWLS-MF")).at(-2)!.click();
+  const hour = blocks(card("BOWLS-MF"))[9]!;
+  expect([hour.getAttribute("aria-label"), hour.dataset["v"]]).toEqual(["09:00 · Another offer of yours", "full"]);
+});
+
 it("a month's file the board refuses leaves its days without a figure and without the word for none; read, they have both", async () => {
   const month = `shares/${checkKey(day(1)).slice(0, 7)}.jsonl`, page = open(boardOf([listing("B000000001", US, { shares: { 1: 50 }, checks: [[day(0, 0), true, "My Store"]] })]));
   const read = page.board.read.getMockImplementation()!;

@@ -5,6 +5,7 @@
 - What deserves a card in the Inbox is the helper's to judge, by the seller's own words. A guard's earliest check no longer puts a card there for every listing that does not hold the Buy Box: the skill says that the page shows those without one, and that not held at that check is how things stand, not a new loss.
 - A card says who holds the Buy Box whenever the check knows, also where the cause is not found. Held by another offer of the seller's own, it is not lost to the store.
 - A new loss is still told without waiting for the other listings, but no longer before its cause is looked for: that made the first check's cards all say the cause was not found.
+- The Buy Box page counts a check that found another offer of the seller's own in the Buy Box as held by the store, in the day's percentage, its hours and the ✓. It read as a loss, 0% or 50%, until Amazon's figure for the day came. The hour still says 「你的另一个报价」 / Another offer of yours.
 - The skill says that the guard settles its own open cards, also one that is no problem to this seller, and leaves on it what it changed or found. A card the seller answered, ticked or dismissed stays as they left it.
 
 ## 0.10.1
