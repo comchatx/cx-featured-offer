@@ -11,7 +11,9 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 - One listing's own terms are in `/tenant/listings/<ASIN>/featured-offer.md`.
 - What the seller says of the guard is written there in their words, and changed when they change it.
 - A line that names listings, marketplaces or stores holds for those.
-- A floor is kept in the seller's words. Where they allow price changes, a check also writes it as Amazon's own minimum price; where they do not, the guard leaves Amazon's minimum price alone.
+- A listing's floor is the higher of two: the figure in the seller's words, and the minimum price that stands at Amazon now. Where the words allow price changes, a check raises that minimum to the figure and never lowers it; where they do not, the guard leaves it alone. A new floor from the seller takes the place of the minimum there, also a lower one, and they hear the old figure and the new.
+- A floor set against a price, "5% below today's price", is reckoned once for each listing: when the seller says it, or on the day they allow price changes if that is later; for a listing that joins later, at the check that begins with it. The figure is written as Amazon's minimum price, read back and told to the seller, and from then on it is the floor. Until it stands there, the listing's price stays.
+- Where a listing of such a floor has earlier lines in `buy-box/` and no minimum price at Amazon now, or cannot have one, there is no figure and none is reckoned anew: its price stays, and the seller hears why.
 
 ## A guard
 
@@ -35,7 +37,7 @@ These files are the guard's own record, and each check adds its lines, also one 
 - A line is one check of the guard's own. What Keepa says of a past time is Keepa's record, kept and shown under its name.
 - `at` is when Amazon answered: `fetched_at` in the `.ask.json` beside the reply the line was read from.
 - `cx raw` saves a reply only when one came, and an error reply is saved too. After a call with no answer, the newest saved reply is an earlier check's; the call's exit code is then not 0.
-- `won` is the check's finding. In place of `won`, `failed` says why there is no finding, and `gone: true` that the listing is no longer in the store.
+- `won` is the check's finding. A listing nobody holds is `won: false`. A held line's `by` is the seller's own id, left out only where Amazon gives none. In place of `won`, `failed` says why there is no finding, and `gone: true` that the listing is no longer in the store.
 - `buy-box/shares/<YYYY-MM>.jsonl`, the day's month, a line for each day's share of a listing, Amazon's `buyBoxPercentage` for that one day:
 
   {"day":"2026-12-20","marketplace":"ATVPDKIKX0DER","asin":"B000000000","share":96.4}

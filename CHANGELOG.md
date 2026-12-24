@@ -1,11 +1,18 @@
 # Changelog
 
+## 0.10.3
+
+- The skill says what a listing's floor is: the higher of the figure in the seller's words and the minimum price that stands at Amazon. A check raises that minimum and never lowers it; a new floor from the seller replaces it.
+- The skill says that a floor set against a price, such as "5% below today's price", is reckoned once for each listing and kept as Amazon's minimum price. Nothing fixed the day before, so the floor could go down with each cut. Where that minimum is gone, or a listing cannot have one, the price stays and the seller hears it. A guard set before with such words keeps the minimum that stands at Amazon now.
+- A card that names no store, where two stores have its listing, is counted once under 「待处理」 / To do and drawn once in the page's lists. It was counted once for each store. It still stands on both stores' listings.
+- The skill says that a listing nobody holds is `won: false`. Only its example line showed it.
+- The skill says that a held line names the seller's own id, and has no `by` only where Amazon gives none.
+
 ## 0.10.2
 
 - The past days of a second region or store begin with its first check, also while another's are being filled. They waited until the other was done, two hours or more, and the page said 「暂无数据」 / No data for them meanwhile.
 - The Buy Box page counts a check that found another offer of the seller's own in the Buy Box as held by the store, in the day's percentage, its hours and the ✓. It read as a loss, 0% or 50%, until Amazon's figure for the day came. The hour still says 「你的另一个报价」 / Another offer of yours.
 - A past day at 0% on the Buy Box page has its date and figure alone. It said ✓ 「正常」 / Operational.
-- A card that names no store, where two stores have its listing, is counted once under 「待处理」 / To do and drawn once in the page's lists. It was counted once for each store. It still stands on both stores' listings.
 
 ## 0.10.1
 
