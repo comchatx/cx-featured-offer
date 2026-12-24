@@ -44,7 +44,7 @@ function append(file: string, added: readonly Line[]): void {
 /**
  * What the page lacks, by store: the listings are those of the checks of today and yesterday that are still in the shop. A line names its
  * store only once the seller has several, so with a second one connected the first one's past days all count as lacking and are asked for
- * once more: about 90 of Amazon's reports for each marketplace, no money. The page draws each day's figure once all the same.
+ * once more: about 90 of Amazon's reports for each marketplace, no money.
  */
 export function lacking(dir: string, now: number): Map<string, Store> {
   const listings = new Map<string, Listing>(), stores = new Map<string, Store>();
