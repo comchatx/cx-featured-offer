@@ -633,7 +633,8 @@
      * the report's figure takes the day's place once it comes.
      */
     const checksOf = (d) => {
-      if (opts.total || shareOf(d) !== null) return null;
+      if (opts.total) return L.checked.get(keyOf(d)) ?? null;
+      if (shareOf(d) !== null) return null;
       const made = L.checks.filter((one) => keyOf(one.at) === keyOf(d) && typeof one.won === "boolean");
       return made.length === 0 ? null : { v: wonOf(made.filter((one) => one.won).length, made.length), made: made.length };
     };
@@ -944,13 +945,25 @@
   function totalOf(listings) {
     const days = new Set(listings.flatMap((one) => [...one.shares.keys()]));
     const shares = new Map([...days].map((key) => [key, meanOf(listings.map((one) => one.shares.get(key) ?? null)) ?? null]).filter(([, v]) => v !== null));
-    return { file: "all", asin: "", market: "", name: W.all(), gone: false, shares, problems: [], unsaid: [], checks: [] };
+    return { file: "all", asin: "", market: "", name: W.all(), gone: false, shares, problems: [], unsaid: [], checks: [], checked: checkedOf(listings, (at) => (days.has(keyOf(at)) ? undefined : keyOf(at))) };
   }
-  /** The mean of a set of listings over the last `span` days, never 100 while one figure in it is under it. */
-  function spanMean(listings, span) {
+  /** The guard's own checks of a set of listings, by what `of` calls their time, none left out: the mean of the listings' shares of checks won, and the most checks one listing had. */
+  function checkedOf(listings, of) {
+    const found = new Map();
+    for (const one of listings) {
+      const own = new Map();
+      for (const { at, won } of one.checks) { const key = typeof won === "boolean" ? of(at) : undefined; if (key !== undefined) own.set(key, [...(own.get(key) ?? []), won]); }
+      for (const [key, all] of own) found.set(key, [...(found.get(key) ?? []), { v: wonOf(all.filter(Boolean).length, all.length), made: all.length }]);
+    }
+    return new Map([...found].map(([key, all]) => [key, { v: meanOf(all.map((one) => one.v)), made: Math.max(...all.map((one) => one.made)) }]));
+  }
+  /** A store's figure over the last `span` days: Amazon's mean, never 100 while one figure in it is under it; with none of Amazon's, the guard's own checks and how many; else —. */
+  function spanFigure(listings, span) {
     const today = new Date(); today.setHours(12, 0, 0, 0);
     const keys = Array.from({ length: span }, (_, n) => { const d = new Date(today); d.setDate(d.getDate() - n); return keyOf(d); });
-    return meanOf(listings.flatMap((one) => keys.map((key) => one.shares.get(key) ?? null)));
+    const mean = meanOf(listings.flatMap((one) => keys.map((key) => one.shares.get(key) ?? null)));
+    const own = mean === undefined ? checkedOf(listings, (at) => (keys.includes(keyOf(at)) ? "span" : undefined)).get("span") : undefined;
+    return own ? `${own.v}%${W.checks(own.made)}` : mean === undefined ? "—" : `${mean}%`;
   }
 
   /** A problem's row, open or handled: its mark, its name, cx's line where cx settled it, where it is and when; a press opens its card in the Inbox. */
@@ -1004,7 +1017,7 @@
     const total = cardOf(totalOf(all), undefined, { total: true, onMean: (mean, span) => {
       // Until every listings' file named is read, the figure stands as it does before any is known.
       shareFigure.textContent = mean === undefined || !S.whole ? "—" : `${mean}%`;
-      for (const [listings, pct, said, whole = true] of pcts) { const v = spanMean(listings, span); pct.textContent = v === undefined || !whole ? "—" : `${v}%`; said?.(); }
+      for (const [listings, pct, said, whole = true] of pcts) { pct.textContent = whole ? spanFigure(listings, span) : "—"; said?.(); }
     } });
     made.push(total);
     const sum = h("section", { class: "entry bb-sum", "aria-label": "Buy Box" },
