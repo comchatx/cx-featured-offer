@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The skill says that a listing nobody holds is `won: false`. Only its example line showed it.
+- The skill says that a held line names the seller's own id, and has no `by` only where Amazon gives none.
 
 ## 0.10.2
 
