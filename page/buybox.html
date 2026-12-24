@@ -346,7 +346,7 @@
    * problems are drawn and no strip. `whole`: every file the strips need is read, until when the board's card's figures stand at —; `said`:
    * every problem's card is. `waits`: the listings with a problem open when the cards were last all read.
    */
-  const S = { listings: [], others: [], loaded: false, whole: false, said: false, waits: new Set(), own: new Set() };
+  const S = { listings: [], others: [], loaded: false, whole: false, said: false, waits: new Set() };
   // The board answers a page's asks out at once up to a bound (the proxy's 32) and refuses past it, so this page keeps few out.
   const MOST = 16;
   let out = 0;
@@ -385,11 +385,14 @@
     const keyed = new Map();
     for (const [name, one] of facts) if (one.store !== undefined) keyed.set(`${one.market}-${one.asin}`, (keyed.get(`${one.market}-${one.asin}`) ?? new Set()).add(name));
     const whose = (market, asin) => { const all = [...(keyed.get(`${market}-${asin}`) ?? [])]; return all.length === 1 ? all[0] : `${market}-${asin}`; };
+    // Who a won check names by its seller id is the seller; two sellers can share a name. A check that finds the seller's own id in place of the
+    // offer it asked about found another offer of theirs: the store holds the Buy Box. With no check won yet, the seller's id is not known here.
+    const own = new Set(facts.flatMap(([, one]) => one.checks.filter((check) => check.won && /^A[0-9A-Z]{9,}$/.test(check.by)).map((check) => check.by)));
     for (const [name, one] of facts) {
       const L = at(one.store === undefined ? whose(one.market, one.asin) : name, one);
       L.sku = one.sku ?? L.sku; L.storeName = one.storeName ?? L.storeName; L.store ??= one.store;
       for (const [day, share] of one.shares) L.shares.set(day, share);
-      for (const check of one.checks) L.seen.set(+check.at, check);
+      for (const check of one.checks) L.seen.set(+check.at, check.won === false && own.has(check.by) ? { ...check, won: true, other: true } : check);
       if (one.gone !== undefined) L.gone = one.gone;
       for (const [card, was] of one.did ?? []) before.set(card, was);
       for (const card of one.names ?? []) owners.set(card, [...(owners.get(card) ?? []), L]);
@@ -412,8 +415,6 @@
     });
     S.listings = all.filter((L) => lined.has(L.file));
     S.others = all.filter((L) => !lined.has(L.file));
-    // Who a won check names by its seller id is the seller; two sellers can share a name.
-    S.own = new Set(all.flatMap((L) => L.checks.filter((one) => one.won && /^A[0-9A-Z]{9,}$/.test(one.by)).map((one) => one.by)));
     S.whole = needed.every(fresh);
     S.said = on && all.every((L) => !L.unread);
     // The listings keep their places while cards are read, and take the new order once, when all are.
@@ -769,7 +770,7 @@
     const hourNow = (d, hour) => {
       const made = L.checks.filter((one) => keyOf(one.at) === keyOf(d) && one.at.getHours() === hour && typeof one.won === "boolean"), found = made.at(-1);
       const v = found === undefined ? null : wonOf(made.filter((one) => one.won).length, made.length), problems = problemsOf(d).filter((one) => one.hour === hour);
-      const held = found?.won === false && S.own.has(found.by) ? W.mine() : found?.by ?? (found?.won ? L.storeName : undefined);
+      const held = found?.other ? W.mine() : found?.by ?? (found?.won ? L.storeName : undefined);
       return { v, problems, unsaid: unsaidOn(d, hour), head: `${clock(hour)}${held === undefined ? says(v, made.length, problems.length > 0 || unreadOn(d).length > 0) : `${dot}${held}`}` };
     };
     /** A block of `said`, which says it again, of the listing as it is by then, under the pointer or the keyboard. */
