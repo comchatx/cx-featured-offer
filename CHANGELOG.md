@@ -4,6 +4,7 @@
 
 - The past days of a second region or store begin with its first check, also while another's are being filled. They waited until the other was done, two hours or more, and the page said 「暂无数据」 / No data for them meanwhile.
 - The Buy Box page counts a check that found another offer of the seller's own in the Buy Box as held by the store, in the day's percentage, its hours and the ✓. It read as a loss, 0% or 50%, until Amazon's figure for the day came. The hour still says 「你的另一个报价」 / Another offer of yours.
+- A past day at 0% on the Buy Box page has its date and figure alone. It said ✓ 「正常」 / Operational.
 
 ## 0.10.1
 

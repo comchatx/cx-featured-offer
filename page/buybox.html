@@ -685,7 +685,8 @@
           h("span", { class: "bs-tip-left" }, discOf(kindOf(problem)), h("span", { class: "bs-tip-name", dir: "auto" }, problem.title)),
           end === undefined || !over ? undefined : h("span", { class: "bs-tip-end" }, end)));
       });
-      const body = rows.length ? h("ul", { class: "bb-tip-list bs-tip-list" }, rows) : v === null || v === undefined || unsaid ? undefined : h("p", { class: "bs-tip-state" }, discOf("ok"), h("span", {}, W.ok()));
+      // A day at 0% was never held: its figure alone, no word.
+      const body = rows.length ? h("ul", { class: "bb-tip-list bs-tip-list" }, rows) : !v || unsaid ? undefined : h("p", { class: "bs-tip-state" }, discOf("ok"), h("span", {}, W.ok()));
       return [h("p", { class: "bb-tip-head bs-tip-date" }, head), body ? h("hr", { class: "bs-tip-rule" }) : undefined, body].filter(Boolean);
     }
     function show(one, content, touch) {
