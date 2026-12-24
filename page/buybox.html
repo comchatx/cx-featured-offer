@@ -999,7 +999,9 @@
     // The board's own card: the three figures, the strip of every listing together, and the problems still open.
     const shareFigure = h("dd", {}, "—");
     const figure = (name, value) => h("div", { class: "bp-figure" }, h("dt", {}, name), value);
-    const openOnes = every.flatMap((L) => openOf(L).map((problem) => ({ problem, L }))).sort((a, b) => b.problem.urgency - a.problem.urgency || b.problem.at - a.problem.at);
+    // A card that names no store stands on each store's listing it may be of, and is one card here: counted once, under its marketplace alone.
+    const once = (rows) => { const seen = new Map(); for (const row of rows) { const was = seen.get(row.problem.file); seen.set(row.problem.file, was === undefined ? row : { ...was, L: { ...was.L, store: undefined } }); } return [...seen.values()]; };
+    const openOnes = once(every.flatMap((L) => openOf(L).map((problem) => ({ problem, L })))).sort((a, b) => b.problem.urgency - a.problem.urgency || b.problem.at - a.problem.at);
     const pcts = [];
     const total = cardOf(totalOf(all), undefined, { total: true, onMean: (mean, span) => {
       // Until every listings' file named is read, the figure stands as it does before any is known.
@@ -1059,7 +1061,7 @@
     }
 
     // What was handled, by cx or by the seller, the newest first.
-    const doneOnes = every.flatMap((L) => L.problems.filter((one) => one.done !== undefined).map((problem) => ({ problem, L })))
+    const doneOnes = once(every.flatMap((L) => L.problems.filter((one) => one.done !== undefined).map((problem) => ({ problem, L }))))
       .sort((a, b) => (b.problem.doneAt ?? b.problem.at) - (a.problem.doneAt ?? a.problem.at));
     const handled = h("section", { class: "bb-done", "aria-labelledby": "bb-done" }, h("h2", { class: "bp-head", id: "bb-done" }, W.done()),
       doneOnes.length ? h("div", { class: "entry" }, rowsInPlace(doneOnes, ({ problem, L }) => line(problem, whereOf(L)), "done")) : h("p", { class: "board-empty" }, S.said ? W.noneDone() : "—"));

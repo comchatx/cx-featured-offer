@@ -1303,6 +1303,18 @@ it("a new card that names no store, where two stores have its listing, stands on
   expect(cards().map((card) => [head(card)[0], feet(card).at(-2)])).toEqual([["now", "now"], ["now", "now"]]);
 });
 
+it("a card that names no store, where two stores have its listing, is one card to do and one done, under its marketplace alone; two stores' own cards are two", async () => {
+  const both = ["one", "two"].map((store) => listing("B000000001", US, { store, storeName: store, sku: store, checks: [[day(1, 9), true, "Me"]] })), files = boardOf(both).files;
+  const card = (title: string, more = ""): string => `---\ntitle: ${title}\nlevel: 3\n${more}---\nWhy.\n`, rows = (of: string): string[] => [...document.querySelectorAll(`${of} .bb-lines > li`)].map((one) => one.textContent!);
+  const loose = open({ files, cards: { [cardName(day(1, 10), US, "B000000001")]: card("Lost at ten"), [cardName(day(1, 8), US, "B000000001")]: card("Over", "done: read\n") } });
+  await loadsEnded(loose.board.list);
+  expect([figures().at(-1), rows(".bb-sum").length, rows(".bb-done").length, /one|two/.test(rows(".bb-sum")[0]!)]).toEqual(["To do 1", 1, 1, false]);
+  document.body.replaceChildren();
+  const own = open({ files, cards: { [cardName(day(1, 10), US, "B000000001")]: card("Lost", "store: one\n"), [cardName(day(1, 11), US, "B000000001")]: card("Lost", "store: two\n") } });
+  await loadsEnded(own.board.list);
+  expect([figures().at(-1), rows(".bb-sum").length]).toEqual(["To do 2", 2]);
+});
+
 it("a share that is not a number is no share: it is not drawn or reckoned with, and leaves the one that stands", async () => {
   const good = listing("B000000001", US, { shares: { 1: 80, 2: 60 } }), files = boardOf([good]).files;
   const bad = (n: number, share: unknown): void => { const at = dateKey(day(n)), file = `shares/${at.slice(0, 7)}.jsonl`; files[file] = `${files[file] ?? ""}${JSON.stringify({ day: at, marketplace: US, asin: "B000000001", share })}\n`; };
