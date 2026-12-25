@@ -83,7 +83,7 @@
   .bb-card .bb-name { line-height: var(--leading-small); }
   .bb-card > .bb-line { margin-top: var(--space-2); }
   .bb-days { margin-top: var(--space-3); }
-  .bb-title { min-width: 0; display: flex; align-items: baseline; gap: var(--space-3); }
+  .bb-title { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
   .bb-end { flex: none; display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--space-7); }
   .bb-at { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ink); font-size: var(--size-small); line-height: var(--leading-small); font-variant-numeric: tabular-nums; }
   .bb-at:empty { display: none; }
@@ -102,6 +102,7 @@
   .bb-src-day { display: grid; gap: var(--space-1); margin: 0; padding: var(--space-4); list-style: none; font-variant-numeric: tabular-nums; }
   .bb-quiet { margin: 0; font-size: var(--size-small); line-height: var(--leading-small); }
   .bb-add.bb-more-src { gap: var(--space-1); padding: var(--space-1) var(--space-2); margin-inline-start: calc(-1 * var(--space-2)); color: var(--quiet); }
+  .bb-more-src > svg { width: var(--space-5); height: var(--space-5); stroke-width: 1.7; }
   .bb-blocks > li { flex: 1 1 0; min-width: 0; display: flex; }
   .bb-blocks > li:first-child > .bb-block { border-radius: var(--radius-small) 0 0 var(--radius-small); }
   .bb-blocks > li:last-child > .bb-block { border-radius: 0 var(--radius-small) var(--radius-small) 0; }

@@ -315,6 +315,8 @@ it.skipIf(at === undefined)("every state at the board's widths, zh and en, light
             expect(drawn.helper, `${world} ${width}`).toBe(true);
             expect([drawn.order, drawn.beside], `${world} ${width}`).toEqual(width >= 1008 ? [["entry", "bb-list", "bb-done", "bb-helper"], true] : [["entry", "bb-helper", "bb-list", "bb-done"], false]);
           }
+          // An ASIN stays whole: where its marketplace's words are long, they take the next line.
+          if (world === "source") expect(await browser.evaluate<number[]>(`[...document.querySelectorAll(".bb-name")].map((one) => { const words = document.createRange(); words.selectNodeContents(one); return new Set([...words.getClientRects()].map((r) => r.top)).size; })`), `${width} ${lang}`).toEqual([1, 1, 1]);
           if (world === "same") expect(drawn.heads).toEqual(lang === "zh" ? ["Example Home · 美国站", "Example Home · 德国站"] : ["Example Home · United States", "Example Home · Germany"]);
           if (world === "stores") {
             // Each row's arrow stands at its row's right edge, one column down a card.
