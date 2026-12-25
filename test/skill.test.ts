@@ -45,6 +45,7 @@ it("a guard is a scheduled task whose first line names the helper; a problem is 
   says("A floor set against a price, \"5% below today's price\", is reckoned once for each listing: when the seller says it, or on the day they allow price changes if that is later; for a listing that joins later, at the check that begins with it. The figure is written as Amazon's minimum price, read back and told to the seller, and from then on it is the floor. Until it stands there, the listing's price stays.");
   says("Where a listing of such a floor has lines of an earlier check in `buy-box/` and no minimum price at Amazon now, or cannot have one, there is no figure and none is reckoned anew: its price stays, and the seller hears why.");
   says("A guard is a scheduled task whose first line is `helper: buy-box`;");
+  says("It shows the guard's cards and not the chat. A question of the setup stands there as a card named `<YYYYMMDD-HHMMSS>-buybox-setup-<what>.md`, the time in UTC");
   says("named `<YYYYMMDD-HHMMSS>-buybox-<marketplace>-<asin>.md`, the time in UTC");
   says("The card alone says the problem's title, how urgent it is and whether it is done.");
   says("`did` in its head, with `done: read` and `doneAt`, the time it was settled, is what you changed that brought the Buy Box back");

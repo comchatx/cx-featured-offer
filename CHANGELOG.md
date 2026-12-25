@@ -4,6 +4,7 @@
 
 - The ✓ beside a listing, and the ✓ and 「正常」 / "Operational" at a store's head, are drawn only while the Buy Box is held at the latest check. A listing whose card was dismissed or done had them with the Buy Box still at somebody else.
 - A listing that could not be checked is news once, and again when the reason changes or a check in between had an answer. Before, each check that failed was news, so a seller with no store connected could get a new card at every check.
+- The skill says how a question of the setup stands on the Buy Box page: as a card in the Inbox, by its name. Asked in the chat, it was not where the seller who pressed Start is looking.
 
 ## 0.10.3
 

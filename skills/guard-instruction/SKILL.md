@@ -18,6 +18,7 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 ## A guard
 
 - A guard is a scheduled task whose first line is `helper: buy-box`; the lines after it name what it guards: ASINs with their marketplaces, or a whole store.
+- The seller who starts a guard on the Buy Box page is looking at that page. It shows the guard's cards and not the chat. A question of the setup stands there as a card named `<YYYYMMDD-HHMMSS>-buybox-setup-<what>.md`, the time in UTC: `ask_user_question` and `propose` write it with `place: {"file":"/tenant/board/<board>/inbox/<name>"}`. Without `place` their card is in the chat alone.
 
 ## A problem
 
