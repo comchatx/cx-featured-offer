@@ -48,17 +48,23 @@
   @keyframes bb-breathe { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .bb-moving .bb-sk { animation: none; } }
   .bb-sk-figs { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-7); }
-  .bb-sk-figs > div { display: flex; flex-direction: column; gap: var(--space-2); }
+  .bb-sk-figs > div { display: flex; flex-direction: column; gap: var(--space-1); }
   .bb-sk-figs .bb-sk:first-child { width: 3.5rem; height: calc(var(--size-title) * var(--leading-tight)); }
-  .bb-sk-figs .bb-sk:last-child { width: 5rem; height: var(--size-caption); }
+  .bb-sk-figs .bb-sk:last-child { width: 5rem; height: calc(var(--size-caption) * var(--leading-small) - 4px); margin-top: 2px; }
   .bb-sk-strip { width: 100%; height: var(--space-8); }
   .bb-sk-figs + .bb-sk-strip { margin-top: var(--space-5); }
+  .bb-sk-ends { display: flex; justify-content: space-between; margin: var(--space-3) var(--space-2) 0; }
+  .bb-sk-ends > .bb-sk { width: 3rem; height: calc(var(--size-small) - 2px); }
   .bb-sk-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--space-7); }
-  .bb-sk-top > .bb-sk { width: 2.5rem; height: var(--size-small); }
+  .bb-sk-top > .bb-sk { width: 2.5rem; height: calc(var(--size-small) - 2px); }
   .bb-sk-top > .bb-sk:first-child { width: 7.5rem; height: 1em; }
   .bb-sk-top > .bb-sk.bb-sk-face { width: var(--space-8); height: var(--space-8); border-radius: 50%; }
-  .bb-sk-top:has(> .bb-sk-face) { justify-content: flex-start; }
-  .bb-sk-line { height: var(--size-small); }
+  .bb-sk-top:has(> .bb-sk-face) { justify-content: flex-start; min-height: var(--space-8); }
+  .bb-sk-face + .bb-sk { width: 6rem; }
+  .bb-sk-line { height: calc(var(--size-small) - 2px); }
+  .bb-sk-task > .bb-sk-line:last-child { width: 40%; }
+  .bb-sk-top + .bb-sk-line { width: 2.5rem; }
+  .bb-sk-line:has(+ .bb-sk-task) { width: 70%; }
   .bb-card.bb-sk-card { gap: var(--space-3); }
   .bb-sk-task { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius); }
   .bb-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -1086,11 +1092,11 @@
   /** From the press until a first result: what has a file is real, what has none is outlined in its place. */
   function grow() {
     const stop = stopped(), files = stop === undefined ? G.setups : [...G.setups, stop], still = files.length > 0;
-    const sum = h("section", { class: "entry bb-sum", "aria-label": "Buy Box" }, still ? undefined : heard(false), outline(h("div", {}, h("div", { class: "bb-sk-figs" }, ...[0, 1, 2].map(() => h("div", {}, sk(), sk()))), sk("bb-sk-strip")), still));
-    const list = h("ul", { class: "bb-rows bb-list" }, ...[0, 1, 2].map(() => h("li", {}, outline(h("div", { class: "bb-card bb-sk-card" }, h("div", { class: "bb-sk-top" }, sk(), sk()), sk("bb-sk-strip")), still))));
+    const sum = h("section", { class: "entry bb-sum", "aria-label": "Buy Box" }, still ? undefined : heard(false), outline(h("div", {}, h("div", { class: "bb-sk-figs" }, ...[0, 1, 2].map(() => h("div", {}, sk(), sk()))), sk("bb-sk-strip"), h("div", { class: "bb-sk-ends" }, sk(), sk())), still));
+    const list = h("div", { class: "bb-list" }, h("ul", { class: "bb-rows" }, ...[0, 1, 2].map(() => h("li", {}, outline(h("div", { class: "bb-card bb-sk-card" }, h("div", { class: "bb-sk-top" }, sk(), sk()), sk("bb-sk-strip")), still)))));
     if (helped) {
       rail.firstChild.hidden = !G.rules;
-      under.replaceChildren(...(G.tasks.length > 0 ? [] : [outline(G.rules ? skTask() : h("div", { class: "bb-card bb-sk-card" }, h("div", { class: "bb-sk-top" }, sk("bb-sk-face"), sk()), sk("bb-sk-line"), skTask()), still)]));
+      under.replaceChildren(...(G.tasks.length > 0 ? [] : [outline(G.rules ? skTask() : h("div", { class: "bb-card bb-sk-card" }, h("div", { class: "bb-sk-top" }, sk("bb-sk-face"), sk()), sk("bb-sk-line"), sk("bb-sk-line"), skTask()), still)]));
     }
     page.classList.add("bb-room"); page.classList.toggle("bb-cols", helped);
     arrange([sum, asksOf(files), helped && !wide.matches ? rail : undefined, list, helped && wide.matches ? rail : undefined].filter(Boolean));
@@ -1194,7 +1200,7 @@
     const none = S.listings.length === 0 && S.others.length === 0;
     if (none && !G.known) { page.replaceChildren(); return; }
     if (none ? begun() : firstRun()) { grow(); return; }
-    if (none) { page.classList.remove("bb-room", "bb-cols"); arrange([empty()]); return; }
+    if (none) { page.classList.remove("bb-room"); page.classList.toggle("bb-cols", helped); arrange([empty()]); return; }
     const every = [...S.listings, ...S.others];
     // A card opened in place stands as the Inbox has it now; one the Inbox no longer has, or an Inbox that is off, closes it to its listing.
     let closed;

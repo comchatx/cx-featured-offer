@@ -299,7 +299,7 @@ it.skipIf(at === undefined)("every state at the board's widths, zh and en, light
           const drawn = await settled(browser);
           expect(drawn.wide, `${world} ${width} ${lang} ${theme}`).toBe(false);
           if (world === "empty") expect(drawn.empty).toBe(true);
-          else if (world === "growing") expect([drawn.growing, drawn.helper, drawn.order, drawn.beside], `${width}`).toEqual(width >= 1008 ? [true, true, ["entry", "bb-rows", "bb-helper"], true] : [true, true, ["entry", "bb-helper", "bb-rows"], false]);
+          else if (world === "growing") expect([drawn.growing, drawn.helper, drawn.order, drawn.beside], `${width}`).toEqual(width >= 1008 ? [true, true, ["entry", "bb-list", "bb-helper"], true] : [true, true, ["entry", "bb-helper", "bb-list"], false]);
           else {
             expect(drawn.figures).toHaveLength(3);
             // The helper's card: under the board's card in one column; from 63rem the right column, last for the keyboard.
