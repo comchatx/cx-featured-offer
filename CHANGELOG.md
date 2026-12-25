@@ -2,8 +2,8 @@
 
 ## 0.11.0
 
-- With no guard yet, the page has a box to say what to guard in. 「开始」 / Start sends it; it put a sentence in the chat's box.
-- From 开始 on, the page shows its own outline where the listings and the helper's card will stand, and each part takes its place as it comes. The outline moves while the helper is at work. With an Inbox before 0.12.0 the box stays until the helper has its instructions. The page said 「还没有守护中的 listing」 / No guarded listings yet until the first result.
+- With no guard yet, the page has a box to say what to guard in. 「开始」 / Start sends it and the board stays open; it put a sentence in the chat's box. 「连接店铺」 / Connect my store beside it opens Amazon SP-API's settings, where the board says that the store is not connected.
+- From 开始 on, the page shows its own outline where the listings and the helper's card will stand, and each part takes its place as it comes. The outline moves only while cx or the helper is at work. The page said 「还没有守护中的 listing」 / No guarded listings yet until the first result.
 - What cx asks as it sets a guard up, a run that stopped, and the open problems stand on the page as the Inbox's own cards, and are answered there. This takes Inbox 0.12.0; with an older one the questions stay in the Inbox and the open problems are rows as before.
 - Where cx only answered in the chat, or a stopped run's card is put away, the box is back with the seller's words.
 - 「添加守护」 / Add guard, under the helper's card, opens the same box beside a guard that stands.
