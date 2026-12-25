@@ -50,8 +50,8 @@ const task = (id: string): Files => ({ [`schedule-${id}.md`]: headed({ kind: "ta
 const run = (at: Date, state = "working"): Files => ({ [`${stamp(at)}-buy-box-subagent-abc.md`]: headed({ kind: "helper", agent: "buy-box", title: "检查", state, at: at.toISOString() }) });
 const setup = (at: Date, more = {}): Files => ({ [`${stamp(at)}-buybox-setup-prices.md`]: headed({ title: "可以改价吗？", ...more }) });
 const WORDS = "守住美国站的马克杯";
-/** The Inbox's card of a run on these words: `sent` holds them as they went, with the board they came from. */
-const answer = (at: Date, more = {}, from = `${WORDS}\n\n<board from="buy-box"></board>`): Files => ({ [`${stamp(at)}-answer.md`]: headed({ title: "说完了", asked: JSON.stringify([WORDS]), sent: JSON.stringify([from]), ...more }).replace(/^(asked|sent): "(.*)"$/gm, (_all, key, value) => `${key}: ${JSON.parse(`"${value}"`)}`) });
+/** The Inbox's card of a run on these words, line for line as its `answer-card.ts` writes it: no page's mark in the words, the page in `about`. */
+const answer = (at: Date, { done, ended }: { done?: string; ended?: string } = {}, tab: string | undefined = "buy-box"): Files => ({ [`${stamp(at)}-answer.md`]: `---\n${done ? `done: ${done}\n` : ""}asked: ${JSON.stringify([WORDS])}\n${tab === undefined ? "" : `about: {"tab":"${tab}"}\n`}${ended ? `ended: "${ended}"\n` : ""}title: "说完了"\n---\n` });
 const line = (at: Date, more: object = {}): Files => ({ [`${at.toISOString().slice(0, 10)}.jsonl`]: `${JSON.stringify({ at: at.toISOString().slice(0, 19) + "Z", marketplace: US, asin: "B000000001", sku: "MUG", won: true, by: "Me", ...more })}\n` });
 const merged = (...all: Files[]): Files => { const made: Files = {}; for (const one of all) for (const [file, raw] of Object.entries(one)) made[file] = (made[file] ?? "") + raw; return made; };
 
@@ -105,7 +105,7 @@ it("cx answers in the chat alone and rests: the box is back with the seller's wo
   type("正在写"); typing.world.inbox = answer(ago(1)); await typing.tell("files");
   expect(box()!.value).toBe("正在写");
   // An answer to words from elsewhere gives nothing back.
-  open({ inbox: answer(ago(1), {}, WORDS) });
+  open({ inbox: answer(ago(1), {}, "listings") });
   await settle();
   expect([step(), box()!.value]).toEqual(["box", ""]);
 });
