@@ -161,6 +161,15 @@ it("a run on this page's words that stopped: its card stands there and the outli
   expect([step(), box()!.value]).toEqual(["box", WORDS]);
 });
 
+it("with an Inbox that hands out no card for other pages, a run that stopped gives the box back at once, with the words", async () => {
+  const real = customElements.get.bind(customElements), get = vi.spyOn(customElements, "get").mockImplementation((name) => (name === "cx-board-tasks-card" ? undefined : real(name)));
+  try {
+    open({ inbox: answer(ago(1), { ended: "error" }) });
+    await settle();
+    expect([step(), box()!.value, asked()]).toEqual(["box", WORDS, []]);
+  } finally { get.mockRestore(); }
+});
+
 it("cx at work on something else draws nothing of a guard", async () => {
   open({}, { work: [{ tab: "listings" }, { tab: "inbox", card: "x-answer.md" }] });
   await settle();
@@ -188,6 +197,8 @@ it("the first check's results are drawn as it ends, the listings and the card of
   world.inbox = { [lost]: headed({ title: "Buy Box 丢了", level: 2 }) };
   world.helpers = merged(RULES, run(began, "done")); await tell("files");
   expect([step(), asked()]).toEqual(["guard", [lost]]);
+  // The cards that wait stand right under the board's card, before the helper's.
+  expect([...document.getElementById("page")!.children].map((one) => one.className.split(" ")[0])).toEqual(["entry", "bb-waits", "bb-helper", "bb-list", "bb-done"]);
   open({ helpers: merged(RULES, run(ago(1))), "background-tasks": task("a"), own: merged(line(ago(90)), line(ago(0))) });
   await settle();
   expect(step()).toBe("guard");

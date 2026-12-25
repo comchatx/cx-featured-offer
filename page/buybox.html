@@ -540,8 +540,8 @@
   const ours = () => (board.context?.work ?? []).some((one) => one.tab === HERE || (one.tab === INBOX && (one.card === undefined ? G.last?.ended === true && G.last.done : SETUP.test(one.card))));
   /** Whether what was sent from this box is still out: until cx has rested from it, or a card of a run since says how it went. */
   const pending = (where) => sent?.where === where && !(sent.begun && !ours()) && !(G.last !== undefined && +timeOf(G.last.file.split("/").at(-1)) >= sent.at);
-  /** The card of a run on this page's words that stopped and still waits. */
-  const stopped = () => (G.last?.ended && !G.last.done && !ours() && !pending("first") ? G.last.file : undefined);
+  /** The card of a run on this page's words that stopped and still waits; none where the Inbox hands out no card to draw, so there the box is back at once. */
+  const stopped = () => (carded() && G.last?.ended && !G.last.done && !ours() && !pending("first") ? G.last.file : undefined);
   /** Whether anything of a guard is on its way or stands, with no result yet. A board that does not say what cx works on names no `connected` either: there the 指令 alone say it. */
   const begun = () => ours() || pending("first") || G.run !== undefined || G.tasks > 0 || G.setups.length > 0 || stopped() !== undefined || (G.rules && board.context?.connected === undefined);
   /** Whether all there is comes from the helper's run under way, a guard's first: its results and the card of a lost Buy Box are drawn together, as it ends. */
@@ -1089,7 +1089,7 @@
       under.replaceChildren(...(G.tasks > 0 ? [] : [outline(G.rules ? skTask() : h("div", { class: "bb-card bb-sk-card" }, h("div", { class: "bb-sk-top" }, sk("bb-sk-face"), sk()), sk("bb-sk-line"), skTask()), still)]));
     }
     page.classList.add("bb-room"); page.classList.toggle("bb-cols", helped);
-    arrange([sum, helped && !wide.matches ? rail : undefined, asksOf(files), list, helped && wide.matches ? rail : undefined].filter(Boolean));
+    arrange([sum, asksOf(files), helped && !wide.matches ? rail : undefined, list, helped && wide.matches ? rail : undefined].filter(Boolean));
   }
   /** 添加守护 beside a guard that stands: the box it opens, and after its 开始 the outline of the new task until that task stands. */
   function drawAdd() {
@@ -1286,7 +1286,7 @@
     const list = h("div", { class: "bb-list" }, ...parts);
     page.classList.toggle("bb-cols", helped);
     drawAdd();
-    arrange([sum, helped && !wide.matches ? rail : undefined, asksOf([...G.setups, ...openOnes.map(({ problem }) => problem.file)]), list, helped ? undefined : under, handled, helped && wide.matches ? rail : undefined].filter(Boolean));
+    arrange([sum, asksOf([...G.setups, ...openOnes.map(({ problem }) => problem.file)]), helped && !wide.matches ? rail : undefined, list, helped ? undefined : under, handled, helped && wide.matches ? rail : undefined].filter(Boolean));
     const shared = {};
     for (const one of made) one.measure(shared);
     for (const one of made) one.start();
