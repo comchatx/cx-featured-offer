@@ -49,7 +49,7 @@ it("a guard is a scheduled task whose first line names the helper; a problem is 
   says("The card alone says the problem's title, how urgent it is and whether it is done.");
   says("`did` in its head, with `done: read` and `doneAt`, the time it was settled, is what you changed that brought the Buy Box back");
   says("A card done with no `did` is the seller's.");
-  says("A new loss, a Buy Box that came back, and a listing that could not be checked where the check before could or failed for another reason, are news to the seller. A check that found nothing changed leaves no card and no message.");
+  says("A new loss, a Buy Box that came back and a listing that could not be checked are news to the seller. A check that found nothing changed, or failed again for the same reason, leaves no card and no message.");
 });
 
 it("the files are the guard's own record, to which each check adds its lines, one that found nothing changed too; the older files are named as what they hold", () => {
