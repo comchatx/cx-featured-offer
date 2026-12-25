@@ -511,7 +511,7 @@
   /** A card of what cx asks as it sets a guard up, by its file's name, as the skill has it; a run of the helper's; and a task's card. */
   const SETUP = /(?:^|\/)\d{8}-\d{6}-buybox-setup-[a-z0-9-]+\.md$/i, RUN = /^\d{8}-\d{6}-buy-box-subagent-[\w-]+\.md$/, TASK = /^schedule-.+\.md$/;
   /**
-   * `rules`: the helper's 指令 are written; `tasks`: the files of its tasks; `run`: when its run under way began; `setups`: the cards cx still
+   * `rules`: the helper's 指令 are written; `tasks`: its tasks, each by its file, name and schedule; `run`: when its run under way began; `setups`: the cards cx still
    * asks on; `last`: the newest card the Inbox made of a run on this page's words, one that stopped (`ended`) or cx's answer, with those words.
    * `known` once they are read.
    */
@@ -534,7 +534,7 @@
     G.mine = [...read].reverse().reduce((mine, { file, head }) => { let from; try { from = JSON.parse(head.about); } catch { /* it names none */ } return SETUP.test(file) || from?.tab === HERE || (from?.tab === INBOX && mine.has(from.card)) ? mine.add(file) : mine; }, new Set());
     G.setups = read.filter(({ file, head }) => G.mine.has(file) && (SETUP.test(file) || head.asks === "true" || head.questions !== undefined) && !DONE.has(head.done)).map(({ file }) => file);
     const list = async (tab) => (reached(tab) ? ask(() => board.list({ tab })) : []);
-    G.tasks = (await headsOf(TASKS, (await list(TASKS)).filter((row) => TASK.test(row.file)))).filter(({ head }) => head.runner === HERE).map(({ file }) => file);
+    G.tasks = (await headsOf(TASKS, (await list(TASKS)).filter((row) => TASK.test(row.file)))).filter(({ head }) => head.runner === HERE).map(({ file, head }) => `${file} ${head.name} ${head.schedule}`);
     // A guard that stands, and nothing sent from here: its files alone say the rest.
     if (sent === undefined && !ours() && S.listings.some((L) => L.checks.length > 1)) { G.run = undefined; G.known = true; return; }
     const helpers = await list(HELPERS);
@@ -1109,7 +1109,10 @@
   /** 添加守护 beside a guard that stands: the box it opens, and after its 开始 the outline of the new task until that task stands. */
   function drawAdd() {
     if (helped) rail.firstChild.hidden = false;
-    if (sent?.where === "add" && G.tasks.some((file) => !sent.tasks.includes(file))) sent = undefined;
+    const made = sent?.where === "add" && G.tasks.some((one) => !sent.tasks.includes(one)), box = boxes.get("add");
+    // The words given back while cx had only asked go as the guard is added; what the seller typed since stays.
+    if (made && box?.back === sent && box.field.value === sent.words) { box.field.value = ""; adding = false; }
+    if (made) sent = undefined;
     const still = G.setups.length > 0, out = sent === undefined ? ours() : pending("add");
     const back = sent?.where === "add" && !out && !still ? { of: sent, words: sent.words } : undefined;
     if (back !== undefined && boxes.get("add")?.back !== sent) adding = true;

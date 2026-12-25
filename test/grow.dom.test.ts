@@ -302,6 +302,25 @@ it("添加守护: the task that stood before the press, told again, is not the n
   expect([$<HTMLTextAreaElement>(".bb-adding textarea")!.value, $("#bb-add")!.getAttribute("aria-expanded")]).toEqual(["再守加拿大站", "true"]);
 });
 
+it("添加守护: the box that came back with the words closes and is empty once the guard is added, by a task of its own or by one that stood; words typed since stay", async () => {
+  const stands = { own: merged(line(ago(120)), line(ago(60))), helpers: RULES }, renamed = (id: string): Files => ({ [`schedule-${id}.md`]: task(id)[`schedule-${id}.md`]!.replace(`检查 ${id}`, "检查两件") });
+  for (const [made, typed] of [[task("b"), undefined], [renamed("a"), undefined], [task("b"), "再加一个壶"]] as const) {
+    const { world, work, tell } = open({ ...stands, "background-tasks": task("a") });
+    await settle();
+    const field = (): HTMLTextAreaElement | null => $<HTMLTextAreaElement>(".bb-ask textarea");
+    $("#bb-add")!.click(); type(WORDS, field()!); go().click(); await settle();
+    await work([{ tab: "buy-box" }]); await work();
+    expect(field()?.value).toBe(WORDS);
+    if (typed !== undefined) type(typed, field()!);
+    // A run of the task that stood is no guard added.
+    Object.assign(world["background-tasks"], { "schedule-a.md": task("a")["schedule-a.md"]!.replace("runs: []", 'runs: [{"status":"success","at":"2026-12-25T17:00:00.000Z"}]') }); await tell("files");
+    expect(field()?.value).toBe(typed ?? WORDS);
+    Object.assign(world["background-tasks"], made); await tell("files");
+    expect(field()?.value).toBe(typed);
+    if (typed === undefined) { $("#bb-add")!.click(); expect(field()!.value).toBe(""); }
+  }
+});
+
 it("words typed while the first are still on their way stay, in both boxes", async () => {
   for (const add of [false, true]) {
     const { board, work } = open(add ? { helpers: RULES, "background-tasks": task("a"), own: merged(line(ago(90)), line(ago(30))) } : {});
