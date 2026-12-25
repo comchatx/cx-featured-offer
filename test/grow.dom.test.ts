@@ -20,13 +20,13 @@ function open(given: Partial<World> = {}, context: Context = {}, locale = "zh") 
   const world: World = { own: {}, inbox: {}, helpers: {}, "background-tasks": {}, ...given };
   const hearing: Record<string, (() => void)[]> = {};
   const later = async <T,>(value: () => T): Promise<T> => { await new Promise((done) => setTimeout(done, 1)); return value(); };
-  const refused: { code?: string } = {};
+  const refused: { code?: string; file?: string } = {};
   const of = (tab?: string): Files => { if (refused.code) throw new Error(refused.code); return world[(tab ?? "own") as keyof World]; };
   const board = {
     context: { locale, reaches: ["inbox", "helpers", "background-tasks"], connected: { "cx-amazon-sp-api": true }, ...context } as Record<string, unknown>,
     on: (name: string, listener: () => void) => { (hearing[name] ??= []).push(listener); },
     list: vi.fn((at?: { tab?: string }) => later(() => Object.entries(of(at?.tab)).map(([file, raw]) => ({ file, modified: [...raw].reduce((sum, one) => (sum * 31 + one.codePointAt(0)!) % 1_000_003, 7), size: raw.length })))),
-    read: vi.fn((at: string | { tab: string; file: string }) => later(() => { const text = typeof at === "string" ? of()[at] : of(at.tab)[at.file]; if (text === undefined) throw new Error("no_file"); return text; })),
+    read: vi.fn((at: string | { tab: string; file: string }) => later(() => { if (at === refused.file) throw new Error("unreadable"); const text = typeof at === "string" ? of()[at] : of(at.tab)[at.file]; if (text === undefined) throw new Error("no_file"); return text; })),
     draft: vi.fn(async () => undefined), show: vi.fn(async () => undefined), quote: vi.fn(async () => "quoted"), write: vi.fn(async () => ({ file: "", modified: 1, size: 1 })),
     send: vi.fn(async (_words: string, _opts?: object): Promise<string> => "sent"), settings: vi.fn(async (_name: string) => undefined),
     markdown: vi.fn(async (text: string) => `<p>${text}</p>`), command: vi.fn(async () => "handled"),
@@ -227,6 +227,32 @@ it("添加守护 where cx only answered: its box is back, with the words", async
   expect($<HTMLTextAreaElement>(".bb-adding textarea")!.value).toBe("再守加拿大站");
 });
 
+it("添加守护: the task that stood before the press, told again, is not the new one, so the words are back where none came", async () => {
+  const { tell, work } = open({ helpers: RULES, "background-tasks": task("a"), own: merged(line(ago(90)), line(ago(30))) });
+  await settle();
+  $("#bb-add")!.click();
+  type("再守加拿大站", $<HTMLTextAreaElement>(".bb-adding textarea")!); go().click(); await settle();
+  await work([{ tab: "buy-box" }]); await tell("files");
+  expect(document.querySelectorAll(".bb-adding .bb-sk-task")).toHaveLength(1);
+  await work();
+  expect([$<HTMLTextAreaElement>(".bb-adding textarea")!.value, $("#bb-add")!.getAttribute("aria-expanded")]).toEqual(["再守加拿大站", "true"]);
+});
+
+it("words typed while the first are still on their way stay, in both boxes", async () => {
+  for (const add of [false, true]) {
+    const { board, work } = open(add ? { helpers: RULES, "background-tasks": task("a"), own: merged(line(ago(90)), line(ago(30))) } : {});
+    await settle();
+    if (add) $("#bb-add")!.click();
+    const field = $<HTMLTextAreaElement>(".bb-ask textarea")!;
+    let sent!: (how: string) => void;
+    board.send.mockImplementationOnce(() => new Promise((done) => { sent = done; }));
+    type("先说的", field); go().click();
+    type("后来的", field); sent("sent"); await settle();
+    await work([{ tab: "buy-box" }]); await work();
+    expect($<HTMLTextAreaElement>(".bb-ask textarea")!.value, String(add)).toBe("后来的");
+  }
+});
+
 it("one store in two marketplaces has a fold for each", async () => {
   open({ own: merged(line(ago(30), { store: "s", storeName: "Example Shop" }), line(ago(30), { store: "s", storeName: "Example Shop", marketplace: CA, asin: "B000000002" })) });
   await settle();
@@ -241,6 +267,34 @@ it("a listing held on none of its days on record says so, and that another selle
   }
   open({ own: line(ago(0), { won: false, by: "Them" }) });
   await settle();
+  expect($("article.bb-card > .bb-line")).toBeNull();
+});
+
+it("an older day, or a month of Amazon's figures, that is not read holds the words back too", async () => {
+  const lost = { won: false, by: "Them" }, oldest = line(ago(60 * 72), lost), month = `shares/${ago(60 * 72).toISOString().slice(0, 7)}.jsonl`;
+  const own = merged(oldest, line(ago(60 * 48), lost), line(ago(0), lost));
+  for (const [files, file] of [[own, Object.keys(oldest)[0]!], [{ ...own, [month]: `${JSON.stringify({ day: ago(60 * 72).toISOString().slice(0, 10), marketplace: US, asin: "B000000001", sku: "MUG", share: 40 })}\n` }, month]] as const) {
+    const { refused } = open({ own: files });
+    refused.file = file;
+    await settle();
+    expect([step(), $("article.bb-card > .bb-line")], file).toEqual(["guard", null]);
+  }
+});
+
+it("nothing is said of the days held while one of them is not read, first or changed since; read, what it says counts", async () => {
+  const lost = { won: false, by: "Them" }, newest = line(ago(0)), [file] = Object.keys(newest), older = merged(line(ago(60 * 72), lost), line(ago(60 * 48), lost));
+  const first = open({ own: merged(older, newest) });
+  first.refused.file = file!;
+  await settle();
+  expect([step(), $("article.bb-card > .bb-line")]).toEqual(["guard", null]);
+  delete first.refused.file; await first.tell("files");
+  expect($("article.bb-card > .bb-line")).toBeNull();
+  // The newest day read once, then changed and refused: its old copy says nothing of now.
+  const { world, refused, tell } = open({ own: merged(older, line(ago(1), lost)) });
+  await settle();
+  expect($("article.bb-card > .bb-line")!.textContent).toBe("有记录的 3 天都未持有，目前由其他卖家持有");
+  const day = Object.keys(line(ago(1)))[0]!;
+  world.own[day] += line(ago(0))[day] ?? newest[file!]!; refused.file = day; await tell("files");
   expect($("article.bb-card > .bb-line")).toBeNull();
 });
 

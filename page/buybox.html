@@ -34,6 +34,7 @@
   .bb-keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
   .bb-adding { display: flex; flex-direction: column; gap: var(--space-3); }
   .bb-adding > .bb-ask { max-width: none; }
+  .bb-adding:empty { display: none; }
   .bb-add { display: inline-flex; align-items: center; gap: var(--space-2); align-self: flex-start; padding: var(--space-2) var(--space-3); margin-inline-start: calc(-1 * var(--space-3)); border: none; border-radius: var(--radius); background: none; color: var(--act); font-size: var(--size-small); line-height: var(--leading-small); cursor: pointer; }
   .bb-add:hover { background: var(--float-hover); color: var(--act); }
   .bb-add > svg { width: var(--space-6); height: var(--space-6); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -503,11 +504,11 @@
   /** A card of what cx asks as it sets a guard up, by its file's name, as the skill has it; a run of the helper's; and a task's card. */
   const SETUP = /(?:^|\/)\d{8}-\d{6}-buybox-setup-[a-z0-9-]+\.md$/i, RUN = /^\d{8}-\d{6}-buy-box-subagent-[\w-]+\.md$/, TASK = /^schedule-.+\.md$/;
   /**
-   * `rules`: the helper's 指令 are written; `tasks`: how many tasks it has; `run`: when its run under way began; `setups`: the cards cx still
+   * `rules`: the helper's 指令 are written; `tasks`: the files of its tasks; `run`: when its run under way began; `setups`: the cards cx still
    * asks on; `last`: the newest card the Inbox made of a run on this page's words, one that stopped (`ended`) or cx's answer, with those words.
    * `known` once they are read.
    */
-  const G = { known: false, rules: false, tasks: 0, run: undefined, setups: [], last: undefined };
+  const G = { known: false, rules: false, tasks: [], run: undefined, setups: [], last: undefined };
   let inboxRows = [];
   /** What this page sent, while it is open: `begun` once the board said that cx is at work on it. */
   let sent;
@@ -522,10 +523,11 @@
   async function readSteps() {
     const rows = inboxOn() ? inboxRows : [], none = S.listings.length === 0, newest = (some) => some.sort((a, b) => (a.file < b.file ? 1 : -1));
     G.setups = (await headsOf(INBOX, newest(rows.filter((row) => SETUP.test(row.file))))).filter(({ head }) => !DONE.has(head.done)).map(({ file }) => file);
-    // A guard that stands, and nothing sent from here: its files alone say it all.
+    const list = async (tab) => (reached(tab) ? ask(() => board.list({ tab })) : []);
+    G.tasks = (await headsOf(TASKS, (await list(TASKS)).filter((row) => TASK.test(row.file)))).filter(({ head }) => head.runner === HERE).map(({ file }) => file);
+    // A guard that stands, and nothing sent from here: its files alone say the rest.
     if (sent === undefined && !ours() && S.listings.some((L) => L.checks.length > 1)) { G.run = undefined; G.known = true; return; }
-    const [tasks, helpers] = await Promise.all([TASKS, HELPERS].map(async (tab) => (reached(tab) ? ask(() => board.list({ tab })) : [])));
-    G.tasks = (await headsOf(TASKS, tasks.filter((row) => TASK.test(row.file)))).filter(({ head }) => head.runner === HERE).length;
+    const helpers = await list(HELPERS);
     G.rules = (await headsOf(HELPERS, helpers.filter((row) => row.file === `agent-${HERE}.md`))).some((one) => one.written);
     G.run = (await headsOf(HELPERS, newest(helpers.filter((row) => RUN.test(row.file))).slice(0, 1))).filter(({ head }) => head.state === "working" || head.state === "waiting").map(({ head }) => Date.parse(head.at))[0];
     if (none || sent !== undefined) {
@@ -543,7 +545,7 @@
   /** The card of a run on this page's words that stopped and still waits; none where the Inbox hands out no card to draw, so there the box is back at once. */
   const stopped = () => (carded() && G.last?.ended && !G.last.done && !ours() && !pending("first") ? G.last.file : undefined);
   /** Whether anything of a guard is on its way or stands, with no result yet. A board that does not say what cx works on names no `connected` either: there the 指令 alone say it. */
-  const begun = () => ours() || pending("first") || G.run !== undefined || G.tasks > 0 || G.setups.length > 0 || stopped() !== undefined || (G.rules && board.context?.connected === undefined);
+  const begun = () => ours() || pending("first") || G.run !== undefined || G.tasks.length > 0 || G.setups.length > 0 || stopped() !== undefined || (G.rules && board.context?.connected === undefined);
   /** Whether all there is comes from the helper's run under way, a guard's first: its results and the card of a lost Buy Box are drawn together, as it ends. */
   const firstRun = () => { const from = Math.floor(G.run / 1000) * 1000; return G.run !== undefined && [...S.listings, ...S.others].every((L) => [...L.checks, ...L.problems].every((one) => +one.at >= from)); };
   // One load at a time, each drawn as it ends; a notice that comes during one loads once more after it.
@@ -1028,14 +1030,16 @@
       one.field = h("textarea", { rows: "2", "aria-labelledby": where === "first" ? "bb-first" : "bb-add" });
       one.connect = h("button", { type: "button", onclick: () => void board.settings(AMAZON).catch(() => {}) });
       one.go = h("button", { type: "button", class: "primary", onclick: async () => {
-        const words = one.field.value.trim() || SAY.start().trim();
+        const typed = one.field.value, words = typed.trim() || SAY.start().trim();
         let answer;
         one.go.disabled = true;
         try { answer = await board.send(words, { stay: true }); } catch { answer = undefined; }
         one.go.disabled = false;
         if (answer !== "sent") return;
         sent = { where, words, tasks: G.tasks, at: Math.floor(Date.now() / 1000) * 1000, begun: ours() };
-        one.field.value = ""; adding = false;
+        // What was typed since the press is not what went: it stays.
+        if (one.field.value === typed) one.field.value = "";
+        adding = false;
         drawNow();
       } });
       one.el = h("div", { class: "bb-ask" }, h("div", { class: "cx-box" }, one.field), h("div", { class: "bb-keys" }, one.connect, one.go));
@@ -1050,7 +1054,7 @@
   let first;
   function empty() {
     const cart = icon(...CART); cart.setAttribute("fill", "currentColor");
-    first ??= h("div", { class: "bb-empty" }, cart, h("h2", { id: "bb-first" }));
+    first ??= h("div", { class: "entry bb-empty" }, cart, h("h2", { id: "bb-first" }));
     first.querySelector("h2").textContent = W.firstTitle();
     // Where the board's window has no message box to send from, 开始 would do nothing, so the box is not drawn.
     const box = board?.context?.draft === false ? undefined : boxOf("first", sent?.where === "first" ? { of: sent, words: sent.words } : G.last && { of: G.last.file, words: G.last.words });
@@ -1086,7 +1090,7 @@
     const list = h("ul", { class: "bb-rows bb-list" }, ...[0, 1, 2].map(() => h("li", {}, outline(h("div", { class: "bb-card bb-sk-card" }, h("div", { class: "bb-sk-top" }, sk(), sk()), sk("bb-sk-strip")), still))));
     if (helped) {
       rail.firstChild.hidden = !G.rules;
-      under.replaceChildren(...(G.tasks > 0 ? [] : [outline(G.rules ? skTask() : h("div", { class: "bb-card bb-sk-card" }, h("div", { class: "bb-sk-top" }, sk("bb-sk-face"), sk()), sk("bb-sk-line"), skTask()), still)]));
+      under.replaceChildren(...(G.tasks.length > 0 ? [] : [outline(G.rules ? skTask() : h("div", { class: "bb-card bb-sk-card" }, h("div", { class: "bb-sk-top" }, sk("bb-sk-face"), sk()), sk("bb-sk-line"), skTask()), still)]));
     }
     page.classList.add("bb-room"); page.classList.toggle("bb-cols", helped);
     arrange([sum, asksOf(files), helped && !wide.matches ? rail : undefined, list, helped && wide.matches ? rail : undefined].filter(Boolean));
@@ -1094,13 +1098,13 @@
   /** 添加守护 beside a guard that stands: the box it opens, and after its 开始 the outline of the new task until that task stands. */
   function drawAdd() {
     if (helped) rail.firstChild.hidden = false;
-    if (sent?.where === "add" && G.tasks > sent.tasks) sent = undefined;
+    if (sent?.where === "add" && G.tasks.some((file) => !sent.tasks.includes(file))) sent = undefined;
     const still = G.setups.length > 0, out = sent === undefined ? ours() : pending("add");
     const back = sent?.where === "add" && !out && !still ? { of: sent, words: sent.words } : undefined;
     if (back !== undefined && boxes.get("add")?.back !== sent) adding = true;
     const key = h("button", { type: "button", class: "bb-add", id: "bb-add", "aria-expanded": String(adding), onclick: () => { adding = !adding; drawAdd(); (adding ? boxes.get("add").field : under.firstChild).focus(); } }, icon("M12 5.5v13", "M5.5 12h13"), W.add());
     const had = under.contains(document.activeElement) && document.activeElement.id === "bb-add";
-    arrange(board.context?.draft === false ? [] : [key, ...(adding ? [boxOf("add", back)] : out ? [heard(still), outline(skTask(), still)] : [])], under);
+    arrange(board.context?.draft === false || !G.known ? [] : [key, ...(adding ? [boxOf("add", back)] : out ? [heard(still), outline(skTask(), still)] : [])], under);
     if (had) key.focus({ preventScroll: true });
   }
 
@@ -1116,8 +1120,9 @@
     return (amazon.length > 0 ? amazon : markets.map(marketName)).join(w(", ", "、"));
   };
   const openOf = (L) => (L.gone ? [] : L.problems.filter((one) => one.done === undefined));
-  /** A listing held on none of its days on record, Amazon's and the guard's own each counted once: how many, and whether another seller holds it at the last check. One day alone says nothing. */
+  /** A listing held on none of its days on record, Amazon's and the guard's own each counted once: how many, and whether another seller holds it at the last check. One day alone says nothing, nor does a listing one of whose days is not read as it stands now. */
   function neverHeld(L) {
+    if (!S.whole || !daysNow().every((d) => L.shares.has(keyOf(d)) || utcDates(d).flatMap((date) => dayFiles.get(date) ?? []).every(fresh))) return undefined;
     const days = new Map([...L.shares].map(([key, share]) => [key, share > 0]));
     for (const one of L.checks) if (typeof one.won === "boolean") days.set(keyOf(one.at), days.get(keyOf(one.at)) === true || one.won);
     const last = L.checks.at(-1);
