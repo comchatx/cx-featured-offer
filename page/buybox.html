@@ -268,7 +268,7 @@
 
     // What another source found: who by its own name for them, since when, and when it last looked (copy, 2535 and 2565).
     since: ({ name, state }, when) => { const gap = /日$/.test(when) ? "" : " "; return state === undefined ? w(`${name} since ${when}`, `${name} ${when}${gap}起`) : w(`${state} since ${when}`, `${when}${gap}起${state}`); },
-    nobody: () => w("No holder", "无人持有"), notHeld: () => w("Not held", "未持有"), yours: () => w("Held by you", "由你持有"), whoKnows: () => w("Holder not known", "不知道由谁持有"),
+    nobody: () => w("No holder", "无人持有"), notHeld: () => w("Not held by you", "你未持有"), yours: () => w("Held by you", "由你持有"), whoKnows: () => w("Holder unknown", "持有情况未知"),
     looked: (when) => w(`Updated ${when}`, `更新于 ${when}`),
     sources: (n) => w(`${n} more data ${n === 1 ? "source" : "sources"}`, `另有 ${n} 个数据源`),
     storeWould: () => w("Connect your store to see Amazon's daily Buy Box percentage and let cx reprice as you ask.", "连接店铺后，可以看到亚马逊每天的 Buy Box 百分比，cx 也能按你的要求改价。"),

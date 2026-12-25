@@ -1608,7 +1608,7 @@ it("a source's looks with no `since` speak of their own moment: the days between
 });
 
 it("says what a source's line leaves out as not known: nobody, nobody named, no finding, and no time of its look", async () => {
-  for (const [more, words] of [[{ won: false, by: null, since: utcOf(day(0, 0)) }, "No holder since 00:00"], [{ won: false }, "Not held"], [{ by: "A3OTHER000001" }, "A3OTHER000001"], [{}, "Holder not known"], [{ won: true, by: "A2SELLER00001" }, "Held by you"]] as const) {
+  for (const [more, words] of [[{ won: false, by: null, since: utcOf(day(0, 0)) }, "No holder since 00:00"], [{ won: false }, "Not held by you"], [{ by: "A3OTHER000001" }, "A3OTHER000001"], [{}, "Holder unknown"], [{ won: true, by: "A2SELLER00001" }, "Held by you"]] as const) {
     const page = open(boardOf([found(0, "B000000001", more)]));
     await loadsEnded(page.board.list);
     expect(sourceHeads(cards()[0]!)).toEqual([`Shelfglass | ${words}`]);
