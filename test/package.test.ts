@@ -101,7 +101,7 @@ it("the README names no other plugin: what the package builds on is its manifest
 
 it("the skill says where the seller's words are: the Instructions under the head of the helper's own file, one listing's terms in its own; written in the seller's words, and changed when they change them", () => {
   const text = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8").replace(/\s+/g, " ");
-  for (const said of ["What holds for every listing is the Instructions, the lines under the head of `helpers/agent-buy-box.md` on the seller's board. The head is cx Helpers'.", "One listing's own terms are in `/tenant/listings/<ASIN>/featured-offer.md`.",
+  for (const said of ["**The words** are Markdown lines under the head of `helpers/agent-buy-box.md` on the seller's board.", "What holds for every listing is the Instructions, the lines in `helpers/agent-buy-box.md`; its head is cx Helpers'.", "One listing's own terms, where they differ, are in `/tenant/listings/<ASIN>/featured-offer.md`. A listing with none has no such file.",
     "What the seller says of the guard is written there in their words, and changed when they change it.", "A line that names listings, marketplaces or stores holds for those."]) expect(text).toContain(said);
 });
 

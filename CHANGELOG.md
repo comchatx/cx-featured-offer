@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The ✓ beside a listing, and the ✓ and 「正常」 / "Operational" at a store's head, are drawn only while the Buy Box is held at the latest check. A listing whose card was dismissed or done had them with the Buy Box still at somebody else.
+- What setting up a guard needs stands in one section of the skill: where the seller's words go, the scheduled task whole, and the name of a card in the Inbox that asks something of the setup.
 
 ## 0.10.3
 

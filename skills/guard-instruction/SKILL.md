@@ -5,19 +5,29 @@ description: "The Amazon Buy Box guard: where the seller's words for it are kept
 
 The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s `featured-offer` skill. The files named here are the computer's; the seller knows them as 指令 / Instructions, 收件箱 / the Inbox and the Buy Box page.
 
+## Setting up a guard
+
+A guard is the seller's words, the Instructions, and a scheduled task. This section is all that setting one up needs of the plugins' files.
+
+- **The words** are Markdown lines under the head of `helpers/agent-buy-box.md` on the seller's board. The file is there, with its head, before the guard is.
+- **The task** is one `scheduler_create`. Its prompt's first line is `helper: buy-box`, and the lines after it name what is guarded: ASINs with their marketplaces, or a whole store. The helper reads the words and this skill itself at each check, so the prompt repeats neither. For example, every hour:
+
+  {"type":"cron","schedule":"17 * * * *","name":"Buy Box guard","prompt":"helper: buy-box\nCheck the Buy Box of B000000000 and B000000001 in the US (ATVPDKIKX0DER)."}
+
+- `helper_start` with `agent: "buy-box"` begins a check at once; the task alone begins with its next time.
+- A guard stands without a floor and without leave to change prices: it tells of losses and changes no price. An answer that comes later is written into the words and holds from the next check on.
+- Each check reads the shop and the other sources itself. What was read of them before is no check: no line of it is on the page, and the check asks again.
+- The seller who starts a guard on the Buy Box page is looking at that page. It shows the guard's cards and not the chat. A question of the setup stands there as a card named `<YYYYMMDD-HHMMSS>-buybox-setup-<what>.md`, the time in UTC: `ask_user_question` and `propose` write it with `place: {"file":"/tenant/board/<board>/inbox/<name>"}`. Without `place` their card is in the chat alone.
+
 ## The seller's words
 
-- What holds for every listing is the Instructions, the lines under the head of `helpers/agent-buy-box.md` on the seller's board. The head is cx Helpers'.
-- One listing's own terms are in `/tenant/listings/<ASIN>/featured-offer.md`.
+- What holds for every listing is the Instructions, the lines in `helpers/agent-buy-box.md`; its head is cx Helpers'.
+- One listing's own terms, where they differ, are in `/tenant/listings/<ASIN>/featured-offer.md`. A listing with none has no such file.
 - What the seller says of the guard is written there in their words, and changed when they change it.
 - A line that names listings, marketplaces or stores holds for those.
 - A listing's floor is the higher of two: the figure in the seller's words, and the minimum price that stands at Amazon now. Where the words allow price changes, a check raises that minimum to the figure and never lowers it; where they do not, the guard leaves it alone. A new floor from the seller takes the place of the minimum there, also a lower one, and they hear the old figure and the new.
 - A floor set against a price, "5% below today's price", is reckoned once for each listing: when the seller says it, or on the day they allow price changes if that is later; for a listing that joins later, at the check that begins with it. The figure is written as Amazon's minimum price, read back and told to the seller, and from then on it is the floor. Until it stands there, the listing's price stays.
 - Where a listing of such a floor has lines of an earlier check in `buy-box/` and no minimum price at Amazon now, or cannot have one, there is no figure and none is reckoned anew: its price stays, and the seller hears why.
-
-## A guard
-
-- A guard is a scheduled task whose first line is `helper: buy-box`; the lines after it name what it guards: ASINs with their marketplaces, or a whole store.
 
 ## A problem
 
