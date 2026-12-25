@@ -5,11 +5,11 @@ description: "The Amazon Buy Box guard: where the seller's words for it are kept
 
 The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s `featured-offer` skill. The files named here are the computer's; the seller knows them as 指令 / Instructions, 收件箱 / the Inbox and the Buy Box page.
 
-## The seller's words
+## The Instructions
 
 - What holds for every listing is the Instructions, the lines under the head of `helpers/agent-buy-box.md` on the seller's board. The head is cx Helpers'.
 - One listing's own terms are in `/tenant/listings/<ASIN>/featured-offer.md`.
-- What the seller says of the guard is written there in their words, and changed when they change it.
+- What the seller says of the guard is written there, and changed when they change it.
 - A line that names listings, marketplaces or stores holds for those.
 - A listing's floor is the higher of two: the figure in the seller's words, and the minimum price that stands at Amazon now. Where the words allow price changes, a check raises that minimum to the figure and never lowers it; where they do not, the guard leaves it alone. A new floor from the seller takes the place of the minimum there, also a lower one, and they hear the old figure and the new.
 - A floor set against a price, "5% below today's price", is reckoned once for each listing: when the seller says it, or on the day they allow price changes if that is later; for a listing that joins later, at the check that begins with it. The figure is written as Amazon's minimum price, read back and told to the seller, and from then on it is the floor. Until it stands there, the listing's price stays.
@@ -24,7 +24,7 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 - A problem is a card in the seller's Inbox, in the `cx-board-tasks` skill's form, named `<YYYYMMDD-HHMMSS>-buybox-<marketplace>-<asin>.md`, the time in UTC: the Buy Box page finds the listing by that name. Its head has `from: "@comchatx/cx-featured-offer"` and, where the seller has several stores, `store`.
 - The card alone says the problem's title, how urgent it is and whether it is done.
 - `did` in its head, with `done: read` and `doneAt`, the time it was settled, is what you changed that brought the Buy Box back, in the seller's language. A card done with no `did` is the seller's.
-- A new loss, a Buy Box that came back and a listing that could not be checked are news to the seller. A check that found nothing changed leaves no card and no message.
+- A new loss, a Buy Box that came back and a listing that could not be checked are news to the seller. A listing that could not be checked for the same reason as at the check before is not. A check with no news leaves no card and no message.
 
 ## What the Buy Box page reads
 
