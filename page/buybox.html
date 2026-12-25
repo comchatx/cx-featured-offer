@@ -633,7 +633,8 @@
      * the report's figure takes the day's place once it comes.
      */
     const checksOf = (d) => {
-      if (opts.total || shareOf(d) !== null) return null;
+      if (opts.total) return L.checked.get(keyOf(d)) ?? null;
+      if (shareOf(d) !== null) return null;
       const made = L.checks.filter((one) => keyOf(one.at) === keyOf(d) && typeof one.won === "boolean");
       return made.length === 0 ? null : { v: wonOf(made.filter((one) => one.won).length, made.length), made: made.length };
     };
@@ -944,13 +945,38 @@
   function totalOf(listings) {
     const days = new Set(listings.flatMap((one) => [...one.shares.keys()]));
     const shares = new Map([...days].map((key) => [key, meanOf(listings.map((one) => one.shares.get(key) ?? null)) ?? null]).filter(([, v]) => v !== null));
-    return { file: "all", asin: "", market: "", name: W.all(), gone: false, shares, problems: [], unsaid: [], checks: [] };
+    return { file: "all", asin: "", market: "", name: W.all(), gone: false, shares, problems: [], unsaid: [], checks: [], checked: checkedOf(listings, (day) => (days.has(day) ? undefined : day)) };
   }
-  /** The mean of a set of listings over the last `span` days, never 100 while one figure in it is under it. */
-  function spanMean(listings, span) {
+  /** A listing's checks won and made by day, counted once for each reading of its files. They stand in order of time, so a day is asked for only where the one before has ended. */
+  const counted = new WeakMap();
+  function daysOf({ checks }) {
+    const days = counted.get(checks) ?? new Map();
+    if (counted.has(checks)) return days;
+    counted.set(checks, days);
+    let end = 0, day;
+    for (const { at, won } of checks) if (typeof won === "boolean") {
+      if (+at >= end) { end = new Date(at).setHours(24, 0, 0, 0); days.set(keyOf(at), (day = { won: 0, made: 0 })); }
+      day.won += won; day.made += 1;
+    }
+    return days;
+  }
+  /** The guard's own checks of a set of listings, by what `of` calls their day, none left out: the mean of the listings' shares of checks won, and the most checks one listing had. */
+  function checkedOf(listings, of) {
+    const found = new Map();
+    for (const one of listings) {
+      const own = new Map();
+      for (const [day, { won, made }] of daysOf(one)) { const key = of(day), was = own.get(key); if (key !== undefined) own.set(key, { won: won + (was?.won ?? 0), made: made + (was?.made ?? 0) }); }
+      for (const [key, { won, made }] of own) { const all = found.get(key) ?? { v: [], made: 0 }; found.set(key, all); all.v.push(wonOf(won, made)); all.made = Math.max(all.made, made); }
+    }
+    return new Map([...found].map(([key, { v, made }]) => [key, { v: meanOf(v), made }]));
+  }
+  /** A store's figure over the last `span` days: Amazon's mean, never 100 while one figure in it is under it; with none of Amazon's, the guard's own checks and how many; else —. */
+  function spanFigure(listings, span) {
     const today = new Date(); today.setHours(12, 0, 0, 0);
     const keys = Array.from({ length: span }, (_, n) => { const d = new Date(today); d.setDate(d.getDate() - n); return keyOf(d); });
-    return meanOf(listings.flatMap((one) => keys.map((key) => one.shares.get(key) ?? null)));
+    const mean = meanOf(listings.flatMap((one) => keys.map((key) => one.shares.get(key) ?? null)));
+    const own = mean === undefined ? checkedOf(listings, (day) => (keys.includes(day) ? "span" : undefined)).get("span") : undefined;
+    return own ? `${own.v}%${W.checks(own.made)}` : mean === undefined ? "—" : `${mean}%`;
   }
 
   /** A problem's row, open or handled: its mark, its name, cx's line where cx settled it, where it is and when; a press opens its card in the Inbox. */
@@ -999,12 +1025,14 @@
     // The board's own card: the three figures, the strip of every listing together, and the problems still open.
     const shareFigure = h("dd", {}, "—");
     const figure = (name, value) => h("div", { class: "bp-figure" }, h("dt", {}, name), value);
-    const openOnes = every.flatMap((L) => openOf(L).map((problem) => ({ problem, L }))).sort((a, b) => b.problem.urgency - a.problem.urgency || b.problem.at - a.problem.at);
+    // A card that names no store stands on each store's listing it may be of, and is one card here: counted once, under its marketplace alone.
+    const once = (rows) => { const seen = new Map(); for (const row of rows) { const was = seen.get(row.problem.file); seen.set(row.problem.file, was === undefined ? row : { ...was, L: { ...was.L, store: undefined } }); } return [...seen.values()]; };
+    const openOnes = once(every.flatMap((L) => openOf(L).map((problem) => ({ problem, L })))).sort((a, b) => b.problem.urgency - a.problem.urgency || b.problem.at - a.problem.at);
     const pcts = [];
     const total = cardOf(totalOf(all), undefined, { total: true, onMean: (mean, span) => {
       // Until every listings' file named is read, the figure stands as it does before any is known.
       shareFigure.textContent = mean === undefined || !S.whole ? "—" : `${mean}%`;
-      for (const [listings, pct, said, whole = true] of pcts) { const v = spanMean(listings, span); pct.textContent = v === undefined || !whole ? "—" : `${v}%`; said?.(); }
+      for (const [listings, pct, said, whole = true] of pcts) { pct.textContent = whole ? spanFigure(listings, span) : "—"; said?.(); }
     } });
     made.push(total);
     const sum = h("section", { class: "entry bb-sum", "aria-label": "Buy Box" },
@@ -1059,7 +1087,7 @@
     }
 
     // What was handled, by cx or by the seller, the newest first.
-    const doneOnes = every.flatMap((L) => L.problems.filter((one) => one.done !== undefined).map((problem) => ({ problem, L })))
+    const doneOnes = once(every.flatMap((L) => L.problems.filter((one) => one.done !== undefined).map((problem) => ({ problem, L }))))
       .sort((a, b) => (b.problem.doneAt ?? b.problem.at) - (a.problem.doneAt ?? a.problem.at));
     const handled = h("section", { class: "bb-done", "aria-labelledby": "bb-done" }, h("h2", { class: "bp-head", id: "bb-done" }, W.done()),
       doneOnes.length ? h("div", { class: "entry" }, rowsInPlace(doneOnes, ({ problem, L }) => line(problem, whereOf(L)), "done")) : h("p", { class: "board-empty" }, S.said ? W.noneDone() : "—"));
