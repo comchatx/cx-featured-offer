@@ -92,6 +92,16 @@
   .bb-icon > svg { width: var(--space-6); height: var(--space-6); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .bb-track { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
   .bb-blocks { --n: 30; display: flex; column-gap: 1px; height: var(--space-8); margin: 0; padding: 0; list-style: none; }
+  .bb-src { display: flex; flex-direction: column; gap: var(--space-2); }
+  .bb-src .bb-blocks { height: var(--space-6); }
+  .bb-src-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); margin: 0; font-size: var(--size-small); line-height: var(--leading-small); font-variant-numeric: tabular-nums; }
+  .bb-src-head > span:not(:last-child)::after { content: "·"; margin-inline-start: var(--space-3); color: var(--quiet); font-weight: normal; }
+  .bb-src-head > :first-child { font-weight: var(--weight-strong); }
+  .bb-src-head > .bb-src-when, .bb-quiet { color: var(--quiet); }
+  .bb-src-all { display: flex; flex-direction: column; gap: var(--space-5); }
+  .bb-src-day { display: grid; gap: var(--space-1); margin: 0; padding: var(--space-4); list-style: none; font-variant-numeric: tabular-nums; }
+  .bb-quiet { margin: 0; font-size: var(--size-small); line-height: var(--leading-small); }
+  .bb-add.bb-more-src { gap: var(--space-1); padding: var(--space-1) var(--space-2); margin-inline-start: calc(-1 * var(--space-2)); color: var(--quiet); }
   .bb-blocks > li { flex: 1 1 0; min-width: 0; display: flex; }
   .bb-blocks > li:first-child > .bb-block { border-radius: var(--radius-small) 0 0 var(--radius-small); }
   .bb-blocks > li:last-child > .bb-block { border-radius: 0 var(--radius-small) var(--radius-small) 0; }
@@ -256,6 +266,13 @@
     level: (n) => (n === 3 ? w("Very urgent", "特急") : n === 2 ? w("Urgent", "加急") : w("Routine", "常规")), // cx-board-tasks levelWords, heard only
     ok: () => w("Operational", "正常"),                                               // the sheet's card, heard only
 
+    // What another source found: who by its own name for them, since when, and when it last looked (copy, 2535 and 2565).
+    since: ({ name, state }, when) => { const gap = /日$/.test(when) ? "" : " "; return state === undefined ? w(`${name} since ${when}`, `${name} ${when}${gap}起`) : w(`${state} since ${when}`, `${when}${gap}起${state}`); },
+    nobody: () => w("No holder", "无人持有"), notHeld: () => w("Not held", "未持有"), yours: () => w("Held by you", "由你持有"), whoKnows: () => w("Holder not known", "不知道由谁持有"),
+    looked: (when) => w(`Updated ${when}`, `更新于 ${when}`),
+    sources: (n) => w(`${n} more data ${n === 1 ? "source" : "sources"}`, `另有 ${n} 个数据源`),
+    storeWould: () => w("Connect your store to see Amazon's daily Buy Box percentage and let cx reprice as you ask.", "连接店铺后，可以看到亚马逊每天的 Buy Box 百分比，cx 也能按你的要求改价。"),
+    strange: (id) => w(`Unknown marketplace · ${id}`, `未知站点 · ${id}`),
     days: (name, n, mean) => (mean === undefined ? w(`${name}: Buy Box percentage, last ${n} days, no data`, `${name}：最近 ${n} 天的 Buy Box 百分比，暂无数据`)
       : w(`${name}: Buy Box percentage, last ${n} days, ${mean}% on average`, `${name}：最近 ${n} 天的 Buy Box 百分比，平均 ${mean}%`)),
   };
@@ -264,7 +281,7 @@
     start: () => w("Guard my Buy Box. ", "守住我的 Buy Box。"),
     rule: () => w("Guard my 3 best sellers in the US, and don't change prices by more than 10%", "守住美国站卖得最好的三个，改价不超过 10%"),
   };
-  // The marketplaces' names, as main names a store's (guide.q1); any other is drawn by its identifier.
+  // The marketplaces' names, as main names a store's (guide.q1); any other is drawn as not known, with its identifier as the file has it.
   // Every marketplace on Amazon's list of Marketplace IDs, its country's code beside it, in the order the page draws them: the US and its
   // neighbours, then Europe, the Middle East, India and Africa, then the Far East. Amazon writes the UK's code as UK, the browser's is GB.
   const MARKETS = [["ATVPDKIKX0DER", "US"], ["A2EUQ1WTGCTBG2", "CA"], ["A1AM78C64UM0Y8", "MX"], ["A2Q3Y263D00KWC", "BR"],
@@ -278,7 +295,7 @@
   const marketName = (id) => {
     const code = MARKETS.find(([key]) => key === id)?.[1];
     const name = code === undefined ? undefined : (zh() ? SHORT[code] : undefined) ?? countryName(code);
-    return name === undefined || name === code ? id : w(name, `${name}站`);
+    return code === undefined ? W.strange(id) : name === undefined || name === code ? id : w(name, `${name}站`);
   };
   const CART = ["M2.6 4.2h2.1l2.6 11.2h11.6", "M5.3 6.6h16.2l-1.9 6.9H6.9z", "M7.3 19.3a1.9 1.9 0 1 1 3.8 0a1.9 1.9 0 1 1 -3.8 0zM15.7 19.3a1.9 1.9 0 1 1 3.8 0a1.9 1.9 0 1 1 -3.8 0z"];
   const ON = "M9.5 6l6 6l-6 6", BACK = "M14.5 6l-6 6l6 6";
@@ -330,11 +347,14 @@
       try { one = JSON.parse(line); } catch { continue; }
       if (one === null || typeof one !== "object" || typeof one.marketplace !== "string" || typeof one.asin !== "string") continue;
       const store = text(one.store) ?? text(one.storeName), name = `${store === undefined ? "" : `${store}~`}${one.marketplace}-${one.asin}`;
-      if (!found.has(name)) found.set(name, { asin: one.asin, market: one.marketplace, store, shares: [], checks: [] });
+      if (!found.has(name)) found.set(name, { asin: one.asin, market: one.marketplace, store, shares: [], checks: [], found: [] });
       const L = found.get(name), at = Date.parse(one.at);
       L.sku = text(one.sku) ?? L.sku;
       L.storeName = text(one.storeName) ?? L.storeName;
-      if (typeof one.day === "string" && one.share !== undefined) { if (isShare(one.share)) L.shares.push([one.day, one.share]); }
+      // Another source's finding, under its name: never a check. With no `since` it speaks of the moment that source looked, and with no `looked` of no day.
+      const source = text(one.source), looked = Date.parse(one.looked), since = Date.parse(one.since);
+      if (source !== undefined) L.found.push({ source, at: new Date(at), looked, since, from: since <= looked ? since : looked, won: one.won, by: one.by === null ? null : text(one.by) });
+      else if (typeof one.day === "string" && one.share !== undefined) { if (isShare(one.share)) L.shares.push([one.day, one.share]); }
       else if (Number.isFinite(at)) L.checks.push({ at: new Date(at), won: typeof one.won === "boolean" ? one.won : undefined, by: text(one.by), gone: one.gone === true, failed: one.failed !== undefined && typeof one.won !== "boolean" });
     }
     return found;
@@ -423,11 +443,11 @@
   /** The files the strips and today need, as the last list named them. */
   let needed = [];
   const fresh = (file) => kept.has(file) && kept.get(file).modified === listed.get(file);
-  /** The listings as read so far: their lines, a later one over an earlier, and their problems. */
+  /** The listings as read so far: their lines, a later one over an earlier, and their problems. `alone`: what is known of its Buy Box, other sources alone say. */
   function assemble() {
     behind = false;
     const byName = new Map();
-    const at = (name, from) => { if (!byName.has(name)) byName.set(name, { file: name, asin: from.asin, market: from.market, store: from.store, shares: new Map(), seen: new Map(), problems: [], unsaid: [], unread: false }); return byName.get(name); };
+    const at = (name, from) => { if (!byName.has(name)) byName.set(name, { file: name, asin: from.asin, market: from.market, store: from.store, shares: new Map(), seen: new Map(), found: [], problems: [], unsaid: [], unread: false }); return byName.get(name); };
     // The older files' facts first, so a new line stands over them.
     const files = [...kept].sort(([a], [b]) => isOlder(b) - isOlder(a) || (a < b ? -1 : 1)), now = files.flatMap(([file, { value }]) => (isOlder(file) ? [] : [...value]));
     const facts = [...placed(files.flatMap(([file, { value }]) => (isOlder(file) ? [...value.values()] : [])), now), ...now], before = new Map(), owners = new Map();
@@ -440,6 +460,7 @@
       L.sku = one.sku ?? L.sku; L.storeName = one.storeName ?? L.storeName; L.store ??= one.store;
       for (const [day, share] of one.shares) L.shares.set(day, share);
       for (const check of one.checks) L.seen.set(+check.at, check);
+      L.found.push(...(one.found ?? []));
       if (one.gone !== undefined) L.gone = one.gone;
       for (const [card, was] of one.did ?? []) before.set(card, was);
       for (const card of one.names ?? []) owners.set(card, [...(owners.get(card) ?? []), L]);
@@ -458,7 +479,7 @@
     if (on) for (const [card, of] of owners) for (const L of of) L.unsaid.push(timeOf(card));
     const all = [...byName.values()].sort((a, b) => (a.file < b.file ? -1 : 1)).map(({ seen, ...L }) => {
       const checks = [...seen.values()].sort((a, b) => a.at - b.at);
-      return { ...L, name: L.sku ?? L.asin, gone: checks.at(-1)?.gone ?? L.gone === true, checks, unread: !on || L.unread };
+      return { ...L, name: L.sku ?? L.asin, gone: checks.at(-1)?.gone ?? L.gone === true, checks, unread: !on || L.unread, alone: L.found.length > 0 && L.shares.size === 0 && !checks.some((one) => one.won !== undefined) };
     });
     // Who a store's won check names by its seller id is that store; two sellers can share a name, and one store's win says nothing of another's.
     // A check of the store's that finds this id in place of the offer it asked about found another offer of the store's own: the store holds the
@@ -557,7 +578,7 @@
   /** Whether anything of a guard is on its way or stands, with no result yet. A board that does not say what cx works on names no `connected` either: there the 指令 alone say it. */
   const begun = () => ours() || pending("first") || G.run !== undefined || G.tasks.length > 0 || G.setups.length > 0 || stopped() !== undefined || (G.rules && board.context?.connected === undefined);
   /** Whether all there is comes from the helper's run under way, a guard's first: its results and the card of a lost Buy Box are drawn together, as it ends. */
-  const firstRun = () => { const from = Math.floor(G.run / 1000) * 1000; return G.run !== undefined && [...S.listings, ...S.others].every((L) => [...L.checks, ...L.problems].every((one) => +one.at >= from)); };
+  const firstRun = () => { const from = Math.floor(G.run / 1000) * 1000; return G.run !== undefined && [...S.listings, ...S.others].every((L) => [...L.checks, ...L.found, ...L.problems].every((one) => +one.at >= from)); };
   // One load at a time, each drawn as it ends; a notice that comes during one loads once more after it.
   let loading = null, again = false, readAll = false;
   function load(whole = false) {
@@ -783,7 +804,8 @@
     }
     const refocus = (one) => { quiet = true; one.focus(); quiet = false; };
     /** The day card: the date or hour; under a rule, a row a problem, its mark and title, with the Inbox's word at the right once it is over; a day with a figure and no problem, ✓ 正常. */
-    function dayCard({ head, problems, v, unsaid }) {
+    function dayCard({ head, problems, v, unsaid, turns }) {
+      if (turns !== undefined) return [h("p", { class: "bb-tip-head bs-tip-date" }, head), h("hr", { class: "bs-tip-rule" }), h("ol", { class: "bb-src-day" }, turns.map((one) => h("li", {}, one)))];
       if (opts.total) return [h("p", { class: "bb-tip-head bs-tip-date" }, head)];
       const rows = problems.map((problem) => {
         const over = problem.done !== undefined, end = over ? standing(problem) : undefined;
@@ -890,6 +912,35 @@
       return one;
     };
 
+    /** What the listing's other sources say, each in a line of its own under its name; the first of them named by its latest line. */
+    const sourcesOf = () => { const by = new Map(); for (const one of [...L.found].sort((a, b) => a.from - b.from || a.looked - b.looked)) { const key = one.source.toLowerCase(); by.set(key, [...(by.get(key) ?? []), one]); } return [...by].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, all]) => all); };
+    /** A source's line over the days drawn: who holds the Buy Box since when, as it last looked, and each day's share of the time it saw the seller hold it. A time between two looks that no line speaks of is no data. */
+    function sourceLine(all, shown) {
+      const newest = all.reduce((a, b) => ((b.looked || +b.at) >= (a.looked || +a.at) ? b : a)), source = newest.source;
+      const when = (ms, d = new Date()) => { const at = new Date(ms); return keyOf(at) === keyOf(d) ? `${two(at.getHours())}:${two(at.getMinutes())}` : md(at); };
+      const who = ({ won, by }) => (won === true ? { state: W.yours() } : by != null ? { name: by } : { state: won !== false ? W.whoKnows() : by === null ? W.nobody() : W.notHeld() });
+      const say = (one, d) => (Number.isFinite(one.since) ? W.since(who(one), when(one.since, d)) : who(one).name ?? who(one).state);
+      const dayOf = (d) => {
+        const from = new Date(d).setHours(0, 0, 0, 0), to = new Date(d).setHours(24, 0, 0, 0);
+        const cuts = [...new Set([from, to, ...all.flatMap((one) => [one.from, one.looked]).filter((t) => t > from && t < to)])].sort((a, b) => a - b);
+        // Between two moments the holder is the latest turn's that speaks of all the time between; a look with no time before it counts as a moment.
+        const parts = [...cuts.slice(1).map((end, n) => [end - cuts[n], all.findLast((one) => one.from <= cuts[n] && one.looked >= end)]), ...all.filter((one) => one.from === one.looked && one.from >= from && one.from < to).map((one) => [1, one])].filter(([, one]) => typeof one?.won === "boolean");
+        const sum = (some) => some.reduce((n, [ms]) => n + ms, 0), seen = sum(parts);
+        if (seen === 0) return { v: null, problems: [], unsaid: true, head: `${md(d)}${unreadOn(d).length > 0 ? "" : `${dot}${W.noData()}`}` };
+        const held = parts.map(([, one]) => one).sort((a, b) => a.from - b.from), turns = [...new Set(held.filter((one) => one.from >= from).map((one) => say(one, d)))];
+        return { v: wonOf(sum(parts.filter(([, one]) => one.won)), seen), problems: [], unsaid: true, ...(turns.length > 1 ? { turns, head: `${md(d)}${dot}${source}` } : { head: `${md(d)}${dot}${source}${w(": ", "：")}${say(held.at(-1), d)}` }) };
+      };
+      const blocks = shown.map((d) => blockOf(() => dayOf(d), null));
+      return h("div", { class: "bb-src" }, h("p", { class: "bb-src-head" }, h("span", { dir: "auto" }, source), h("span", { dir: "auto" }, say(newest)), Number.isFinite(newest.looked) ? h("span", { class: "bb-src-when" }, W.looked(when(newest.looked))) : undefined),
+        strip(blocks, `${source}${w(": ", "：")}${L.name}`, shown.length, blocks.length - 1));
+    }
+    /** The sources past the first line, folded to one line that opens in place. */
+    function folded(rest, shown) {
+      const key = `src:${L.file}`, isOpen = opened.has(key);
+      return rest.length === 0 ? [] : [h("button", { type: "button", class: "bb-add bb-more-src", "aria-expanded": String(isOpen), onclick: () => { if (isOpen) opened.delete(key); else opened.add(key); draw(); track.querySelector(".bb-more-src")?.focus({ preventScroll: true }); } }, icon(isOpen ? "M6 9.5l6 6l6 -6" : ON), W.sources(rest.length)),
+        ...(isOpen ? [h("div", { class: "bb-src-all" }, rest.map((one) => sourceLine(one, shown)))] : [])];
+    }
+
     function draw(focus) {
       hide(false);
       track.replaceChildren();
@@ -899,12 +950,13 @@
       if (shown !== null) { at = days.findIndex((d) => keyOf(d) === shown); if (at < 0) at = null; }
       if (at === null) {
         dayTag.replaceChildren();
-        const first = days.length - span;
+        const first = days.length - span, shownDays = days.slice(first), sources = sourcesOf();
+        if (L.alone) { track.append(sourceLine(sources[0], shownDays), spanLine(W.ago(span), W.today()), ...folded(sources.slice(1), shownDays)); pct.textContent = ""; return; }
         const blocks = days.slice(first).map((d, k) => blockOf(() => dayNow(d), opts.total ? null : (keys) => openDay(first + k, keys ? first + k : undefined)));
         // A month not read leaves the days' mean unknown, not the mean of the others.
         const mean = days.slice(first).some((d) => monthUnread(d).length > 0) ? undefined : meanOf(days.slice(first).map(shareOf));
         const start = focus === undefined ? blocks.length - 1 : Math.max(0, focus - first);
-        track.append(strip(blocks, W.days(L.name, span, mean), span, start), spanLine(W.ago(span), W.today()));
+        track.append(strip(blocks, W.days(L.name, span, mean), span, start), spanLine(W.ago(span), W.today()), ...folded(sources, shownDays));
         pct.textContent = mean === undefined ? "—" : `${mean}%`;
         opts.onMean?.(mean, span);
         if (focus !== undefined) blocks[start].focus();
@@ -1150,7 +1202,7 @@
   function totalOf(listings) {
     const days = new Set(listings.flatMap((one) => [...one.shares.keys()]));
     const shares = new Map([...days].map((key) => [key, meanOf(listings.map((one) => one.shares.get(key) ?? null)) ?? null]).filter(([, v]) => v !== null));
-    return { file: "all", asin: "", market: "", name: W.all(), gone: false, shares, problems: [], unsaid: [], checks: [], checked: checkedOf(listings, (day) => (days.has(day) ? undefined : day)) };
+    return { file: "all", asin: "", market: "", name: W.all(), gone: false, shares, problems: [], unsaid: [], checks: [], found: [], checked: checkedOf(listings, (day) => (days.has(day) ? undefined : day)) };
   }
   /** A listing's checks won and made by day, counted once for each reading of its files. They stand in order of time, so a day is asked for only where the one before has ended. */
   const counted = new WeakMap();
@@ -1228,7 +1280,7 @@
     const plain = new Map(nameOf);
     for (const key of keys) if (keys.some((other) => other !== key && plain.get(other) === plain.get(key)) || (keys.some((other) => other !== key && other.split("~")[0] === key.split("~")[0]) && plain.get(key) !== marketName(key.split("~")[1])))
       nameOf.set(key, `${nameOf.get(key)}${dot}${marketsOf(all.filter((one) => storeOf(one) === key)).sort(byMarket).map(marketName).join(w(", ", "、"))}`);
-    const apart = (L) => marketsOf(all.filter((one) => (many ? storeOf(one) === storeOf(L) : true))).length > 1;
+    const apart = (L) => !MARKETS.some(([key]) => key === L.market) || marketsOf(all.filter((one) => (many ? storeOf(one) === storeOf(L) : true))).length > 1;
     const whereOf = (L) => [many && storeOf(L) !== undefined ? nameOf.get(storeOf(L)) : undefined, apart(L) || (many && storeOf(L) === undefined) ? marketName(L.market) : undefined].filter(Boolean).join(dot) || undefined;
 
     // The board's own card: the three figures, the strip of every listing together, and the problems still open.
@@ -1244,9 +1296,11 @@
       for (const [listings, pct, said, whole = true] of pcts) { pct.textContent = whole ? spanFigure(listings, span) : "—"; said?.(); }
     } });
     made.push(total);
+    // With no store nothing of Amazon's percentage can come: its figure and strip give way to what a store would bring.
+    const noStore = all.length > 0 && all.every((L) => L.alone) && board.context?.connected?.[AMAZON] !== true;
     const sum = h("section", { class: "entry bb-sum", "aria-label": "Buy Box" },
-      h("dl", { class: "bp-figures" }, figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole && all.length > 0 ? String(all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.said ? String(openOnes.length + G.setups.length) : "—"))),
-      total.card,
+      h("dl", { class: "bp-figures" }, noStore ? undefined : figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole && all.length > 0 ? String(all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.said ? String(openOnes.length + G.setups.length) : "—"))),
+      noStore ? h("p", { class: "bb-quiet" }, W.storeWould()) : total.card,
       openOnes.length && !carded() ? rowsInPlace(openOnes, ({ problem, L }) => line(problem, whereOf(L)), "sum") : undefined);
 
     // The listings: past one store, each store's under its head, folded; a file not yet under a store under its marketplace's name.
