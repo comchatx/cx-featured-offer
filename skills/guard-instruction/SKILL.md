@@ -5,11 +5,11 @@ description: "The Amazon Buy Box guard: where the seller's words for it are kept
 
 The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s `featured-offer` skill. The files named here are the computer's; the seller knows them as 指令 / Instructions, 收件箱 / the Inbox and the Buy Box page.
 
-## The seller's words
+## The Instructions
 
 - What holds for every listing is the Instructions, the lines under the head of `helpers/agent-buy-box.md` on the seller's board. The head is cx Helpers'.
 - One listing's own terms are in `/tenant/listings/<ASIN>/featured-offer.md`.
-- What the seller says of the guard is written there in their words, and changed when they change it.
+- What the seller says of the guard is written there, and changed when they change it.
 - A line that names listings, marketplaces or stores holds for those.
 - A listing's floor is the higher of two: the figure in the seller's words, and the minimum price that stands at Amazon now. Where the words allow price changes, a check raises that minimum to the figure and never lowers it; where they do not, the guard leaves it alone. A new floor from the seller takes the place of the minimum there, also a lower one, and they hear the old figure and the new.
 - A floor set against a price, "5% below today's price", is reckoned once for each listing: when the seller says it, or on the day they allow price changes if that is later; for a listing that joins later, at the check that begins with it. The figure is written as Amazon's minimum price, read back and told to the seller, and from then on it is the floor. Until it stands there, the listing's price stays.

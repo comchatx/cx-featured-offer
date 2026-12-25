@@ -99,10 +99,10 @@ it("the README names no other plugin: what the package builds on is its manifest
   for (const readme of ["README.md", "README.zh-CN.md"]) expect(readFileSync(join(ROOT, readme), "utf8")).not.toMatch(/npmjs\.com\/package/);
 });
 
-it("the skill says where the seller's words are: the Instructions under the head of the helper's own file, one listing's terms in its own; written in the seller's words, and changed when they change them", () => {
+it("the skill says where the seller's words are: the Instructions under the head of the helper's own file, one listing's terms in its own; and changed when they change them", () => {
   const text = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8").replace(/\s+/g, " ");
   for (const said of ["What holds for every listing is the Instructions, the lines under the head of `helpers/agent-buy-box.md` on the seller's board. The head is cx Helpers'.", "One listing's own terms are in `/tenant/listings/<ASIN>/featured-offer.md`.",
-    "What the seller says of the guard is written there in their words, and changed when they change it.", "A line that names listings, marketplaces or stores holds for those."]) expect(text).toContain(said);
+    "What the seller says of the guard is written there, and changed when they change it.", "A line that names listings, marketplaces or stores holds for those."]) expect(text).toContain(said);
 });
 
 it("declares its board page: the tab's folder buy-box, drawn by page/buybox.html, named Buy Box in both languages, and the commands its keys send: the scheduler's cron, and cx-background, which stops a helper's background command", () => {
