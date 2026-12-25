@@ -47,6 +47,7 @@
   .bb-moving .bb-sk { animation: bb-breathe 1.6s linear infinite; animation-delay: var(--bb-at, 0ms); }
   @keyframes bb-breathe { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .bb-moving .bb-sk { animation: none; } }
+  .bb-sum > .bb-unseen + * { margin-top: 0; }
   .bb-sk-figs { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-7); }
   .bb-sk-figs > div { display: flex; flex-direction: column; gap: var(--space-1); }
   .bb-sk-figs .bb-sk:first-child { width: 3.5rem; height: calc(var(--size-title) * var(--leading-tight)); }
@@ -1060,12 +1061,12 @@
   let first;
   function empty() {
     const cart = icon(...CART); cart.setAttribute("fill", "currentColor");
-    first ??= h("div", { class: "entry bb-empty" }, cart, h("h2", { id: "bb-first" }));
+    first ??= h("div", { class: "entry" }, h("div", { class: "bb-empty" }, cart, h("h2", { id: "bb-first" }))).firstChild;
     first.querySelector("h2").textContent = W.firstTitle();
     // Where the board's window has no message box to send from, 开始 would do nothing, so the box is not drawn.
     const box = board?.context?.draft === false ? undefined : boxOf("first", sent?.where === "first" ? { of: sent, words: sent.words } : G.last && { of: G.last.file, words: G.last.words });
     if (box !== undefined && box.parentNode !== first) first.append(box);
-    return first;
+    return first.parentNode;
   }
 
   // The Inbox's own cards, by its part: what cx asks as it sets a guard up, a run that stopped, and a listing's problem still open.

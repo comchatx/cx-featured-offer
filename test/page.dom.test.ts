@@ -137,7 +137,7 @@ const dayCard = (): (string | boolean)[] => { const tip = document.querySelector
 it("with no guarded listing, draws the start: a box with an example, and 开始, which sends the signed sentence where nothing is typed", async () => {
   const { board } = open({}, {}, "zh");
   await settle();
-  expect([document.querySelector(".bb-empty h2")!.textContent, document.querySelector<HTMLTextAreaElement>(".bb-empty textarea")!.placeholder]).toEqual(["还没有守护中的 listing", "例如：守住美国站卖得最好的三个，改价不超过 10%"]);
+  expect([document.querySelector(".entry > .bb-empty > h2")!.textContent, document.querySelector<HTMLTextAreaElement>(".bb-empty textarea")!.placeholder]).toEqual(["还没有守护中的 listing", "例如：守住美国站卖得最好的三个，改价不超过 10%"]);
   document.querySelector<HTMLButtonElement>(".bb-empty button.primary")!.click();
   expect(board.send).toHaveBeenCalledWith("守住我的 Buy Box。", { stay: true });
   expect(document.querySelector(".bb-card")).toBeNull();
