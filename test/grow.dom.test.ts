@@ -15,7 +15,7 @@ if (customElements.get("cx-board-tasks-card") === undefined) customElements.defi
 
 type Files = Record<string, string>;
 type World = { own: Files; inbox: Files; helpers: Files; "background-tasks": Files };
-type Context = { work?: { tab: string; card?: string }[]; connected?: Record<string, boolean>; reaches?: string[]; draft?: boolean };
+type Context = { work?: { tab: string; card?: string }[]; connected?: Record<string, boolean> | undefined; reaches?: string[]; draft?: boolean };
 function open(given: Partial<World> = {}, context: Context = {}, locale = "zh") {
   const world: World = { own: {}, inbox: {}, helpers: {}, "background-tasks": {}, ...given };
   const hearing: Record<string, (() => void)[]> = {};
@@ -178,6 +178,16 @@ it("with an Inbox that hands out no card for other pages, a run that stopped giv
     open({ inbox: answer(ago(1), { ended: "error" }) });
     await settle();
     expect([step(), box()!.value, asked()]).toEqual(["box", WORDS, []]);
+  } finally { get.mockRestore(); }
+});
+
+it("with an Inbox and a board from before, neither of which says how a run ends, 开始 sends and the box stays with its words", async () => {
+  const real = customElements.get.bind(customElements), get = vi.spyOn(customElements, "get").mockImplementation((name) => (name === "cx-board-tasks-card" ? undefined : real(name)));
+  try {
+    const { board } = open({}, { connected: undefined });
+    await settle();
+    type(WORDS); go().click(); await settle();
+    expect([board.send.mock.calls.length, step(), box()!.value]).toEqual([1, "box", WORDS]);
   } finally { get.mockRestore(); }
 });
 
