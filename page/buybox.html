@@ -102,7 +102,7 @@
   .bb-sum > .bb-total { margin-top: var(--space-5); }
   .bb-sum .bb-track { flex: none; }
   .bb-card.bb-total { padding: 0; border: none; border-radius: 0; background: none; }
-  /* The sheet's state mark (card.js `discOf`): a disc, a tick where nothing is open or the problem is handled, a sign where one is open. */
+  /* The sheet's state mark (card.js `discOf`): a disc, a tick where the Buy Box is held and nothing is open or the problem is handled, a sign where one is open. */
   .bs-icon { flex: none; display: block; }
   .bs-icon[data-k="ok"] { color: var(--act); }
   .bs-icon[data-k="now"] { color: var(--bad); }
@@ -269,8 +269,8 @@
   }
   /** Whether the latest of these checks got no answer: what stands now is not known then, whatever one before it found. */
   const unanswered = (checks) => checks.at(-1)?.failed === true;
-  /** Whether a listing may be said to be in order: every card read, its latest check answered, none open, each problem with no card here before a last check that was won, and that check no loss, unless a card since the Buy Box was last held speaks for that loss. */
-  const inOrder = (L) => { const held = L.checks.findLast((one) => one.won === true)?.at ?? 0, last = L.checks.findLast((one) => one.won !== undefined); return !L.unread && !unanswered(L.checks) && L.unsaid.every((at) => last?.won === true && last.at > at) && openOf(L).length === 0 && (last?.won !== false || L.problems.some((one) => one.at > held)); };
+  /** Whether a listing may be said to be in order: every card read, none open, in the store still, its latest check answered and the Buy Box held at it, and each problem with no card here from before that check. */
+  const inOrder = (L) => { const last = L.checks.findLast((one) => one.won !== undefined); return !L.unread && !L.gone && !unanswered(L.checks) && last?.won === true && L.unsaid.every((at) => last.at > at) && openOf(L).length === 0; };
   const isShare = (share) => typeof share === "number" && share >= 0 && share <= 100;
   /** The facts of a file by listing: a line a fact, a check's finding or a day's share. A line that is not one, as a check cut off leaves, is passed over. */
   function factsOf(raw) {
