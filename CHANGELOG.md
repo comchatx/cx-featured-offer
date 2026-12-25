@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The ✓ beside a listing, and the ✓ and 「正常」 / "Operational" at a store's head, are drawn only while the Buy Box is held at the latest check. A listing whose card was dismissed or done had them with the Buy Box still at somebody else.
+
 ## 0.10.3
 
 - The skill says what a listing's floor is: the higher of the figure in the seller's words and the minimum price that stands at Amazon. A check raises that minimum and never lowers it; a new floor from the seller replaces it.

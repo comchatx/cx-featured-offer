@@ -102,7 +102,7 @@
   .bb-sum > .bb-total { margin-top: var(--space-5); }
   .bb-sum .bb-track { flex: none; }
   .bb-card.bb-total { padding: 0; border: none; border-radius: 0; background: none; }
-  /* The sheet's state mark (card.js `discOf`): a disc, a tick where nothing is open or the problem is handled, a sign where one is open. */
+  /* The sheet's state mark (card.js `discOf`): a disc, a tick where the Buy Box is held and nothing is open or the problem is handled, a sign where one is open. */
   .bs-icon { flex: none; display: block; }
   .bs-icon[data-k="ok"] { color: var(--act); }
   .bs-icon[data-k="now"] { color: var(--bad); }
@@ -269,8 +269,8 @@
   }
   /** Whether the latest of these checks got no answer: what stands now is not known then, whatever one before it found. */
   const unanswered = (checks) => checks.at(-1)?.failed === true;
-  /** Whether a listing may be said to be in order: every card read, its latest check answered, none open, each problem with no card here before a last check that was won, and that check no loss, unless a card since the Buy Box was last held speaks for that loss. */
-  const inOrder = (L) => { const held = L.checks.findLast((one) => one.won === true)?.at ?? 0, last = L.checks.findLast((one) => one.won !== undefined); return !L.unread && !unanswered(L.checks) && L.unsaid.every((at) => last?.won === true && last.at > at) && openOf(L).length === 0 && (last?.won !== false || L.problems.some((one) => one.at > held)); };
+  /** Whether a listing may be said to be in order: every card read, none open, in the store still, its latest check answered and the Buy Box held at it, and each problem with no card here from before that check. A day not read since that check may hold a later one. */
+  const inOrder = (L) => { const last = L.checks.findLast((one) => one.won !== undefined); return !L.unread && !L.gone && !unanswered(L.checks) && last?.won === true && L.unsaid.every((at) => last.at > at) && openOf(L).length === 0 && ![...dayFiles].some(([date, files]) => date >= last.at.toISOString().slice(0, 10) && files.some((file) => !kept.has(file))); };
   const isShare = (share) => typeof share === "number" && share >= 0 && share <= 100;
   /** The facts of a file by listing: a line a fact, a check's finding or a day's share. A line that is not one, as a check cut off leaves, is passed over. */
   function factsOf(raw) {
@@ -1059,7 +1059,7 @@
         const box = h("ul", { class: "bb-rows", id, hidden: !isOpen });
         const pct = h("span", { class: "bb-fold-pct" }, "—");
         const worst = worstOf(store.listings);
-        const whole = S.whole, fine = whole && store.listings.every((L) => L.gone || inOrder(L));
+        const whole = S.whole, fine = whole && store.listings.some((L) => !L.gone) && store.listings.every((L) => L.gone || inOrder(L));
         const heard = () => [store.name, worst ? W.level(urgencyOf(store.listings)) : fine ? W.ok() : undefined, pct.textContent === "—" ? undefined : pct.textContent].filter(Boolean).join(w(", ", "，"));
         const toggle = h("button", { type: "button", class: "bb-fold", "aria-expanded": String(isOpen), "aria-controls": id },
           h("span", { class: "bb-fold-name" }, worst !== undefined ? discOf(worst) : fine ? discOf("ok") : blankMark(), h("span", { dir: "auto" }, store.name)), pct);
