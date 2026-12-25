@@ -51,7 +51,7 @@ const run = (at: Date, state = "working"): Files => ({ [`${stamp(at)}-buy-box-su
 const setup = (at: Date, more = {}): Files => ({ [`${stamp(at)}-buybox-setup-prices.md`]: headed({ title: "可以改价吗？", ...more }) });
 const WORDS = "守住美国站的马克杯";
 /** The Inbox's card of a run on these words, line for line as its `answer-card.ts` writes it: no page's mark in the words, the page in `about`. */
-const answer = (at: Date, { done, ended }: { done?: string; ended?: string } = {}, tab: string | undefined = "buy-box"): Files => ({ [`${stamp(at)}-answer.md`]: `---\n${done ? `done: ${done}\n` : ""}asked: ${JSON.stringify([WORDS])}\n${tab === undefined ? "" : `about: {"tab":"${tab}"}\n`}${ended ? `ended: "${ended}"\n` : ""}title: "说完了"\n---\n` });
+const answer = (at: Date, { done, ended }: { done?: string; ended?: string } = {}, tab: string | undefined = "buy-box", card?: string): Files => ({ [`${stamp(at)}-answer.md`]: `---\n${done ? `done: ${done}\n` : ""}asked: ${JSON.stringify([WORDS])}\n${tab === undefined ? "" : `about: ${JSON.stringify({ tab, card })}\n`}${ended ? `ended: "${ended}"\n` : ""}title: "说完了"\n---\n` });
 const line = (at: Date, more: object = {}): Files => ({ [`${at.toISOString().slice(0, 10)}.jsonl`]: `${JSON.stringify({ at: at.toISOString().slice(0, 19) + "Z", marketplace: US, asin: "B000000001", sku: "MUG", won: true, by: "Me", ...more })}\n` });
 const merged = (...all: Files[]): Files => { const made: Files = {}; for (const one of all) for (const [file, raw] of Object.entries(one)) made[file] = (made[file] ?? "") + raw; return made; };
 
@@ -159,6 +159,17 @@ it("a run on this page's words that stopped: its card stands there and the outli
   expect([asked(), step()]).toEqual([[], "outline moves"]);
   await work();
   expect([step(), box()!.value]).toEqual(["box", WORDS]);
+});
+
+it("a newer card with the same words takes that one's place only where it is those words sent again from the Inbox, not where it names a card, another page or none", async () => {
+  const first = answer(ago(2), { ended: "error", done: "read" });
+  for (const [tab, card, stands] of [["inbox", undefined, true], ["inbox", "unrelated.md", false], ["listings", undefined, false], ["", undefined, false]] as const) {
+    const newer = answer(ago(1), { ended: "error" }, tab, card), [file] = Object.keys(newer);
+    if (tab === "") newer[file!] = newer[file!]!.replace(/about: .*\n/, "");
+    open({ inbox: merged(first, newer) });
+    await settle();
+    expect([asked(), step()], `${tab} ${card}`).toEqual(stands ? [[file], "outline still"] : [[], "box"]);
+  }
 });
 
 it("with an Inbox that hands out no card for other pages, a run that stopped gives the box back at once, with the words", async () => {

@@ -532,9 +532,9 @@
     G.run = (await headsOf(HELPERS, newest(helpers.filter((row) => RUN.test(row.file))).slice(0, 1))).filter(({ head }) => head.state === "working" || head.state === "waiting").map(({ head }) => Date.parse(head.at))[0];
     if (none || sent !== undefined) {
       const said = (await headsOf(INBOX, newest(rows.filter((row) => /\.md$/i.test(row.file) && !CARD.test(row.file) && !SETUP.test(row.file))).slice(0, 8))).map(({ file, head }) => ({ file, words: wordsIn(head.asked).at(-1)?.trim(), about: head.about, ended: head.ended !== undefined, done: DONE.has(head.done) }));
-      // `about` names the page the words came from. Sent again from the Inbox they carry its name, and are known by being the same.
+      // `about` names the page the words came from. Sent again from the Inbox they name it and no card, as nothing else sent there does.
       const own = said.find((one) => one.about === JSON.stringify({ tab: HERE }));
-      G.last = own && said.find((one) => one.words === own.words);
+      G.last = own && said.find((one) => one === own || (one.words === own.words && one.about === JSON.stringify({ tab: INBOX })));
     }
     G.known = true;
   }
