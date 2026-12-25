@@ -515,7 +515,7 @@
    * asks on; `last`: the newest card the Inbox made of a run on this page's words, one that stopped (`ended`) or cx's answer, with those words.
    * `known` once they are read.
    */
-  const G = { known: false, rules: false, tasks: [], run: undefined, setups: [], last: undefined };
+  const G = { known: false, rules: false, tasks: [], run: undefined, setups: [], mine: new Set(), last: undefined };
   let inboxRows = [];
   /** What this page sent, while it is open: `begun` once the board said that cx is at work on it. */
   let sent;
@@ -529,7 +529,10 @@
   const wordsIn = (value) => { try { const all = JSON.parse(value); return Array.isArray(all) ? all.filter((one) => typeof one === "string" && one.trim() !== "") : []; } catch { return []; } };
   async function readSteps() {
     const rows = inboxOn() ? inboxRows : [], none = S.listings.length === 0, newest = (some) => some.sort((a, b) => (a.file < b.file ? 1 : -1));
-    G.setups = (await headsOf(INBOX, newest(rows.filter((row) => SETUP.test(row.file))))).filter(({ head }) => !DONE.has(head.done)).map(({ file }) => file);
+    // The questions of this page: by the file's name, or where `about` names this page or a card of it that was answered. The Inbox names every answer's card alike, so its newest are read; beside a guard that stands, one that cannot be read is passed over.
+    const read = (await Promise.all(newest(rows.filter((row) => /\.md$/i.test(row.file) && !CARD.test(row.file))).filter((row, n) => n < 24 || SETUP.test(row.file)).map((row) => headsOf(INBOX, [row]).catch((error) => { if (none || SETUP.test(row.file)) throw error; return []; })))).flat();
+    G.mine = [...read].reverse().reduce((mine, { file, head }) => { let from; try { from = JSON.parse(head.about); } catch { /* it names none */ } return SETUP.test(file) || from?.tab === HERE || (from?.tab === INBOX && mine.has(from.card)) ? mine.add(file) : mine; }, new Set());
+    G.setups = read.filter(({ file, head }) => G.mine.has(file) && (SETUP.test(file) || head.asks === "true" || head.questions !== undefined) && !DONE.has(head.done)).map(({ file }) => file);
     const list = async (tab) => (reached(tab) ? ask(() => board.list({ tab })) : []);
     G.tasks = (await headsOf(TASKS, (await list(TASKS)).filter((row) => TASK.test(row.file)))).filter(({ head }) => head.runner === HERE).map(({ file }) => file);
     // A guard that stands, and nothing sent from here: its files alone say the rest.
@@ -538,7 +541,7 @@
     G.rules = (await headsOf(HELPERS, helpers.filter((row) => row.file === `agent-${HERE}.md`))).some((one) => one.written);
     G.run = (await headsOf(HELPERS, newest(helpers.filter((row) => RUN.test(row.file))).slice(0, 1))).filter(({ head }) => head.state === "working" || head.state === "waiting").map(({ head }) => Date.parse(head.at))[0];
     if (none || sent !== undefined) {
-      const said = (await headsOf(INBOX, newest(rows.filter((row) => /\.md$/i.test(row.file) && !CARD.test(row.file) && !SETUP.test(row.file))).slice(0, 8))).map(({ file, head }) => ({ file, words: wordsIn(head.asked).at(-1)?.trim(), about: head.about, ended: head.ended !== undefined, done: DONE.has(head.done) }));
+      const said = read.filter(({ file }) => !SETUP.test(file)).map(({ file, head }) => ({ file, words: wordsIn(head.asked).at(-1)?.trim(), about: head.about, ended: head.ended !== undefined, done: DONE.has(head.done) }));
       // `about` names the page the words came from. Sent again from the Inbox they name it and no card, as nothing else sent there does.
       const own = said.find((one) => one.about === JSON.stringify({ tab: HERE }));
       G.last = own && said.find((one) => one === own || (one.words === own.words && one.about === JSON.stringify({ tab: INBOX })));
@@ -546,7 +549,7 @@
     G.known = true;
   }
   /** Whether cx is at work on words from this page, on an answer to a card of the setup, or on a stopped run's words sent again from the Inbox. */
-  const ours = () => (board.context?.work ?? []).some((one) => one.tab === HERE || (one.tab === INBOX && (one.card === undefined ? G.last?.ended === true && G.last.done : SETUP.test(one.card))));
+  const ours = () => (board.context?.work ?? []).some((one) => one.tab === HERE || (one.tab === INBOX && (one.card === undefined ? G.last?.ended === true && G.last.done : SETUP.test(one.card) || G.mine.has(one.card))));
   /** Whether what was sent from this box is still out: until cx has rested from it, or a card of a run since says how it went. */
   const pending = (where) => sent?.where === where && !(sent.begun && !ours()) && !(G.last !== undefined && +timeOf(G.last.file.split("/").at(-1)) >= sent.at);
   /** The card of a run on this page's words that stopped and still waits; none where the Inbox hands out no card to draw, so there the box is back at once. */

@@ -26,7 +26,7 @@ function open(given: Partial<World> = {}, context: Context = {}, locale = "zh") 
     context: { locale, reaches: ["inbox", "helpers", "background-tasks"], connected: { "cx-amazon-sp-api": true }, ...context } as Record<string, unknown>,
     on: (name: string, listener: () => void) => { (hearing[name] ??= []).push(listener); },
     list: vi.fn((at?: { tab?: string }) => later(() => Object.entries(of(at?.tab)).map(([file, raw]) => ({ file, modified: [...raw].reduce((sum, one) => (sum * 31 + one.codePointAt(0)!) % 1_000_003, 7), size: raw.length })))),
-    read: vi.fn((at: string | { tab: string; file: string }) => later(() => { if (at === refused.file) throw new Error("unreadable"); const text = typeof at === "string" ? of()[at] : of(at.tab)[at.file]; if (text === undefined) throw new Error("no_file"); return text; })),
+    read: vi.fn((at: string | { tab: string; file: string }) => later(() => { if ((typeof at === "string" ? at : at.file) === refused.file) throw new Error("unreadable"); const text = typeof at === "string" ? of()[at] : of(at.tab)[at.file]; if (text === undefined) throw new Error("no_file"); return text; })),
     draft: vi.fn(async () => undefined), show: vi.fn(async () => undefined), quote: vi.fn(async () => "quoted"), write: vi.fn(async () => ({ file: "", modified: 1, size: 1 })),
     send: vi.fn(async (_words: string, _opts?: object): Promise<string> => "sent"), settings: vi.fn(async (_name: string) => undefined),
     markdown: vi.fn(async (text: string) => `<p>${text}</p>`), command: vi.fn(async () => "handled"),
@@ -147,6 +147,49 @@ it("what cx asks on a card stands on the page as the Inbox's own card, the outli
   world.inbox = { [file!]: headed({ title: "可以改价吗？", done: "answered" }) };
   await work([{ tab: "inbox", card: file! }]); await tell("files");
   expect([asked(), step()]).toEqual([[], "outline moves"]);
+});
+
+/** As the Inbox 0.12.0 writes them where cx asks with `ask_user_question`: on words from this page, on the answer to that card, and on words typed in the chat. */
+const QUESTION = 'questions: {"form":"comchatx.options/1","ask":"a1","questions":[{"words":"底价？","options":[{"name":"是","line":"可以"},{"name":"否","line":"不要"}]}]}';
+const question = (name: string, asked: string, about?: object, done = ""): Files => ({ [name]: `---\n${done}title: "底价？"\nasks: true\nlevel: 2\n${QUESTION}\n${about ? `asked: ${JSON.stringify([asked])}\nabout: ${JSON.stringify(about)}\n` : ""}---\n${about ? "" : "\n底价？\n"}` });
+
+it("a question cx asks on a card of any name stands on the page where the words came from it, and so does the next one, asked on its answer", async () => {
+  const first = `${stamp(ago(5))}-floor.md`, next = `${stamp(ago(3))}-how-often.md`, chat = `${stamp(ago(4))}-ads.md`;
+  const { world, work, tell } = open({ inbox: { ...question(first, WORDS, { tab: "buy-box" }), ...question(chat, "") } });
+  await settle();
+  expect([step(), asked()]).toEqual(["outline still", [first]]);
+  // Answered, cx at work on it, and asking again; one done stands no longer.
+  Object.assign(world.inbox, question(first, WORDS, { tab: "buy-box" }, "done: answered\n"));
+  await work([{ tab: "inbox", card: first }]); await tell("files");
+  expect([step(), asked()]).toEqual(["outline moves", []]);
+  Object.assign(world.inbox, question(next, "是", { tab: "inbox", card: first }));
+  await work(); await tell("files");
+  expect([step(), asked()]).toEqual(["outline still", [next]]);
+  Object.assign(world.inbox, question(next, "是", { tab: "inbox", card: first }, "done: dismissed\n"));
+  await tell("files");
+  expect([step(), box()!.value, asked()]).toEqual(["box", WORDS, []]);
+});
+
+it("beside a guard that stands, a question on this page's words stands on it; one asked in the chat, or on another page's card, does not", async () => {
+  const mine = `${stamp(ago(5))}-floor.md`;
+  open({ own: merged(line(ago(120)), line(ago(60))), inbox: { ...question(mine, WORDS, { tab: "buy-box" }), ...question(`${stamp(ago(4))}-ads.md`, ""), ...question(`${stamp(ago(3))}-stock.md`, "是", { tab: "inbox", card: "other.md" }) } });
+  await settle();
+  expect([step(), asked()]).toEqual(["guard", [mine]]);
+});
+
+it("a question cx wrote itself, with an answer field and no options, stands on the page; a helper's card of the same run, which names no page, and a card that tells do not", async () => {
+  const mine = `${stamp(ago(5))}-buybox-floor.md`, head = "---\ntitle: 底价？\nasks: true\n", page = `asked: ${JSON.stringify([WORDS])}\nabout: {"tab":"buy-box"}\n`;
+  open({ inbox: { [mine]: `${head}${page}---\n\n写一个数。\n`, [`${stamp(ago(4))}-buybox-mug.md`]: `${head}---\n`, [`${stamp(ago(3))}-answer.md`]: `---\n${page}title: "看卡片。"\n---\n` } });
+  await settle();
+  expect([step(), asked()]).toEqual(["outline still", [mine]]);
+});
+
+it("beside a guard that stands, a card of the Inbox that cannot be read takes neither the question nor 添加守护 away", async () => {
+  const mine = `${stamp(ago(5))}-floor.md`, bad = `${stamp(ago(2))}-report.md`;
+  const { refused } = open({ own: merged(line(ago(120)), line(ago(60))), helpers: RULES, "background-tasks": task("a"), inbox: { ...question(mine, WORDS, { tab: "buy-box" }), [bad]: "x" } });
+  refused.file = bad;
+  await settle();
+  expect([step(), asked(), document.body.textContent!.includes("添加守护")]).toEqual(["guard", [mine], true]);
 });
 
 it("a run on this page's words that stopped: its card stands there and the outline is still; put away, the box is back with the words; sent again, it moves", async () => {
