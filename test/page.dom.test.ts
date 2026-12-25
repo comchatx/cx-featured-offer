@@ -1087,6 +1087,31 @@ it("a listing whose last check is in a day not read has no ✓, nor has its stor
   expect([store(), head(stopped())[0], blocks(stopped()).length, stopped().contains(document.activeElement)]).toEqual(["One, 90%", null, 24, true]);
 });
 
+it("a store with only listings that are gone has no ✓ and no word; one with a listing still there goes by that one", async () => {
+  const held: [Date, boolean, string][] = [[day(1), true, "Me"]], home = { store: "na", storeName: "Home", checks: held }, euro = { store: "eu", storeName: "Euro", checks: held };
+  const { board } = open(boardOf([listing("B000000001", US, { ...home, gone: true }), listing("B000000002", "A1PA6795UKMFR9", euro), listing("B000000003", "A1PA6795UKMFR9", { ...euro, gone: true })]));
+  await loadsEnded(board.list);
+  expect([...document.querySelectorAll(".bb-fold")].map((one) => [one.querySelector("[dir]")!.textContent, one.querySelector(".bs-icon")!.getAttribute("data-k"), one.getAttribute("aria-label")!.includes("Operational")]).sort()).toEqual([["Euro", "ok", true], ["Home", null, false]]);
+});
+
+it("a day opened on a held check lights a ✓ only where every later day is read, and none where one of those shows a loss", async () => {
+  const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), { board } = open(boardOf([
+    listing("B000000001", US, { sku: "GUARDED", shares, checks: [[day(1), true, "Me"]] }),
+    listing("B000000002", US, { sku: "STOPPED", shares, checks: [[day(8), true, "Me"], [day(5), false, "Outlet"]] }),
+    listing("B000000003", US, { sku: "ENDED", shares, checks: [[day(4), true, "Me"]] }),
+  ]));
+  await loadsEnded(board.list);
+  const card = (name: string): HTMLElement => cards().find((one) => one.textContent!.includes(name))!, marks = (): (string | null)[] => ["GUARDED", "STOPPED", "ENDED"].map((name) => head(card(name))[0] as string | null);
+  const press = async (name: string, back: number): Promise<void> => { blocks(card(name)).at(-1 - back)!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })); await settle(); };
+  expect(marks()).toEqual(["ok", null, null]);
+  await press("STOPPED", 8);
+  expect(marks()).toEqual(["ok", null, null]);
+  await press("ENDED", 4);
+  expect(marks()).toEqual(["ok", null, "ok"]);
+  await press("STOPPED", 5);
+  expect(marks()).toEqual(["ok", null, "ok"]);
+});
+
 it("a day whose file the board refuses is asked for once when opened, and again only at the next load, never at each draw", async () => {
   const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), at = atMinute(5, 9, 5), refused = `${checkKey(at).slice(0, 10)}.jsonl`;
   const { board, tell } = open(boardOf([listing("B000000001", US, { shares, checks: [[at, true, "My Store"], [day(2), true, "Me"], [day(1), true, "Me"]] })]));
