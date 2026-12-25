@@ -24,7 +24,7 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 - A problem is a card in the seller's Inbox, in the `cx-board-tasks` skill's form, named `<YYYYMMDD-HHMMSS>-buybox-<marketplace>-<asin>.md`, the time in UTC: the Buy Box page finds the listing by that name. Its head has `from: "@comchatx/cx-featured-offer"` and, where the seller has several stores, `store`.
 - The card alone says the problem's title, how urgent it is and whether it is done.
 - `did` in its head, with `done: read` and `doneAt`, the time it was settled, is what you changed that brought the Buy Box back, in the seller's language. A card done with no `did` is the seller's.
-- A new loss, a Buy Box that came back and a listing that could not be checked are news to the seller. A check that found nothing changed, or failed again for the same reason, leaves no card and no message.
+- A new loss, a Buy Box that came back and a listing that could not be checked are news to the seller. A listing that could not be checked for the same reason as at the check before is not. A check with no news leaves no card and no message.
 
 ## What the Buy Box page reads
 
