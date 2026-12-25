@@ -35,6 +35,7 @@
       "cx-listing-playbook",
       {
         "on": "cx-amazon-sp-api",
+        "need": "optional",
         "why": {
           "en": "Reads your offers and changes your prices.",
           "zh": "用于读取报价，并在店铺里改价。"

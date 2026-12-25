@@ -134,12 +134,12 @@ const head = (card: HTMLElement): string[] => [card.querySelector(".bb-top .bs-n
 /** The day card as drawn: its date, whether a rule stands under it, and a row a problem, its mark, title and, once over, the Inbox's word. */
 const dayCard = (): (string | boolean)[] => { const tip = document.querySelector<HTMLElement>(".bb-tip2:not([hidden])")!; return [tip.querySelector(".bs-tip-date")!.textContent!, tip.querySelector(".bs-tip-rule") !== null, ...[...tip.querySelectorAll(".bs-tip-row, .bs-tip-state")].map((one) => [one.querySelector(".bs-icon")!.getAttribute("data-k"), ...[...one.querySelectorAll(".bs-tip-name, .bs-tip-end, .bs-tip-state > span")].map((part) => part.textContent)].join(" "))]; };
 
-it("with no guarded listing, draws the start: 开始 puts the signed sentence in the message box and sends nothing, the seller's own example under it", async () => {
+it("with no guarded listing, draws the start: a box with an example, and 开始, which sends the signed sentence where nothing is typed", async () => {
   const { board } = open({}, {}, "zh");
   await settle();
-  expect([document.querySelector(".bb-empty h2")!.textContent, document.querySelector(".bb-eg")!.textContent]).toEqual(["还没有守护中的 listing", "例如：监控美国站销量前三的产品不要掉 buybox，价格变化不能超过 10%"]);
-  document.querySelector<HTMLButtonElement>(".bb-empty button")!.click();
-  expect(board.draft).toHaveBeenCalledWith("守住我的 Buy Box。");
+  expect([document.querySelector(".bb-empty h2")!.textContent, document.querySelector<HTMLTextAreaElement>(".bb-empty textarea")!.placeholder]).toEqual(["还没有守护中的 listing", "例如：守住美国站卖得最好的三个，改价不超过 10%"]);
+  document.querySelector<HTMLButtonElement>(".bb-empty button.primary")!.click();
+  expect(board.send).toHaveBeenCalledWith("守住我的 Buy Box。", { stay: true });
   expect(document.querySelector(".bb-card")).toBeNull();
 });
 
@@ -662,32 +662,32 @@ it("past three settled, 已处理's 查看其余 opens the rest in place and the
 
 const heads = (): string[] => [...document.querySelectorAll(".bb-fold")].map((one) => `${one.querySelector(".bs-icon")!.getAttribute("data-k")} ${one.textContent} ${one.getAttribute("aria-expanded")}`);
 
-it("one store draws no head; every listing stands in one list, as one store's", async () => {
-  open(boardOf([listing("B000000001", US, { sku: "US-ONE", storeName: "Example Shop" }), listing("B000000002", CA, { sku: "CA-ONE", storeName: "Example Shop" })]));
+it("one store in one marketplace draws no head; every listing stands in one list", async () => {
+  open(boardOf([listing("B000000001", US, { sku: "US-ONE", storeName: "Example Shop" }), listing("B000000002", US, { sku: "US-TWO", storeName: "Example Shop" })]));
   await settle();
   expect(heads()).toEqual([]);
-  expect(cards().map((one) => one.querySelector(".bb-name")!.textContent)).toEqual(["US-ONE", "CA-ONE"]);
+  expect(cards().map((one) => one.querySelector(".bb-name")!.textContent)).toEqual(["US-ONE", "US-TWO"]);
 });
 
-it("two stores or more: a head each, folded, with Amazon's names, the colour of its worst open problem and its percentage; a press unfolds and folds it", async () => {
+it("two stores or more: a head for each store and marketplace, folded, the one in most trouble first, with Amazon's name, the colour of its worst open problem and its percentage; a press unfolds and folds it", async () => {
   open(boardOf([
     listing("B000000001", US, { store: "c-aaaaaaaa", storeName: "North Shop", sku: "N-US", shares: { 1: 100 }, problems: [{ at: day(1, 9), level: 2, title: "Warn" }] }),
     listing("B000000002", CA, { store: "c-aaaaaaaa", storeName: "North Shop CA", sku: "N-CA", shares: { 1: 50 } }),
     listing("B000000001", US, { store: "c-bbbbbbbb", storeName: "South Shop", sku: "S-US", shares: { 1: 80 }, problems: [{ at: day(1, 10), level: 3, title: "Urgent" }] }),
   ]), {}, "zh");
   await settle();
-  expect(heads()).toEqual(["warn North Shop、North Shop CA75% false", "now South Shop80% false"]);
+  expect(heads()).toEqual(["now South Shop80% false", "warn North Shop · 美国站100% false", "null North Shop CA · 加拿大站50% false"]);
   expect(cards()).toHaveLength(0);
   expect([document.querySelector(".bb-stores")!.getAttribute("aria-label"), ...[...document.querySelectorAll(".bb-fold")].map((one) => one.getAttribute("aria-label"))])
-    .toEqual(["店铺", "North Shop、North Shop CA，加急，75%", "South Shop，特急，80%"]);
-  const [north] = [...document.querySelectorAll<HTMLButtonElement>(".bb-fold")];
+    .toEqual(["店铺", "South Shop，特急，80%", "North Shop · 美国站，加急，100%", "North Shop CA · 加拿大站，50%"]);
+  const [, north] = [...document.querySelectorAll<HTMLButtonElement>(".bb-fold")];
   north!.click();
-  expect(cards().map((one) => `${one.querySelector(".bb-name")!.textContent} ${one.querySelector(".bb-where")?.textContent}`)).toEqual(["N-US 美国站", "N-CA 加拿大站"]);
+  expect(cards().map((one) => `${one.querySelector(".bb-name")!.textContent} ${one.querySelector(".bb-where")?.textContent}`)).toEqual(["N-US undefined"]);
   expect(north!.getAttribute("aria-expanded")).toBe("true");
   north!.click();
   expect(document.getElementById(north!.getAttribute("aria-controls")!)!.hidden).toBe(true);
   // The open problems on the board's card say whose store they are in.
-  expect(sumLines()).toEqual(["UrgentSouth Shop", "WarnNorth Shop、North Shop CA · 美国站"]);
+  expect(sumLines()).toEqual(["UrgentSouth Shop", "WarnNorth Shop · 美国站"]);
 });
 
 it("lines from before the seller's second store name none: they are of the one store that has the listing; with two such stores, or none, they stand under no head, by the marketplace's name", async () => {
@@ -884,11 +884,11 @@ it("a task row's ▶, switch and × each send the scheduler's cron once, through
   expect(board.command.mock.calls.filter(([name]) => name === "cron").map(([, args]) => args)).toEqual(["run t1", "disable t1", "delete t1"]);
 });
 
-it("where the board lets the page reach no 帮手 tab, the page draws as it does without the card: no place kept, no words, nothing asked of 帮手", async () => {
+it("where the board lets the page reach no 帮手 tab, the page draws as it does without the card: no place kept, 添加守护 under the listings, nothing asked of 帮手", async () => {
   for (const reaches of [[], ["inbox"], "helpers", null]) {
     const { board } = open(GUARDED, {}, "zh", 400, 0, { helpers: Object.fromEntries([helperFile(["A"])]), reaches });
     await settle();
-    expect([order(), document.querySelector(".bb-helper"), document.getElementById("page")!.classList.contains("bb-cols")]).toEqual([["entry", "bb-list", "bb-done"], null, false]);
+    expect([order(), document.querySelector(".bb-helper"), document.getElementById("page")!.classList.contains("bb-cols")]).toEqual([["entry", "bb-list", "bb-adding", "bb-done"], null, false]);
     expect(board.list.mock.calls.some(([given]) => given?.tab === "helpers")).toBe(false);
   }
   open(GUARDED, {}, "zh");
@@ -903,7 +903,7 @@ it("where the board puts one of the parts' modules on the page and not the other
   try {
     open(GUARDED, {}, "zh", 400, 0, { helpers: Object.fromEntries([helperFile(["每天查一次"])]) });
     await settle();
-    expect([order(), document.querySelector(".bb-helper")]).toEqual([["entry", "bb-list", "bb-done"], null]);
+    expect([order(), document.querySelector(".bb-helper")]).toEqual([["entry", "bb-list", "bb-adding", "bb-done"], null]);
   } finally { PARTS.unshift(last); (window as unknown as { cxTaskRow: unknown }).cxTaskRow = kept; }
 });
 
@@ -1386,7 +1386,7 @@ it("where the board's window has no message box, the start is drawn without 开�
     const context = (window as unknown as { cxBoard: { context: Record<string, unknown> } }).cxBoard.context;
     if (draft !== undefined) context["draft"] = draft;
     await settle();
-    expect([document.querySelector(".bb-empty h2")!.textContent, document.querySelectorAll(".bb-empty button").length], String(draft)).toEqual(["还没有守护中的 listing", keys]);
+    expect([document.querySelector(".bb-empty h2")!.textContent, document.querySelectorAll(".bb-empty button:not([hidden])").length], String(draft)).toEqual(["还没有守护中的 listing", keys]);
   }
 });
 

@@ -29,7 +29,38 @@
   .bb-empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: var(--space-8) var(--space-6); text-align: center; }
   .bb-empty > svg { width: var(--space-7); height: var(--space-7); fill: currentColor; color: var(--quiet); }
   .bb-empty > h2 { margin: 0; font-size: var(--size-body); font-weight: var(--weight-strong); }
-  .bb-eg { max-width: 24rem; margin: 0; color: var(--quiet); font-size: var(--size-small); line-height: var(--leading-small); }
+  /* The box the seller says what to guard in: the board's own answer box, 开始 at its right edge; on the empty page and under 添加守护. */
+  .bb-ask { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-3); width: 100%; max-width: 32rem; text-align: start; }
+  .bb-keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
+  .bb-adding { display: flex; flex-direction: column; gap: var(--space-3); }
+  .bb-adding > .bb-ask { max-width: none; }
+  .bb-add { display: inline-flex; align-items: center; gap: var(--space-2); align-self: flex-start; padding: var(--space-2) var(--space-3); margin-inline-start: calc(-1 * var(--space-3)); border: none; border-radius: var(--radius); background: none; color: var(--act); font-size: var(--size-small); line-height: var(--leading-small); cursor: pointer; }
+  .bb-add:hover { background: var(--float-hover); color: var(--act); }
+  .bb-add > svg { width: var(--space-6); height: var(--space-6); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  /* The Inbox's own cards on this page. One answered draws nothing, so its row takes no room. */
+  .bb-asks { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+  .bb-asks > li:has(> cx-board-tasks-card:not([data-state="waits"], [data-state="undo"])) { display: none; }
+  .bb-waits:not(:has(> .bb-asks > li > [data-state="waits"], > .bb-asks > li > [data-state="undo"])) { display: none; }
+  /* The page's own outline, at the size and place of what will come. It breathes only while a record says that somebody works. */
+  .bb-sk { display: block; flex: none; height: 1em; max-width: 100%; border-radius: var(--radius-small); background: var(--line); }
+  .bb-moving .bb-sk { animation: bb-breathe 1.6s linear infinite; animation-delay: var(--bb-at, 0ms); }
+  @keyframes bb-breathe { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .bb-moving .bb-sk { animation: none; } }
+  .bb-sk-figs { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-7); }
+  .bb-sk-figs > div { display: flex; flex-direction: column; gap: var(--space-2); }
+  .bb-sk-figs .bb-sk:first-child { width: 3.5rem; height: calc(var(--size-title) * var(--leading-tight)); }
+  .bb-sk-figs .bb-sk:last-child { width: 5rem; height: var(--size-caption); }
+  .bb-sk-strip { width: 100%; height: var(--space-8); }
+  .bb-sk-figs + .bb-sk-strip { margin-top: var(--space-5); }
+  .bb-sk-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--space-7); }
+  .bb-sk-top > .bb-sk { width: 2.5rem; height: var(--size-small); }
+  .bb-sk-top > .bb-sk:first-child { width: 7.5rem; height: 1em; }
+  .bb-sk-top > .bb-sk.bb-sk-face { width: var(--space-8); height: var(--space-8); border-radius: 50%; }
+  .bb-sk-top:has(> .bb-sk-face) { justify-content: flex-start; }
+  .bb-sk-line { height: var(--size-small); }
+  .bb-card.bb-sk-card { gap: var(--space-3); }
+  .bb-sk-task { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius); }
+  .bb-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* The board sizes a page's frame to the page, so the label under the last card's strip needs room inside it. */
   /* The page no wider than the sheet's, 66rem, centred in a wider frame. */
@@ -149,7 +180,7 @@
   .bb-list > * { margin: 0; }
   /* The helper's card, cx Helpers' own, in the place the sheet gives it: under the board's card; from 63rem a column of 24rem at the
      right, beside the board's card, the listings and 已处理 at the left (the sheet's guard.js and buybox.html). */
-  .bb-helper { min-width: 0; display: flex; flex-direction: column; }
+  .bb-helper { min-width: 0; display: flex; flex-direction: column; gap: var(--space-4); }
   @media (min-width: 63rem) {
     .kit-page.bb-cols { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; grid-template-rows: auto auto 1fr; column-gap: var(--space-6); row-gap: var(--space-5); align-items: start; max-width: 66rem; margin: 0 auto; }
     .bb-cols > * { min-width: 0; }
@@ -157,6 +188,12 @@
     .bb-cols > .bb-list { grid-column: 1; grid-row: 2; }
     .bb-cols > .bb-done { grid-column: 1; grid-row: 3; }
     .bb-cols > .bb-helper { grid-column: 2; grid-row: 1 / span 3; }
+    /* With cards that wait, they take the second row. */
+    .kit-page.bb-cols:has(> .bb-waits) { grid-template-rows: auto auto auto 1fr; }
+    .bb-cols > .bb-waits { grid-column: 1; grid-row: 2; }
+    .bb-cols:has(> .bb-waits) > .bb-list { grid-row: 3; }
+    .bb-cols:has(> .bb-waits) > .bb-done { grid-row: 4; }
+    .bb-cols:has(> .bb-waits) > .bb-helper { grid-row: 1 / span 4; }
   }
 </style>
 </head>
@@ -179,6 +216,11 @@
     gone: () => w("No longer in your store", "已不在店铺中"),                         // Claude QN5gjDP6q3
     firstTitle: () => w("No guarded listings yet", "还没有守护中的 listing"),       // signed, 12-02
     start: () => w("Start", "开始"),                                                  // Claude mOFG3Ky7NA
+    add: () => w("Add guard", "添加守护"),                                            // copy, 2565 (12-24)
+    connect: () => w("Connect my store", "连接店铺"),                                 // copy, 2565 (12-24)
+    handed: () => w("Sent to cx", "已交给 cx"),                                       // main board.handed, heard only
+    working: () => w("cx is working", "cx 正在工作"),                                 // main cx.working, heard only
+    never: (n, other) => w(`Not held on any of the ${n} days on record${other ? ". Another seller holds it now." : ""}`, `有记录的 ${n} 天都未持有${other ? "，目前由其他卖家持有" : ""}`),   // copy, 2565 (12-24)
     example: (words) => w(`For example: ${words}`, `例如：${words}`),                 // Claude 0A8AOh+hu8
     ago: (n) => w(`${n} days ago`, `${n} 天前`),                                      // Claude QE2U/vCRbC
     today: () => w("Today", "今天"),                                                  // main sw.today
@@ -209,10 +251,10 @@
     days: (name, n, mean) => (mean === undefined ? w(`${name}: Buy Box percentage, last ${n} days, no data`, `${name}：最近 ${n} 天的 Buy Box 百分比，暂无数据`)
       : w(`${name}: Buy Box percentage, last ${n} days, ${mean}% on average`, `${name}：最近 ${n} 天的 Buy Box 百分比，平均 ${mean}%`)),
   };
-  // The sentences the seller's presses put in the message box (signed 12-08), and the example under 开始 (the seller's own, 12-02).
+  // What 开始 sends where nothing is typed (signed 12-08), and the example the box shows until something is (2565).
   const SAY = {
     start: () => w("Guard my Buy Box. ", "守住我的 Buy Box。"),
-    rule: () => w("Watch my top 3 sellers in the US so they don't lose the Buy Box, and don't move prices more than 10%", "监控美国站销量前三的产品不要掉 buybox，价格变化不能超过 10%"),
+    rule: () => w("Guard my 3 best sellers in the US, and don't change prices by more than 10%", "守住美国站卖得最好的三个，改价不超过 10%"),
   };
   // The marketplaces' names, as main names a store's (guide.q1); any other is drawn by its identifier.
   // Every marketplace on Amazon's list of Marketplace IDs, its country's code beside it, in the order the page draws them: the US and its
@@ -452,8 +494,58 @@
   }
   /** How long after a load the board refused part of it the page loads again, one timer at a time. */
   const AGAIN_MS = 3000;
-  let againTimer;
-  const readAgain = () => { if (againTimer === undefined) againTimer = setTimeout(() => { againTimer = undefined; void load(); }, AGAIN_MS); };
+  let againTimer, changed = false;
+  /** With cx's computer off nothing is asked by the clock: the board says that files changed when it comes on. Where that word comes before the computer is seen to be on, the page asks once more (`changed`). */
+  const readAgain = (error) => { if (error?.message === "box_not_running" && !changed) return; changed = false; if (againTimer === undefined) againTimer = setTimeout(() => { againTimer = undefined; void load(); }, AGAIN_MS); };
+  // ---- From 开始 to a standing guard: the step the page is at, read from the files that stand and from what the board says of cx ----
+  const HERE = "buy-box", HELPERS = "helpers", TASKS = "background-tasks", AMAZON = "cx-amazon-sp-api";
+  const reached = (tab) => Array.isArray(board.context?.reaches) && board.context.reaches.includes(tab);
+  /** A card of what cx asks as it sets a guard up, by its file's name, as the skill has it; a run of the helper's; and a task's card. */
+  const SETUP = /(?:^|\/)\d{8}-\d{6}-buybox-setup-[a-z0-9-]+\.md$/i, RUN = /^\d{8}-\d{6}-buy-box-subagent-[\w-]+\.md$/, TASK = /^schedule-.+\.md$/;
+  /**
+   * `rules`: the helper's 指令 are written; `tasks`: how many tasks it has; `run`: when its run under way began; `setups`: the cards cx still
+   * asks on; `last`: the newest card the Inbox made of a run on this page's words, one that stopped (`ended`) or cx's answer, with those words.
+   * `known` once they are read.
+   */
+  const G = { known: false, rules: false, tasks: 0, run: undefined, setups: [], last: undefined };
+  let inboxRows = [];
+  /** What this page sent, while it is open: `begun` once the board said that cx is at work on it. */
+  let sent;
+  const heads = new Map();
+  /** Each of a tab's files as last read: its head, and whether words stand under it. */
+  const headsOf = (tab, rows) => Promise.all(rows.map(async ({ file, modified }) => {
+    const key = `${tab}/${file}`;
+    if (heads.get(key)?.modified !== modified) { const raw = await ask(() => board.read({ tab, file })); heads.set(key, { file, modified, head: headOf(raw), written: raw.replace(/^---\r?\n[\s\S]*?\n---[ \t]*/, "").trim() !== "" }); }
+    return heads.get(key);
+  }));
+  const wordsIn = (value) => { try { const all = JSON.parse(value); return Array.isArray(all) ? all.filter((one) => typeof one === "string" && one.trim() !== "") : []; } catch { return []; } };
+  async function readSteps() {
+    const rows = inboxOn() ? inboxRows : [], none = S.listings.length === 0, newest = (some) => some.sort((a, b) => (a.file < b.file ? 1 : -1));
+    G.setups = (await headsOf(INBOX, newest(rows.filter((row) => SETUP.test(row.file))))).filter(({ head }) => !DONE.has(head.done)).map(({ file }) => file);
+    // A guard that stands, and nothing sent from here: its files alone say it all.
+    if (sent === undefined && !ours() && S.listings.some((L) => L.checks.length > 1)) { G.run = undefined; G.known = true; return; }
+    const [tasks, helpers] = await Promise.all([TASKS, HELPERS].map(async (tab) => (reached(tab) ? ask(() => board.list({ tab })) : [])));
+    G.tasks = (await headsOf(TASKS, tasks.filter((row) => TASK.test(row.file)))).filter(({ head }) => head.runner === HERE).length;
+    G.rules = (await headsOf(HELPERS, helpers.filter((row) => row.file === `agent-${HERE}.md`))).some((one) => one.written);
+    G.run = (await headsOf(HELPERS, newest(helpers.filter((row) => RUN.test(row.file))).slice(0, 1))).filter(({ head }) => head.state === "working" || head.state === "waiting").map(({ head }) => Date.parse(head.at))[0];
+    if (none || sent !== undefined) {
+      const said = (await headsOf(INBOX, newest(rows.filter((row) => /\.md$/i.test(row.file) && !CARD.test(row.file) && !SETUP.test(row.file))).slice(0, 8))).map(({ file, head }) => ({ file, words: wordsIn(head.asked).at(-1)?.trim(), sent: wordsIn(head.sent), ended: head.ended !== undefined, done: DONE.has(head.done) }));
+      // `sent` holds the words as they went, with the board they came from. Sent again from the Inbox they carry its name, and are known by being the same.
+      const own = said.find((one) => one.sent.some((words) => words.includes(`<board from="${HERE}"`)));
+      G.last = own && said.find((one) => one.words === own.words);
+    }
+    G.known = true;
+  }
+  /** Whether cx is at work on words from this page, on an answer to a card of the setup, or on a stopped run's words sent again from the Inbox. */
+  const ours = () => (board.context?.work ?? []).some((one) => one.tab === HERE || (one.tab === INBOX && (one.card === undefined ? G.last?.ended === true && G.last.done : SETUP.test(one.card))));
+  /** Whether what was sent from this box is still out: until cx has rested from it, or a card of a run since says how it went. */
+  const pending = (where) => sent?.where === where && !(sent.begun && !ours()) && !(G.last !== undefined && +timeOf(G.last.file.split("/").at(-1)) >= sent.at);
+  /** The card of a run on this page's words that stopped and still waits. */
+  const stopped = () => (G.last?.ended && !G.last.done && !ours() && !pending("first") ? G.last.file : undefined);
+  /** Whether anything of a guard is on its way or stands, with no result yet. A board that does not say what cx works on names no `connected` either: there the 指令 alone say it. */
+  const begun = () => ours() || pending("first") || G.run !== undefined || G.tasks > 0 || G.setups.length > 0 || stopped() !== undefined || (G.rules && board.context?.connected === undefined);
+  /** Whether all there is comes from the helper's run under way, a guard's first: its results and the card of a lost Buy Box are drawn together, as it ends. */
+  const firstRun = () => { const from = Math.floor(G.run / 1000) * 1000; return G.run !== undefined && [...S.listings, ...S.others].every((L) => [...L.checks, ...L.problems].every((one) => +one.at >= from)); };
   // One load at a time, each drawn as it ends; a notice that comes during one loads once more after it.
   let loading = null, again = false, readAll = false;
   function load(whole = false) {
@@ -466,7 +558,7 @@
         const every = readAll;
         readAll = false;
         let rows;
-        try { rows = await ask(() => board.list()); } catch { readAgain(); continue; }
+        try { rows = await ask(() => board.list()); } catch (error) { readAgain(error); continue; }
         rows = rows.filter((row) => DAY.test(row.file) || MONTH.test(row.file) || isOlder(row.file));
         listed = new Map(rows.map((row) => [row.file, row.modified]));
         for (const file of [...kept.keys()]) if (!listed.has(file)) kept.delete(file);
@@ -474,18 +566,18 @@
         dayAsked.clear();
         dayFiles = new Map();
         for (const { file } of rows) { const date = (DAY.exec(file) ?? OLDER_DAY.exec(file))?.[1]; if (date !== undefined) dayFiles.set(date, [...(dayFiles.get(date) ?? []), file]); }
-        let refused = false;
+        let refused;
         let taken = 0, drawAt = 8;
         const took = () => { taken += 1; if (taken === drawAt) { drawAt *= 2; drawNow(); } };
-        const take = (file) => (!every && fresh(file) ? Promise.resolve() : keepFile(file).then(took, () => { refused = true; }));
+        const take = (file) => (!every && fresh(file) ? Promise.resolve() : keepFile(file).then(took, (error) => { refused = error; }));
         // The problems' cards, the newest first: the Inbox is listed once a load, and a card read again only where that list says it changed.
         const readCards = async () => {
           if (!inboxOn()) return;
-          try { inbox = new Map((await ask(() => board.list({ tab: INBOX }))).filter((row) => CARD.test(row.file)).map((row) => [row.file, row.modified])); behind = true; } catch { refused = true; return; }
+          try { inboxRows = await ask(() => board.list({ tab: INBOX })); inbox = new Map(inboxRows.filter((row) => CARD.test(row.file)).map((row) => [row.file, row.modified])); behind = true; } catch (error) { refused = error; return; }
           for (const file of [...cards.keys()]) if (!inbox.has(file)) cards.delete(file);
           await Promise.all([...inbox].sort(([a], [b]) => (a < b ? 1 : -1)).map(async ([file, modified]) => {
             if (!every && cards.get(file)?.modified === modified) return;
-            try { cards.set(file, { modified, head: headOf(await ask(() => board.read({ tab: INBOX, file }))) }); behind = true; took(); } catch { refused = true; }
+            try { cards.set(file, { modified, head: headOf(await ask(() => board.read({ tab: INBOX, file }))) }); behind = true; took(); } catch (error) { refused = error; }
           }));
         };
         // The strips' months, today, and the two newest days, whose checks name every listing guarded now.
@@ -498,7 +590,8 @@
         assemble();
         const past = new Set(S.listings.flatMap((L) => days.filter(({ key }) => !L.shares.has(key)).flatMap(({ dates }) => dates)));
         await Promise.all([reading, ...[...past].sort().reverse().flatMap((date) => dayFiles.get(date) ?? []).filter((file) => !needed.includes(file)).map(take)]);
-        if (refused) readAgain(); else { clearTimeout(againTimer); againTimer = undefined; }
+        try { await readSteps(); } catch (error) { refused = error; }
+        if (refused) readAgain(refused); else { clearTimeout(againTimer); againTimer = undefined; changed = false; }
         drawNow();
         page.dataset.loads = String(++loads);
       } while (again); } finally { loading = null; }
@@ -835,7 +928,7 @@
     const quote = labelled(h("button", { type: "button", class: "bb-icon bb-key", "aria-label": W.named(W.quote(), titled),
       onclick: () => void board.quote?.({ text: [L.name, L.asin, marketName(L.market)].filter((one, k, all) => all.indexOf(one) === k).join(dot), title: titled })?.catch?.(() => {}) }, icon(...QUOTE)), W.quote());
     if (opts.total) card.append(track, tip);
-    else card.append(...[h("div", { class: "bb-top" }, title, h("div", { class: "bb-end" }, dayTag, pct, quote)), L.gone ? h("p", { class: "bb-line" }, W.gone()) : undefined, h("div", { class: "bb-days" }, track), tip].filter(Boolean));
+    else card.append(...[h("div", { class: "bb-top" }, title, h("div", { class: "bb-end" }, dayTag, pct, quote)), L.gone ? h("p", { class: "bb-line" }, W.gone()) : neverHeld(L), h("div", { class: "bb-days" }, track), tip].filter(Boolean));
     const spanNow = () => opts.span?.() ?? spanOf(track.clientWidth);
     // The rows of one list are one width: it is read once, before any of them draws, so a page of rows lays out once, not once a row.
     self.measure = (shared) => { span = opts.span?.() ?? spanOf(shared.width ??= track.clientWidth); };
@@ -907,27 +1000,113 @@
   // card follows the board's card. A key in the card keeps the keyboard when the frame's width moves it.
   const wide = matchMedia("(min-width: 63rem)");
   /** The page's blocks in this order, the card's element left where it stands unless its column moves it, so a redraw keeps what is in it. */
-  function arrange(order) {
-    const kept = rail.contains(document.activeElement) ? document.activeElement : null;
-    for (const one of [...page.children]) if (!order.includes(one)) one.remove();
+  function arrange(order, into = page) {
+    const kept = into.contains(document.activeElement) ? document.activeElement : null;
+    for (const one of [...into.children]) if (!order.includes(one)) one.remove();
     let before = null;
     for (const one of order) {
-      const next = before === null ? page.firstChild : before.nextSibling;
-      if (next !== one) page.insertBefore(one, next);
+      const next = before === null ? into.firstChild : before.nextSibling;
+      if (next !== one) into.insertBefore(one, next);
       before = one;
     }
-    if (kept !== null && document.activeElement !== kept) kept.focus({ preventScroll: true });
+    if (kept?.isConnected && document.activeElement !== kept) kept.focus({ preventScroll: true });
   }
+  /** What stands under the helper's card: its outline, or 添加守护. Where the page draws no helper's card, under the listings. */
+  const under = h("div", { class: "bb-adding" });
+  if (helped) rail.append(under);
+  const boxes = new Map();
+  /** Whether the box under 添加守护 is open, and whose words each box was last given back. */
+  let adding = false;
+  /**
+   * The box the seller says it in, one element for as long as the page lives: on the empty page (`first`) and under 添加守护 (`add`). 开始 sends
+   * the words, or the signed sentence where none are typed, and the board stays open. Words put in the chat's box, not sent, stay here too.
+   */
+  function boxOf(where, back) {
+    const one = boxes.get(where) ?? {};
+    if (one.el === undefined) {
+      boxes.set(where, one);
+      one.field = h("textarea", { rows: "2", "aria-labelledby": where === "first" ? "bb-first" : "bb-add" });
+      one.connect = h("button", { type: "button", onclick: () => void board.settings(AMAZON).catch(() => {}) });
+      one.go = h("button", { type: "button", class: "primary", onclick: async () => {
+        const words = one.field.value.trim() || SAY.start().trim();
+        let answer;
+        one.go.disabled = true;
+        try { answer = await board.send(words, { stay: true }); } catch { answer = undefined; }
+        one.go.disabled = false;
+        if (answer !== "sent") return;
+        sent = { where, words, tasks: G.tasks, at: Math.floor(Date.now() / 1000) * 1000, begun: ours() };
+        one.field.value = ""; adding = false;
+        drawNow();
+      } });
+      one.el = h("div", { class: "bb-ask" }, h("div", { class: "cx-box" }, one.field), h("div", { class: "bb-keys" }, one.connect, one.go));
+    }
+    // cx rests and no guard came of it: the seller's words are back, once, where nothing else is typed.
+    if (back !== undefined && one.back !== back.of) { one.back = back.of; if (one.field.value === "") one.field.value = back.words ?? ""; }
+    one.field.placeholder = W.example(SAY.rule()); one.go.textContent = W.start(); one.connect.textContent = W.connect();
+    // Only a board that says the store is not connected draws the way there; it goes by itself once one is.
+    one.connect.hidden = where !== "first" || board.context?.connected?.[AMAZON] !== false || typeof board.settings !== "function";
+    return one.el;
+  }
+  let first;
   function empty() {
     const cart = icon(...CART); cart.setAttribute("fill", "currentColor");
-    return h("div", { class: "bb-empty" }, cart, h("h2", {}, W.firstTitle()),
-      // Where the board's window has no message box to put the sentence in, 开始 would do nothing, so it is not drawn.
-      board?.context?.draft === false ? null : h("button", { type: "button", class: "primary", onclick: () => void board.draft(SAY.start()).catch(() => {}) }, W.start()),
-      h("p", { class: "bb-eg" }, W.example(SAY.rule())));
+    first ??= h("div", { class: "bb-empty" }, cart, h("h2", { id: "bb-first" }));
+    first.querySelector("h2").textContent = W.firstTitle();
+    // Where the board's window has no message box to send from, 开始 would do nothing, so the box is not drawn.
+    const box = board?.context?.draft === false ? undefined : boxOf("first", sent?.where === "first" ? { of: sent, words: sent.words } : G.last && { of: G.last.file, words: G.last.words });
+    if (box !== undefined && box.parentNode !== first) first.append(box);
+    return first;
   }
 
-  // ---- Stores: one connected Amazon account each, as a line names it; a listing whose lines name none stands under no store ----
-  const storeOf = (L) => L.store;
+  // The Inbox's own cards, by its part: what cx asks as it sets a guard up, a run that stopped, and a listing's problem still open.
+  const ASKS = "cx-board-tasks-card", carded = () => customElements.get(ASKS) !== undefined && inboxOn();
+  const asks = h("ul", { class: "bb-asks" }), waits = h("section", { class: "bb-waits", "aria-label": W.todo() }, asks), asked = new Map();
+  /** The section with these files' cards, the first few until the rest are asked for; none where there is none. One dismissed stays in its place while its 撤销 stands. */
+  function asksOf(files) {
+    if (!carded()) return undefined;
+    const all = opened.has("asks"), order = all ? [...files] : files.slice(0, SHOWN);
+    for (const [n, [file, row]] of [...asked].entries()) if (!order.includes(file)) { if (!files.includes(file) && row.firstChild.dataset.state === "undo") order.splice(n, 0, file); else asked.delete(file); }
+    const rows = order.map((file) => [file, asked.get(file) ?? h("li", { "data-card": file }, h(ASKS, { tab: INBOX, file, as: "card" }))]);
+    asked.clear();
+    for (const [file, row] of rows) asked.set(file, row);
+    const more = files.length > SHOWN ? [h("li", {}, h("button", { type: "button", class: "bb-prob bb-more", onclick: () => { if (all) opened.delete("asks"); else opened.add("asks"); draw(); asks.querySelector(".bb-more").focus({ preventScroll: true }); } }, h("span", { class: "bb-line-words" }, all ? W.less() : W.more(files.length - SHOWN))))] : [];
+    arrange([...rows.map(([, row]) => row), ...more], asks);
+    return rows.length > 0 ? waits : undefined;
+  }
+
+  // The outline: it stands where the page will, and breathes in step while cx works on this page's words or the helper runs, never while the seller is waited for.
+  const sk = (cls) => h("span", { class: `bb-sk${cls ? ` ${cls}` : ""}` });
+  const outline = (el, still) => { el.classList.toggle("bb-moving", !still && (ours() || G.run !== undefined)); el.style.setProperty("--bb-at", `${-(Math.round(performance.now()) % 1600)}ms`); el.setAttribute("aria-hidden", "true"); return el; };
+  const skTask = () => h("div", { class: "bb-sk-task" }, sk("bb-sk-line"), sk("bb-sk-line"));
+  const heard = (still) => h("p", { class: "bb-unseen", role: "status" }, !still && (ours() || G.run !== undefined) ? W.working() : W.handed());
+  /** From the press until a first result: what has a file is real, what has none is outlined in its place. */
+  function grow() {
+    const stop = stopped(), files = stop === undefined ? G.setups : [...G.setups, stop], still = files.length > 0;
+    const sum = h("section", { class: "entry bb-sum", "aria-label": "Buy Box" }, still ? undefined : heard(false), outline(h("div", {}, h("div", { class: "bb-sk-figs" }, ...[0, 1, 2].map(() => h("div", {}, sk(), sk()))), sk("bb-sk-strip")), still));
+    const list = h("ul", { class: "bb-rows bb-list" }, ...[0, 1, 2].map(() => h("li", {}, outline(h("div", { class: "bb-card bb-sk-card" }, h("div", { class: "bb-sk-top" }, sk(), sk()), sk("bb-sk-strip")), still))));
+    if (helped) {
+      rail.firstChild.hidden = !G.rules;
+      under.replaceChildren(...(G.tasks > 0 ? [] : [outline(G.rules ? skTask() : h("div", { class: "bb-card bb-sk-card" }, h("div", { class: "bb-sk-top" }, sk("bb-sk-face"), sk()), sk("bb-sk-line"), skTask()), still)]));
+    }
+    page.classList.add("bb-room"); page.classList.toggle("bb-cols", helped);
+    arrange([sum, helped && !wide.matches ? rail : undefined, asksOf(files), list, helped && wide.matches ? rail : undefined].filter(Boolean));
+  }
+  /** 添加守护 beside a guard that stands: the box it opens, and after its 开始 the outline of the new task until that task stands. */
+  function drawAdd() {
+    if (helped) rail.firstChild.hidden = false;
+    if (sent?.where === "add" && G.tasks > sent.tasks) sent = undefined;
+    const still = G.setups.length > 0, out = sent === undefined ? ours() : pending("add");
+    const back = sent?.where === "add" && !out && !still ? { of: sent, words: sent.words } : undefined;
+    if (back !== undefined && boxes.get("add")?.back !== sent) adding = true;
+    const key = h("button", { type: "button", class: "bb-add", id: "bb-add", "aria-expanded": String(adding), onclick: () => { adding = !adding; drawAdd(); (adding ? boxes.get("add").field : under.firstChild).focus(); } }, icon("M12 5.5v13", "M5.5 12h13"), W.add());
+    const had = under.contains(document.activeElement) && document.activeElement.id === "bb-add";
+    arrange(board.context?.draft === false ? [] : [key, ...(adding ? [boxOf("add", back)] : out ? [heard(still), outline(skTask(), still)] : [])], under);
+    if (had) key.focus({ preventScroll: true });
+  }
+
+  // ---- Stores: one connected Amazon account each, as a line names it; a listing whose lines name none stands under no store.
+  // A store that sells in several marketplaces has a fold for each ----
+  const storeOf = (L) => (L.store === undefined ? undefined : `${L.store}~${L.market}`);
   const marketsOf = (listings) => [...new Set(listings.map((one) => one.market))];
   const byMarket = (a, b) => { const rank = (id) => { const k = MARKETS.findIndex(([key]) => key === id); return k < 0 ? MARKETS.length : k; }; return rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0); };
   /** A store's name: Amazon's name in each of its marketplaces, side by side where they differ; where no line gives one, its marketplaces'. */
@@ -937,6 +1116,13 @@
     return (amazon.length > 0 ? amazon : markets.map(marketName)).join(w(", ", "、"));
   };
   const openOf = (L) => (L.gone ? [] : L.problems.filter((one) => one.done === undefined));
+  /** A listing held on none of its days on record, Amazon's and the guard's own each counted once: how many, and whether another seller holds it at the last check. One day alone says nothing. */
+  function neverHeld(L) {
+    const days = new Map([...L.shares].map(([key, share]) => [key, share > 0]));
+    for (const one of L.checks) if (typeof one.won === "boolean") days.set(keyOf(one.at), days.get(keyOf(one.at)) === true || one.won);
+    const last = L.checks.at(-1);
+    return days.size < 2 || [...days.values()].includes(true) ? undefined : h("p", { class: "bb-line" }, W.never(days.size, last?.won === false && last.by !== undefined));
+  }
   const worstOf = (listings) => dayKind(listings.flatMap(openOf));
   const urgencyOf = (listings) => Math.max(...listings.flatMap(openOf).map((one) => one.urgency));
   const waitsFirst = (listings) => [...listings.filter((one) => S.waits.has(one.file)), ...listings.filter((one) => !S.waits.has(one.file))];
@@ -1000,7 +1186,10 @@
     current?.hide(false);
     current = undefined;
     if (!S.loaded) { page.replaceChildren(); return; }
-    if (S.listings.length === 0 && S.others.length === 0) { page.classList.remove("bb-room", "bb-cols"); page.replaceChildren(empty()); return; }
+    const none = S.listings.length === 0 && S.others.length === 0;
+    if (none && !G.known) { page.replaceChildren(); return; }
+    if (none ? begun() : firstRun()) { grow(); return; }
+    if (none) { page.classList.remove("bb-room", "bb-cols"); arrange([empty()]); return; }
     const every = [...S.listings, ...S.others];
     // A card opened in place stands as the Inbox has it now; one the Inbox no longer has, or an Inbox that is off, closes it to its listing.
     let closed;
@@ -1016,8 +1205,9 @@
     const many = keys.length >= 2;
     const nameOf = new Map(keys.map((key) => [key, storeName(all.filter((one) => storeOf(one) === key))]));
     // Two stores whose names read the same (one brand in two regions): each adds the marketplaces of its own listings, as its cards name them.
+    // So does each fold of a store that has several, unless the marketplace is all its name.
     const plain = new Map(nameOf);
-    for (const key of keys) if (keys.some((other) => other !== key && plain.get(other) === plain.get(key)))
+    for (const key of keys) if (keys.some((other) => other !== key && plain.get(other) === plain.get(key)) || (keys.some((other) => other !== key && other.split("~")[0] === key.split("~")[0]) && plain.get(key) !== marketName(key.split("~")[1])))
       nameOf.set(key, `${nameOf.get(key)}${dot}${marketsOf(all.filter((one) => storeOf(one) === key)).sort(byMarket).map(marketName).join(w(", ", "、"))}`);
     const apart = (L) => marketsOf(all.filter((one) => (many ? storeOf(one) === storeOf(L) : true))).length > 1;
     const whereOf = (L) => [many && storeOf(L) !== undefined ? nameOf.get(storeOf(L)) : undefined, apart(L) || (many && storeOf(L) === undefined) ? marketName(L.market) : undefined].filter(Boolean).join(dot) || undefined;
@@ -1036,9 +1226,9 @@
     } });
     made.push(total);
     const sum = h("section", { class: "entry bb-sum", "aria-label": "Buy Box" },
-      h("dl", { class: "bp-figures" }, figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole && all.length > 0 ? String(all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.said ? String(openOnes.length) : "—"))),
+      h("dl", { class: "bp-figures" }, figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole && all.length > 0 ? String(all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.said ? String(openOnes.length + G.setups.length) : "—"))),
       total.card,
-      openOnes.length ? rowsInPlace(openOnes, ({ problem, L }) => line(problem, whereOf(L)), "sum") : undefined);
+      openOnes.length && !carded() ? rowsInPlace(openOnes, ({ problem, L }) => line(problem, whereOf(L)), "sum") : undefined);
 
     // The listings: past one store, each store's under its head, folded; a file not yet under a store under its marketplace's name.
     const cards = (listings, where, box) => { box.replaceChildren(...waitsFirst([...listings].sort((a, b) => byMarket(a.market, b.market))).map((one) => { const c = cardOf(one, where(one)); made.push(c); return h("li", {}, c.card); })); };
@@ -1051,7 +1241,8 @@
       parts.push(box);
     } else {
       const stores = keys.map((key) => ({ key, name: nameOf.get(key), listings: all.filter((one) => storeOf(one) === key) }))
-        .sort((a, b) => a.name.localeCompare(b.name));
+        // Trouble first: an unhurried card is still before none.
+        .sort((a, b) => Math.max(0, urgencyOf(b.listings)) - Math.max(0, urgencyOf(a.listings)) || a.name.localeCompare(b.name));
       storeKeys = stores.map((store) => store.key);
       const section = h("section", { class: "bb-stores", "aria-label": W.stores() });
       for (const [k, store] of stores.entries()) {
@@ -1094,7 +1285,8 @@
 
     const list = h("div", { class: "bb-list" }, ...parts);
     page.classList.toggle("bb-cols", helped);
-    arrange([sum, helped && !wide.matches ? rail : undefined, list, handled, helped && wide.matches ? rail : undefined].filter(Boolean));
+    drawAdd();
+    arrange([sum, helped && !wide.matches ? rail : undefined, asksOf([...G.setups, ...openOnes.map(({ problem }) => problem.file)]), list, helped ? undefined : under, handled, helped && wide.matches ? rail : undefined].filter(Boolean));
     const shared = {};
     for (const one of made) one.measure(shared);
     for (const one of made) one.start();
@@ -1106,9 +1298,17 @@
       at?.scrollIntoView({ block: "nearest" });
     }
   }
-  board.on("files", () => void load());
+  board.on("files", () => { changed = true; void load(); });
   // The context names the tabs the page reaches: with the Inbox gone from them no problem is said, and with it back its cards are read.
-  board.on("context", () => { if (loads > 0) drawNow(); if (inboxOn() && !S.said) void load(); });
+  // As cx comes to rest from this page's words, what it left is read.
+  let busy = false;
+  board.on("context", () => {
+    const was = busy;
+    busy = ours();
+    if (busy && sent !== undefined) sent.begun = true;
+    if (loads > 0) drawNow();
+    if ((inboxOn() && !S.said) || (was && !busy)) void load();
+  });
   wide.addEventListener("change", () => { if (S.loaded) draw(); });
   void load();
 })();

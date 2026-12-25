@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- With no guard yet, the page has a box to say what to guard in. 「开始」 / Start sends it and the board stays open; it put a sentence in the chat's box. 「连接店铺」 / Connect my store beside it opens Amazon SP-API's settings, where the board says that the store is not connected.
+- From 开始 on, the page shows its own outline where the listings and the helper's card will stand, and each part takes its place as it comes. The outline moves only while cx or the helper is at work. The page said 「还没有守护中的 listing」 / No guarded listings yet until the first result.
+- What cx asks as it sets a guard up, a run that stopped, and the open problems stand on the page as the Inbox's own cards, and are answered there. With an Inbox that hands out no card for other pages, the open problems are rows as before.
+- Where cx only answered in the chat, or a stopped run's card is put away, the box is back with the seller's words.
+- 「添加守护」 / Add guard, under the helper's card, opens the same box beside a guard that stands.
+- A store that sells in several marketplaces has a fold for each, those with trouble first. They stood in one.
+- A listing not held on any of its days on record says so, with the number of days: 「有记录的 3 天都未持有，目前由其他卖家持有」 / "Not held on any of the 3 days on record. Another seller holds it now."
+- With cx's computer off, the page no longer asks for its files every three seconds. It reads them again once the board says that files changed, which it does when the computer comes on.
+- Amazon SP-API is named as optional: with Keepa alone cx can still see who holds the Buy Box.
 - The ✓ beside a listing, and the ✓ and 「正常」 / "Operational" at a store's head, are drawn only while the Buy Box is held at the latest check. A listing whose card was dismissed or done had them with the Buy Box still at somebody else.
 - A listing that could not be checked is news once, and again when the reason changes or a check in between had an answer. Before, each check that failed was news, so a seller with no store connected could get a new card at every check.
 
