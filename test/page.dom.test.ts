@@ -1362,7 +1362,7 @@ it("a past day's older file is asked for only when that day is opened, where eve
 });
 
 it("the skill's own example lines and card name are what the page reads: a listing lost to who holds it, and its day's share", async () => {
-  const said = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8"), [check, share] = [...said.matchAll(/^ {2}(\{.*\})$/gm)].map((one) => JSON.parse(one[1]!) as Record<string, unknown>);
+  const said = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8"), [check, share] = [...said.matchAll(/^ {2}(\{.*\})$/gm)].map((one) => JSON.parse(one[1]!) as Record<string, unknown>).filter((one) => "marketplace" in one);
   const today = { ...check, at: checkKey(atMinute(0, 0, 1)) }, yesterday = { ...share, day: dateKey(day(1)) };
   const { board } = open({ files: { [`${today.at.slice(0, 10)}.jsonl`]: `${JSON.stringify(today)}\n`, [`shares/${yesterday.day.slice(0, 7)}.jsonl`]: `${JSON.stringify(yesterday)}\n` }, cards: {} });
   await loadsEnded(board.list);
