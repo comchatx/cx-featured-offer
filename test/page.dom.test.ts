@@ -1644,3 +1644,16 @@ it("a line of a marketplace that is not on Amazon's list stands on the page, sai
   expect(cards()).toHaveLength(1);
   expect(document.querySelector(".bb-where")!.textContent).toBe("未知站点 · A1F83G8C2ARUIP");
 });
+
+it("a source asked again that has not looked since: its line, written again in the next days' files with the same `looked`, changes nothing of what is drawn, and those days stay no data", async () => {
+  const drawn = async (listed: Listed[]): Promise<string> => { const page = open(boardOf(listed), {}, "zh"); await loadsEnded(page.board.list); return document.body.innerHTML; };
+  const held = { looked: utcOf(day(3, 6)), won: true, by: "A2SELLER00001", since: utcOf(day(9, 6)) }, lost = { looked: utcOf(day(3, 8)), won: false, by: "A3OTHER000001" };
+  const again = (more: object): Listed[] => [2, 1, 0].map((n) => found(n, "B000000001", more));
+  // With `since`; with none, on a day of two looks that differ; and folded under checks of the guard's own.
+  const own = listing("B000000001", US, { checks: [[day(1, 9), true, "A2SELLER00001"], [day(0, 0), true, "A2SELLER00001"]] });
+  for (const before of [[found(3, "B000000001", held)], [found(3, "B000000001", { ...held, since: undefined }), found(3, "B000000001", lost)], [own, found(3, "B000000001", held)]]) {
+    const once = await drawn(before), last = before.length === 2 && before[0] !== own ? lost : held;
+    expect(await drawn([...before, ...again(last)])).toBe(once);
+    if (before[0] !== own) expect(values(cards()[0]!).reverse().slice(0, 3)).toEqual(["none", "none", "none"]);
+  }
+});

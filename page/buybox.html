@@ -925,7 +925,7 @@
         const from = new Date(d).setHours(0, 0, 0, 0), to = new Date(d).setHours(24, 0, 0, 0);
         const cuts = [...new Set([from, to, ...all.flatMap((one) => [one.from, one.looked]).filter((t) => t > from && t < to)])].sort((a, b) => a - b);
         // Between two moments the holder is the latest turn's that speaks of all the time between; a look with no time before it counts as a moment.
-        const parts = [...cuts.slice(1).map((end, n) => [end - cuts[n], all.findLast((one) => one.from <= cuts[n] && one.looked >= end)]), ...all.filter((one) => one.from === one.looked && one.from >= from && one.from < to).map((one) => [1, one])].filter(([, one]) => typeof one?.won === "boolean");
+        const parts = [...cuts.slice(1).map((end, n) => [end - cuts[n], all.findLast((one) => one.from <= cuts[n] && one.looked >= end)]), ...all.filter((one, n) => one.from === one.looked && one.from >= from && one.from < to && !all.slice(0, n).some((was) => was.looked === one.looked && was.won === one.won && was.by === one.by)).map((one) => [1, one])].filter(([, one]) => typeof one?.won === "boolean");
         const sum = (some) => some.reduce((n, [ms]) => n + ms, 0), seen = sum(parts);
         if (seen === 0) return { v: null, problems: [], unsaid: true, head: `${md(d)}${unreadOn(d).length > 0 ? "" : `${dot}${W.noData()}`}` };
         const held = parts.map(([, one]) => one).sort((a, b) => a.from - b.from), turns = [...new Set(held.filter((one) => one.from >= from).map((one) => say(one, d)))];

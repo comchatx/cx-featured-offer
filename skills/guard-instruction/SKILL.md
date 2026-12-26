@@ -21,7 +21,7 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 
 ## A problem
 
-- A problem is a card in the seller's Inbox, in the `cx-board-tasks` skill's form, named `<YYYYMMDD-HHMMSS>-buybox-<marketplace>-<asin>.md`, the time in UTC: the Buy Box page finds the listing by that name. Its head has `from: "@comchatx/cx-featured-offer"` and, where the seller has several stores, `store`.
+- A problem is a card in the seller's Inbox, in the `cx-board-tasks` skill's form, named `<YYYYMMDD-HHMMSS>-buybox-<marketplace id>-<asin>.md`, the time in UTC: the Buy Box page finds the listing by that name. Its head has `from: "@comchatx/cx-featured-offer"` and, where the seller has several stores, `store`.
 - The card alone says the problem's title, how urgent it is and whether it is done.
 - `did` in its head, with `done: read` and `doneAt`, the time it was settled, is what you changed that brought the Buy Box back, in the seller's language. A card done with no `did` is the seller's.
 - A new loss, a Buy Box that came back and a listing that could not be checked are news to the seller. A listing that could not be checked for the same reason as at the check before is not. A check with no news leaves no card and no message.
@@ -38,7 +38,7 @@ These files are the guard's own record, and each check adds its lines, also one 
 
   {"at":"2026-12-22T08:17:00Z","marketplace":"ATVPDKIKX0DER","asin":"B000000000","source":"<its name>","looked":"2026-12-22T03:00:00Z","won":false,"by":"<who holds the Buy Box, the seller id or name it gives>","since":"2026-12-19T03:00:00Z"}
 
-  `looked` is when that source last looked, and `since` from when on its record has this holder. Where it has not looked since its last line, there is nothing new to write.
+  `looked` is when that source last looked, and `since` from when on its record has this holder.
 - A line without `source` is one check of the guard's own. What Keepa says of a past time is Keepa's record, kept and shown under its name.
 - `at` is when Amazon answered: `fetched_at` in the `.ask.json` beside the reply the line was read from.
 - `cx raw` saves a reply only when one came, and an error reply is saved too. After a call with no answer, the newest saved reply is an earlier check's; the call's exit code is then not 0.
