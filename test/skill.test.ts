@@ -45,7 +45,7 @@ it("a guard is a scheduled task whose first line names the helper; a problem is 
   says("A floor set against a price, \"5% below today's price\", is reckoned once for each listing: when the seller says it, or on the day they allow price changes if that is later; for a listing that joins later, at the check that begins with it. The figure is written as Amazon's minimum price, read back and told to the seller, and from then on it is the floor. Until it stands there, the listing's price stays.");
   says("Where a listing of such a floor has lines of an earlier check in `buy-box/` and no minimum price at Amazon now, or cannot have one, there is no figure and none is reckoned anew: its price stays, and the seller hears why.");
   says("A guard is a scheduled task whose first line is `helper: buy-box`;");
-  says("named `<YYYYMMDD-HHMMSS>-buybox-<marketplace>-<asin>.md`, the time in UTC");
+  says("named `<YYYYMMDD-HHMMSS>-buybox-<marketplace id>-<asin>.md`, the time in UTC");
   says("The card alone says the problem's title, how urgent it is and whether it is done.");
   says("`did` in its head, with `done: read` and `doneAt`, the time it was settled, is what you changed that brought the Buy Box back");
   says("A card done with no `did` is the seller's.");
@@ -55,7 +55,9 @@ it("a guard is a scheduled task whose first line names the helper; a problem is 
 it("the files are the guard's own record, to which each check adds its lines, one that found nothing changed too; the older files are named as what they hold", () => {
   says("These files are the guard's own record, and each check adds its lines, also one that found nothing changed.");
   says("Each listing's line is written by itself as soon as Amazon has answered for it, before its cause, any change or the minimum price, and a loss is told then; the lines of one check need not come together. The day's file holds the earlier checks of the day too, each with its own answer.");
-  says("A line is one check of the guard's own. What Keepa says of a past time is Keepa's record, kept and shown under its name.");
+  // With no store connected a source's line is all a check can write of a listing: none with `failed` beside it.
+  says("It has its line in `buy-box/` too, under that source's name, and that is the listing's line for this check.");
+  says("A line without `source` is one check of the guard's own. What Keepa says of a past time is Keepa's record, kept and shown under its name.");
   says("The page shows up to 90 days. After each check the guard's own program fetches the ones it still lacks and writes their lines in `shares/`; a check does neither. Amazon has each day's share for two years back, in a report for each day and marketplace, and takes three requests for them in five minutes.");
   says("The `.json` files in `buy-box/` and `buy-box/checks/` hold the days before this form, and what was done about problems settled then. The page reads them too.");
   expect(flat).not.toMatch(/\.mjs|\bnode\b/);

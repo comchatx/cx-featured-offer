@@ -1362,7 +1362,7 @@ it("a past day's older file is asked for only when that day is opened, where eve
 });
 
 it("the skill's own example lines and card name are what the page reads: a listing lost to who holds it, and its day's share", async () => {
-  const said = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8"), [check, share] = [...said.matchAll(/^ {2}(\{.*\})$/gm)].map((one) => JSON.parse(one[1]!) as Record<string, unknown>);
+  const said = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8"), [check, other, share] = [...said.matchAll(/^ {2}(\{.*\})$/gm)].map((one) => JSON.parse(one[1]!) as Record<string, unknown>);
   const today = { ...check, at: checkKey(atMinute(0, 0, 1)) }, yesterday = { ...share, day: dateKey(day(1)) };
   const { board } = open({ files: { [`${today.at.slice(0, 10)}.jsonl`]: `${JSON.stringify(today)}\n`, [`shares/${yesterday.day.slice(0, 7)}.jsonl`]: `${JSON.stringify(yesterday)}\n` }, cards: {} });
   await loadsEnded(board.list);
@@ -1370,6 +1370,10 @@ it("the skill's own example lines and card name are what the page reads: a listi
   blocks(cards()[0]!).at(-1)!.click();
   await settle();
   expect(blocks(cards()[0]!)[0]!.getAttribute("aria-label")).toBe(`00:00 · ${String(check!["by"])}`);
+  // Another source's line, as the skill writes it, is that source's.
+  const theirs = open({ files: { [`${today.at.slice(0, 10)}.jsonl`]: `${JSON.stringify({ ...other, looked: today.at })}\n` }, cards: {} });
+  await loadsEnded(theirs.board.list);
+  expect(document.querySelector(".bb-src-head")!.textContent).toMatch(/^<its name><who holds the Buy Box, the seller id or name it gives> since .+Updated 00:01$/);
 });
 
 it("a line that is no fact, as a check cut off leaves, is passed over, and the file's others stand", async () => {
@@ -1468,9 +1472,9 @@ it("the classes the opened card borrows stand in the part of cx Helpers the test
   expect(style).toMatch(/\.hc-all\[data-state="failed"\] \.hc-line/);
 });
 
-it("names every marketplace on Amazon's list by its country, in the reader's language, the UK by GB, two in Chinese shorter; an id not on the list prints as it is", async () => {
+it("names every marketplace on Amazon's list by its country, in the reader's language, the UK by GB, two in Chinese shorter; an id not on the list is said to be not known, with the id", async () => {
   const ids = ["A2Q3Y263D00KWC", "A1F83G8C2ARO7P", "A17E79C6D8DWNP", "A2VIGQ35RCS4UG", "A39IBJ37TRP1C6", "A1VC38T7YXB528", "AXXXXXXXXXXXXX"];
-  for (const [locale, names] of [["zh", ["巴西站", "英国站", "沙特站", "阿联酋站", "澳大利亚站", "日本站", "AXXXXXXXXXXXXX"]], ["en", ["Brazil", "United Kingdom", "Saudi Arabia", "United Arab Emirates", "Australia", "Japan", "AXXXXXXXXXXXXX"]]] as const) {
+  for (const [locale, names] of [["zh", ["巴西站", "英国站", "沙特站", "阿联酋站", "澳大利亚站", "日本站", "未知站点 · AXXXXXXXXXXXXX"]], ["en", ["Brazil", "United Kingdom", "Saudi Arabia", "United Arab Emirates", "Australia", "Japan", "Unknown marketplace · AXXXXXXXXXXXXX"]]] as const) {
     open(boardOf([listing("B000000001", US), ...ids.map((id, k) => listing(`B00000001${k}`, id))]), {}, locale);
     await settle();
     expect([...document.querySelectorAll(".bb-where")].map((one) => one.textContent), locale).toEqual(locale === "zh" ? ["美国站", ...names] : ["United States", ...names]);
@@ -1570,3 +1574,86 @@ it("a store's head carries ✓ and its word only when every file the strips need
   await loadsEnded(page.board.list);
   expect([marks(), sums()]).toEqual([[["Euro", "now"], ["Home", "ok"]], ["90%", "2", "9"]]);
 }, 20_000);
+
+// ---- What another source found: lines with `source`, in the day files beside the guard's own ----
+const utcOf = (d: Date): string => `${d.toISOString().slice(0, 19)}Z`;
+/** A line of a source's, in the file of the day it was asked. */
+const found = (n: number, asin: string, more: object, market = US): Listed => ({ lines: { [`${utcOf(day(n, 12)).slice(0, 10)}.jsonl`]: [{ at: utcOf(day(n, 12)), marketplace: market, asin, source: "Shelfglass", ...more }] }, cards: {} });
+const sourceHeads = (card: Element): string[] => [...card.querySelectorAll(".bb-src-head")].map((one) => [...one.children].map((part) => part.textContent).join(" | "));
+const values = (card: Element): (string | null)[] => [...card.querySelectorAll(".bb-block")].map((one) => one.getAttribute("data-v"));
+
+it("a source's line alone: whose it is, who holds the Buy Box since when, when it last looked; its days up to that look, none after it, no ✓, no figure, no check of the guard's", async () => {
+  const page = open(boardOf([found(2, "B000000001", { looked: utcOf(day(3, 6)), won: false, by: "A3OTHER000001", since: utcOf(day(5, 6)) }), found(2, "B000000001", { looked: utcOf(day(3, 6)), won: true, by: "A2SELLER00001", since: utcOf(day(9, 6)) })]));
+  await loadsEnded(page.board.list);
+  const card = cards()[0]!, on = (n: number): string => { const d = day(n); return `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]} ${d.getDate()}`; };
+  expect(sourceHeads(card)).toEqual([`Shelfglass | A3OTHER000001 since ${on(5)} | Updated ${on(3)}`]);
+  // Nine days ago from 06:00 the seller's; lost five days ago at 06:00; the source looked three days ago at 06:00 and says nothing since.
+  const days = values(card).reverse();
+  expect(days.slice(0, 3)).toEqual(["none", "none", "none"]);
+  expect(days.slice(3, 11)).toEqual(["part", "part", "part", "full", "full", "full", "full", "none"]);
+  expect([...card.querySelectorAll(".bb-block")].at(-6)!.getAttribute("aria-label")).toBe(`${on(5)} · Shelfglass: A3OTHER000001 since 06:00`);
+  expect(card.querySelector('[data-k="ok"]')).toBeNull();
+  expect(card.querySelector(".bb-pct")!.textContent).toBe("");
+  expect(document.querySelectorAll(".bb-total")).toHaveLength(0);
+  expect(document.querySelector(".bb-quiet")!.textContent).toMatch(/^Connect your store/);
+  expect(card.textContent).not.toMatch(/check/);
+});
+
+it("a source's looks with no `since` speak of their own moment: the days between them are no data, and a day with a loss between two holds is never 100%", async () => {
+  const page = open(boardOf([found(6, "B000000001", { looked: utcOf(day(6, 6)), won: true, by: "A2SELLER00001" }), found(3, "B000000001", { looked: utcOf(day(3, 6)), won: true, by: "A2SELLER00001" }), found(3, "B000000001", { looked: utcOf(day(3, 8)), won: false, by: "A3OTHER000001" })]));
+  await loadsEnded(page.board.list);
+  const card = cards()[0]!;
+  expect(values(card).reverse().slice(0, 8)).toEqual(["none", "none", "none", "part", "none", "none", "full", "none"]);
+  expect(sourceHeads(card)[0]).toMatch(/^Shelfglass \| A3OTHER000001 \| Updated /);
+});
+
+it("says what a source's line leaves out as not known: nobody, nobody named, no finding, and no time of its look", async () => {
+  for (const [more, words] of [[{ won: false, by: null, since: utcOf(day(0, 0)) }, "No holder since 00:00"], [{ won: false }, "Not held by you"], [{ by: "A3OTHER000001" }, "A3OTHER000001"], [{}, "Holder unknown"], [{ won: true, by: "A2SELLER00001" }, "Held by you"]] as const) {
+    const page = open(boardOf([found(0, "B000000001", more)]));
+    await loadsEnded(page.board.list);
+    expect(sourceHeads(cards()[0]!)).toEqual([`Shelfglass | ${words}`]);
+    expect(new Set(values(cards()[0]!))).toEqual(new Set(["none"]));
+  }
+});
+
+it("beside the guard's own checks a source is folded under them, in one line that opens in place, and changes no figure, no day and no ✓ of theirs", async () => {
+  const lost = { looked: utcOf(day(1, 6)), won: false, by: "A3OTHER000001", since: utcOf(day(4, 6)) };
+  const own = listing("B000000001", US, { checks: [[day(1, 9), true, "A2SELLER00001"], [day(0, 0), true, "A2SELLER00001"]] });
+  open(boardOf([own]), {}, "zh"); await settle();
+  const before = [values(cards()[0]!), cards()[0]!.querySelector(".bb-pct")!.textContent, cards()[0]!.querySelector('[data-k="ok"]') !== null];
+  open(boardOf([own, found(1, "B000000001", lost), found(1, "B000000001", { ...lost, source: "Keepa" })]), {}, "zh"); await settle();
+  expect(cards()).toHaveLength(1);
+  expect([values(cards()[0]!), cards()[0]!.querySelector(".bb-pct")!.textContent, cards()[0]!.querySelector('[data-k="ok"]') !== null]).toEqual(before);
+  const more = cards()[0]!.querySelector<HTMLButtonElement>(".bb-more-src")!;
+  expect([more.textContent, more.getAttribute("aria-expanded")]).toEqual(["另有 2 个数据源", "false"]);
+  more.click();
+  expect(sourceHeads(cards()[0]!).map((one) => one.split(" | ")[0])).toEqual(["Keepa", "Shelfglass"]);
+  expect(cards()[0]!.querySelector(".bb-more-src")!.getAttribute("aria-expanded")).toBe("true");
+});
+
+it("a check that failed for want of a store leaves the source's line in front, and one source written in two ways is one", async () => {
+  const d = day(0, 0), failed: Listed = { lines: { [`${utcOf(d).slice(0, 10)}.jsonl`]: [{ at: utcOf(d), marketplace: US, asin: "B000000001", failed: "out_of_scope" }] }, cards: {} };
+  open(boardOf([failed, found(2, "B000000001", { looked: utcOf(day(2, 6)), won: true, source: "shelfglass" }), found(1, "B000000001", { looked: utcOf(day(1, 6)), won: true })])); await settle();
+  expect(sourceHeads(cards()[0]!)).toHaveLength(1);
+  expect(sourceHeads(cards()[0]!)[0]).toMatch(/^Shelfglass \| Held by you \| Updated /);
+  expect(cards()[0]!.querySelector(".bb-more-src")).toBeNull();
+});
+
+it("a line of a marketplace that is not on Amazon's list stands on the page, said to be not known, with what the file says, also where it is the only one", async () => {
+  open(boardOf([found(1, "B000000001", { looked: utcOf(day(1, 6)), won: true }, "A1F83G8C2ARUIP")]), {}, "zh"); await settle();
+  expect(cards()).toHaveLength(1);
+  expect(document.querySelector(".bb-where")!.textContent).toBe("未知站点 · A1F83G8C2ARUIP");
+});
+
+it("a source asked again that has not looked since: its line, written again in the next days' files with the same `looked`, changes nothing of what is drawn, and those days stay no data", async () => {
+  const drawn = async (listed: Listed[]): Promise<string> => { const page = open(boardOf(listed), {}, "zh"); await loadsEnded(page.board.list); return document.body.innerHTML; };
+  const held = { looked: utcOf(day(3, 6)), won: true, by: "A2SELLER00001", since: utcOf(day(9, 6)) }, lost = { looked: utcOf(day(3, 8)), won: false, by: "A3OTHER000001" };
+  const again = (more: object): Listed[] => [2, 1, 0].map((n) => found(n, "B000000001", more));
+  // With `since`; with none, on a day of two looks that differ; and folded under checks of the guard's own.
+  const own = listing("B000000001", US, { checks: [[day(1, 9), true, "A2SELLER00001"], [day(0, 0), true, "A2SELLER00001"]] });
+  for (const before of [[found(3, "B000000001", held)], [found(3, "B000000001", { ...held, since: undefined }), found(3, "B000000001", lost)], [own, found(3, "B000000001", held)]]) {
+    const once = await drawn(before), last = before.length === 2 && before[0] !== own ? lost : held;
+    expect(await drawn([...before, ...again(last)])).toBe(once);
+    if (before[0] !== own) expect(values(cards()[0]!).reverse().slice(0, 3)).toEqual(["none", "none", "none"]);
+  }
+});

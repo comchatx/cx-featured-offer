@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The page shows what another source than Amazon SP-API saw of a listing: the source's name, who holds the Buy Box since when, and when it last looked, over a strip of its days. It is never counted as a check of the guard's. A day the source did not look at is 「暂无数据」 / No data. Where the guard has checks of its own, the sources are folded under them: 「另有 1 个数据源」 / "1 more data source".
+- With no store connected and only such sources, the page says what connecting the store would bring, in place of an empty percentage and strip.
+- A listing whose marketplace is not on Amazon's list stands under 「未知站点」 / Unknown marketplace, with the identifier its line has. It had the identifier alone, and nothing where the page had no other marketplace.
+- The skill says what can be known of a Buy Box with no store connected, and how a line of another source's finding is written.
+
 ## 0.11.0
 
 - With no guard yet, the page has a box to say what to guard in. 「开始」 / Start sends it and the board stays open; it put a sentence in the chat's box. 「连接店铺」 / Connect my store beside it opens Amazon SP-API's settings, where the board says that the store is not connected.
