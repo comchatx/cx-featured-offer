@@ -57,7 +57,7 @@ These files are the guard's own record, and each check adds its lines, also one 
 - Who holds a listing's Buy Box is on Amazon's public page, so a source that is not the seller's store may have it, by seller id or name. The seller's own id is in their shop's link, after `seller=`.
 - Such a record speaks up to the last time its source looked, which is the source's to say. A day on which it did not look is unknown, not held.
 - It may also hold what changed between two readings: a loss that came and went is news at the next reading.
-- What it says is that source's finding, told to the seller with its name and its time. It has its line in `buy-box/` too, under that source's name, and is not a check of the guard's.
+- What it says is that source's finding, told to the seller with its name and its time. It has its line in `buy-box/` too, under that source's name, and that is the listing's line for this check.
 - Nothing in the shop can be changed without the store, and the cause of a loss is known only as far as the source shows it.
 
 ## Amazon's replies
