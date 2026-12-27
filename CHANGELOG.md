@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.11.1
 
-- Amazon's percentages of past days are fetched also after days without a check, for the listings of the two newest days that have one, within the 90 days the page shows. With no check today or yesterday none was asked for, and those days showed the guard's own checks or 「暂无数据」 / No data.
+- The guard fetches Amazon's own percentages for past days again after days without a check.
 
 ## 0.11.0
 
