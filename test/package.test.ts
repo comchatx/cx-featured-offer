@@ -35,7 +35,7 @@ it("the template's body is its description word for word, then the seller's own 
 it("is @comchatx/cx-featured-offer; the Plugins page installs every borrowed plugin from builds, the board and its Inbox among them, which its page runs on, cx-subagents, whose pi-subagents runs the Buy Box helper, among them, and needs names cx-schedule alone", () => {
   expect([manifest()["name"], manifest()["repository"]["url"]]).toEqual(["@comchatx/cx-featured-offer", "git+https://github.com/comchatx/cx-featured-offer.git"]);
   expect(manifest()["comchatx"]["needs"]).toEqual(["@comchatx/cx-schedule"]);
-  expect(manifest()["comchatx"]["builds"]).toEqual(["@comchatx/cx-schedule", "cx-listing-playbook", { on: "cx-amazon-sp-api", why: { en: "Reads your offers and changes your prices.", zh: "用于读取报价，并在店铺里改价。" } }, { on: "cx-keepa", need: "optional", why: { en: "Lets cx read the Buy\u00a0Box's history as it looks for why.", zh: "用于让 cx 查原因时也看 Buy\u00a0Box 的历史。" } }, "@comchatx/cx-board", "@comchatx/cx-board-tasks", "@comchatx/cx-subagents"]);
+  expect(manifest()["comchatx"]["builds"]).toEqual(["@comchatx/cx-schedule", "cx-listing-playbook", { on: "cx-amazon-sp-api", need: "optional", why: { en: "Reads your offers and changes your prices.", zh: "用于读取报价，并在店铺里改价。" } }, { on: "cx-keepa", need: "optional", why: { en: "Lets cx read the Buy\u00a0Box's history as it looks for why.", zh: "用于让 cx 查原因时也看 Buy\u00a0Box 的历史。" } }, "@comchatx/cx-board", "@comchatx/cx-board-tasks", "@comchatx/cx-subagents"]);
   expect(manifest()["pi"]).toEqual({ extensions: ["./extensions/helper-name.ts", "./extensions/past-days.ts"], skills: ["./skills"], prompts: ["./prompts"] });
   for (const field of ["dependencies", "bundleDependencies", "bundledDependencies"]) expect(manifest()[field], field).toBeUndefined();
 });
@@ -49,7 +49,7 @@ it("ships one helper for pi-subagents, buy-box, named to cx, in the background, 
   expect(facts).toMatchObject({ name: "buy-box", advertise: "true", async: "true", timeoutMs: "2147483647", systemPromptMode: "append", inheritProjectContext: "true", inheritSkills: "true" });
   const words = body(file).replace(/\s+/g, " ");
   // What a check is stands here, where every request of the helper has it: a skill read once is folded away.
-  expect(words).toContain("A check covers the listings its task names; for a whole store, those the store has at this check. `won` is what Amazon answered at this check; an earlier file, or what you remember, is not that answer. A listing this check got no answer for is written `failed`, and that is news to the seller. The asking is complete when each of its listings has its line, answered or `failed`; the task's next check asks again.");
+  expect(words).toContain("A check covers the listings its task names; for a whole store, those the store has at this check. `won` is what Amazon answered at this check; an earlier file, or what you remember, is not that answer. A listing this check got no answer for is written `failed`. That is news to the seller, unless the check before failed on it for the same reason. The asking is complete when each of its listings has its line, answered or `failed`; the task's next check asks again.");
   // What the guard is for, whose words hold, and what is news; how to look and what to do first are the helper's.
   for (const said of ["When it is lost or at risk, find out why, change in the shop what the seller allows, and leave a plan for what needs the seller or Amazon.", "`helpers/agent-buy-box.md`", "`/tenant/listings/<ASIN>/featured-offer.md`", "no price goes below it.",
     "Where they say to change nothing, the seller gets the cause and a plan.", "What may cost the Buy Box later, such as stock or a shipment on its way, is a warning and is news too. How urgent a problem is follows what this seller said.", "A cause you did not find is told as not found, with what you looked at.",
@@ -99,10 +99,10 @@ it("the README names no other plugin: what the package builds on is its manifest
   for (const readme of ["README.md", "README.zh-CN.md"]) expect(readFileSync(join(ROOT, readme), "utf8")).not.toMatch(/npmjs\.com\/package/);
 });
 
-it("the skill says where the seller's words are: the Instructions under the head of the helper's own file, one listing's terms in its own; written in the seller's words, and changed when they change them", () => {
+it("the skill says where the seller's words are: the Instructions under the head of the helper's own file, one listing's terms in its own; and changed when they change them", () => {
   const text = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8").replace(/\s+/g, " ");
   for (const said of ["What holds for every listing is the Instructions, the lines under the head of `helpers/agent-buy-box.md` on the seller's board. The head is cx Helpers'.", "One listing's own terms are in `/tenant/listings/<ASIN>/featured-offer.md`.",
-    "What the seller says of the guard is written there in their words, and changed when they change it.", "A line that names listings, marketplaces or stores holds for those."]) expect(text).toContain(said);
+    "What the seller says of the guard is written there, and changed when they change it.", "A line that names listings, marketplaces or stores holds for those."]) expect(text).toContain(said);
 });
 
 it("declares its board page: the tab's folder buy-box, drawn by page/buybox.html, named Buy Box in both languages, and the commands its keys send: the scheduler's cron, and cx-background, which stops a helper's background command", () => {

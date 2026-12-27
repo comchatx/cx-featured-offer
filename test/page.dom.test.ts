@@ -134,12 +134,12 @@ const head = (card: HTMLElement): string[] => [card.querySelector(".bb-top .bs-n
 /** The day card as drawn: its date, whether a rule stands under it, and a row a problem, its mark, title and, once over, the Inbox's word. */
 const dayCard = (): (string | boolean)[] => { const tip = document.querySelector<HTMLElement>(".bb-tip2:not([hidden])")!; return [tip.querySelector(".bs-tip-date")!.textContent!, tip.querySelector(".bs-tip-rule") !== null, ...[...tip.querySelectorAll(".bs-tip-row, .bs-tip-state")].map((one) => [one.querySelector(".bs-icon")!.getAttribute("data-k"), ...[...one.querySelectorAll(".bs-tip-name, .bs-tip-end, .bs-tip-state > span")].map((part) => part.textContent)].join(" "))]; };
 
-it("with no guarded listing, draws the start: 开始 puts the signed sentence in the message box and sends nothing, the seller's own example under it", async () => {
+it("with no guarded listing, draws the start: a box with an example, and 开始, which sends the signed sentence where nothing is typed", async () => {
   const { board } = open({}, {}, "zh");
   await settle();
-  expect([document.querySelector(".bb-empty h2")!.textContent, document.querySelector(".bb-eg")!.textContent]).toEqual(["还没有守护中的 listing", "例如：监控美国站销量前三的产品不要掉 buybox，价格变化不能超过 10%"]);
-  document.querySelector<HTMLButtonElement>(".bb-empty button")!.click();
-  expect(board.draft).toHaveBeenCalledWith("守住我的 Buy Box。");
+  expect([document.querySelector(".entry > .bb-empty > h2")!.textContent, document.querySelector<HTMLTextAreaElement>(".bb-empty textarea")!.placeholder]).toEqual(["还没有守护中的 listing", "例如：守住美国站卖得最好的三个，改价不超过 10%"]);
+  document.querySelector<HTMLButtonElement>(".bb-empty button.primary")!.click();
+  expect(board.send).toHaveBeenCalledWith("守住我的 Buy Box。", { stay: true });
   expect(document.querySelector(".bb-card")).toBeNull();
 });
 
@@ -352,7 +352,7 @@ it("a listing no longer in the store says so and lists no problem; past one mark
   await settle();
   const page = document.getElementById("page")!;
   expect([...page.querySelectorAll(".bb-group, article .bb-name, article .bb-where, article .bb-line")].map((one) => one.textContent)).toEqual(["CA-ONE", "加拿大站", "US-ONE", "美国站", "US-GONE", "美国站", "已不在店铺中"]);
-  expect(head(cards().find((one) => one.textContent!.includes("US-GONE"))!)).toEqual(["ok", "US-GONE，美国站"]);
+  expect(head(cards().find((one) => one.textContent!.includes("US-GONE"))!)).toEqual([null, "US-GONE，美国站"]);
 });
 
 it("draws every one of 300 listings in three marketplaces with the board's bound on asks out at once enforced, and keeps fewer out than it", async () => {
@@ -434,13 +434,14 @@ it("where the Inbox is off, the page says no problem and nothing in its place: n
   expect([sums()[2], rows(".bb-sum")]).toEqual(["—", []]);
 });
 
-it("a listing is in order where nothing is open and its last check was no loss, or a card since it was last held speaks for the loss; a day with a lost check says no ✓", async () => {
+it("a listing, and its store, has ✓ only while the Buy Box is held: a card dismissed or read with it still at somebody else lights none, nor does a listing never checked; a day with a lost check says no ✓", async () => {
   const lost = (at: Date, done?: string): Problem => ({ at, level: 3, title: "Lost", ...(done ? { done } : {}) });
   // Each: the listing's checks, its problems, and whether the ✓ is lit.
   for (const [checks, problems, lit] of [
-    [[[day(0, 0), true, "Me"]], [], true], [[], [], true],
+    [[[day(0, 0), true, "Me"]], [], true], [[], [], false],
     [[[day(1, 8), true, "Me"], [day(1, 9), false, "Other"]], [], false],
-    [[[day(1, 8), true, "Me"], [day(1, 9), false, "Other"]], [lost(day(1, 10), "dismissed")], true],
+    [[[day(1, 8), true, "Me"], [day(1, 9), false, "Other"]], [lost(day(1, 10), "dismissed")], false],
+    [[[day(2, 8), false, "Other"], [day(1, 9), true, "Me"]], [lost(day(2, 10), "dismissed")], true],
     [[[day(2, 9), false, "Other"], [day(2, 12), true, "Me"], [day(1, 9), false, "Other"]], [lost(day(2, 10), "read")], false],
   ] as [[Date, boolean, string][], Problem[], boolean][]) {
     const own = boardOf([listing("B000000001", US, { store: "na", storeName: "Home", shares: { 1: 80 }, checks, problems }), listing("B000000002", "A1PA6795UKMFR9", { store: "eu", storeName: "Euro", shares: { 1: 70 } })]);
@@ -661,32 +662,32 @@ it("past three settled, 已处理's 查看其余 opens the rest in place and the
 
 const heads = (): string[] => [...document.querySelectorAll(".bb-fold")].map((one) => `${one.querySelector(".bs-icon")!.getAttribute("data-k")} ${one.textContent} ${one.getAttribute("aria-expanded")}`);
 
-it("one store draws no head; every listing stands in one list, as one store's", async () => {
-  open(boardOf([listing("B000000001", US, { sku: "US-ONE", storeName: "Example Shop" }), listing("B000000002", CA, { sku: "CA-ONE", storeName: "Example Shop" })]));
+it("one store in one marketplace draws no head; every listing stands in one list", async () => {
+  open(boardOf([listing("B000000001", US, { sku: "US-ONE", storeName: "Example Shop" }), listing("B000000002", US, { sku: "US-TWO", storeName: "Example Shop" })]));
   await settle();
   expect(heads()).toEqual([]);
-  expect(cards().map((one) => one.querySelector(".bb-name")!.textContent)).toEqual(["US-ONE", "CA-ONE"]);
+  expect(cards().map((one) => one.querySelector(".bb-name")!.textContent)).toEqual(["US-ONE", "US-TWO"]);
 });
 
-it("two stores or more: a head each, folded, with Amazon's names, the colour of its worst open problem and its percentage; a press unfolds and folds it", async () => {
+it("two stores or more: a head for each store and marketplace, folded, the one in most trouble first, with Amazon's name, the colour of its worst open problem and its percentage; a press unfolds and folds it", async () => {
   open(boardOf([
     listing("B000000001", US, { store: "c-aaaaaaaa", storeName: "North Shop", sku: "N-US", shares: { 1: 100 }, problems: [{ at: day(1, 9), level: 2, title: "Warn" }] }),
     listing("B000000002", CA, { store: "c-aaaaaaaa", storeName: "North Shop CA", sku: "N-CA", shares: { 1: 50 } }),
     listing("B000000001", US, { store: "c-bbbbbbbb", storeName: "South Shop", sku: "S-US", shares: { 1: 80 }, problems: [{ at: day(1, 10), level: 3, title: "Urgent" }] }),
   ]), {}, "zh");
   await settle();
-  expect(heads()).toEqual(["warn North Shop、North Shop CA75% false", "now South Shop80% false"]);
+  expect(heads()).toEqual(["now South Shop80% false", "warn North Shop · 美国站100% false", "null North Shop CA · 加拿大站50% false"]);
   expect(cards()).toHaveLength(0);
   expect([document.querySelector(".bb-stores")!.getAttribute("aria-label"), ...[...document.querySelectorAll(".bb-fold")].map((one) => one.getAttribute("aria-label"))])
-    .toEqual(["店铺", "North Shop、North Shop CA，加急，75%", "South Shop，特急，80%"]);
-  const [north] = [...document.querySelectorAll<HTMLButtonElement>(".bb-fold")];
+    .toEqual(["店铺", "South Shop，特急，80%", "North Shop · 美国站，加急，100%", "North Shop CA · 加拿大站，50%"]);
+  const [, north] = [...document.querySelectorAll<HTMLButtonElement>(".bb-fold")];
   north!.click();
-  expect(cards().map((one) => `${one.querySelector(".bb-name")!.textContent} ${one.querySelector(".bb-where")?.textContent}`)).toEqual(["N-US 美国站", "N-CA 加拿大站"]);
+  expect(cards().map((one) => `${one.querySelector(".bb-name")!.textContent} ${one.querySelector(".bb-where")?.textContent}`)).toEqual(["N-US undefined"]);
   expect(north!.getAttribute("aria-expanded")).toBe("true");
   north!.click();
   expect(document.getElementById(north!.getAttribute("aria-controls")!)!.hidden).toBe(true);
   // The open problems on the board's card say whose store they are in.
-  expect(sumLines()).toEqual(["UrgentSouth Shop", "WarnNorth Shop、North Shop CA · 美国站"]);
+  expect(sumLines()).toEqual(["UrgentSouth Shop", "WarnNorth Shop · 美国站"]);
 });
 
 it("lines from before the seller's second store name none: they are of the one store that has the listing; with two such stores, or none, they stand under no head, by the marketplace's name", async () => {
@@ -709,13 +710,13 @@ it("two heads that read the same words each add the marketplaces of their own li
     listing("B000000001", "A1PA6795UKMFR9", { store: "eu", storeName: "Brand", sku: "DE" }),
   ]), {}, "zh");
   await settle();
-  expect(heads().map((one) => one.replace(/—|\d+%/g, "").trim())).toEqual(["ok Brand · 德国站 false", "ok Brand · 美国站 false"]);
+  expect(heads().map((one) => one.replace(/—|\d+%/g, "").trim())).toEqual(["null Brand · 德国站 false", "null Brand · 美国站 false"]);
 });
 
 it("a store whose names are not read yet is headed by its marketplaces", async () => {
   open(boardOf([listing("B000000001", US, { store: "c-aaaaaaaa", sku: "A" }), listing("B000000002", CA, { store: "c-bbbbbbbb", sku: "B" })]), {}, "en");
   await settle();
-  expect(heads().map((one) => one.split("—")[0]!.replace(/^ok /, ""))).toEqual(["Canada", "United States"]);
+  expect(heads().map((one) => one.split("—")[0]!.replace(/^null /, ""))).toEqual(["Canada", "United States"]);
 });
 
 it("a list the board refuses is not an empty tab: nothing is drawn, the start is not shown, and the tab is read again 3 s later", async () => {
@@ -883,11 +884,11 @@ it("a task row's ▶, switch and × each send the scheduler's cron once, through
   expect(board.command.mock.calls.filter(([name]) => name === "cron").map(([, args]) => args)).toEqual(["run t1", "disable t1", "delete t1"]);
 });
 
-it("where the board lets the page reach no 帮手 tab, the page draws as it does without the card: no place kept, no words, nothing asked of 帮手", async () => {
+it("where the board lets the page reach no 帮手 tab, the page draws as it does without the card: no place kept, 添加守护 under the listings, nothing asked of 帮手", async () => {
   for (const reaches of [[], ["inbox"], "helpers", null]) {
     const { board } = open(GUARDED, {}, "zh", 400, 0, { helpers: Object.fromEntries([helperFile(["A"])]), reaches });
     await settle();
-    expect([order(), document.querySelector(".bb-helper"), document.getElementById("page")!.classList.contains("bb-cols")]).toEqual([["entry", "bb-list", "bb-done"], null, false]);
+    expect([order(), document.querySelector(".bb-helper"), document.getElementById("page")!.classList.contains("bb-cols")]).toEqual([["entry", "bb-list", "bb-adding", "bb-done"], null, false]);
     expect(board.list.mock.calls.some(([given]) => given?.tab === "helpers")).toBe(false);
   }
   open(GUARDED, {}, "zh");
@@ -902,7 +903,7 @@ it("where the board puts one of the parts' modules on the page and not the other
   try {
     open(GUARDED, {}, "zh", 400, 0, { helpers: Object.fromEntries([helperFile(["每天查一次"])]) });
     await settle();
-    expect([order(), document.querySelector(".bb-helper")]).toEqual([["entry", "bb-list", "bb-done"], null]);
+    expect([order(), document.querySelector(".bb-helper")]).toEqual([["entry", "bb-list", "bb-adding", "bb-done"], null]);
   } finally { PARTS.unshift(last); (window as unknown as { cxTaskRow: unknown }).cxTaskRow = kept; }
 });
 
@@ -1071,7 +1072,7 @@ it("while a load goes on, a day has no word once a new loss's file is in, or its
   }
 });
 
-it("a day opened that shows a listing's last check to be a loss takes its ✓ and its store's away, the keyboard staying in the day", async () => {
+it("a listing whose last check is in a day not read has no ✓, nor has its store; the day opened shows a loss and lights none, the keyboard staying in the day", async () => {
   const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), files = boardOf([
     listing("B000000001", US, { sku: "GUARDED", store: "two", storeName: "Two", shares, checks: [[day(2), true, "Me"], [day(1), true, "Me"]] }),
     listing("B000000002", CA, { sku: "STOPPED", store: "one", storeName: "One", shares, checks: [[day(5), false, "Outlet"]] }),
@@ -1080,10 +1081,35 @@ it("a day opened that shows a listing's last check to be a loss takes its ✓ an
   await loadsEnded(board.list);
   const store = (): string | null => [...document.querySelectorAll(".bb-fold")].find((one) => one.textContent!.includes("One"))!.getAttribute("aria-label"), stopped = (): HTMLElement => cards().find((one) => one.textContent!.includes("STOPPED"))!;
   document.querySelectorAll<HTMLButtonElement>('.bb-fold[aria-expanded="false"]').forEach((one) => one.click());
-  expect([store(), head(stopped())[0]]).toEqual(["One, Operational, 90%", "ok"]);
+  expect([store(), head(stopped())[0]]).toEqual(["One, 90%", null]);
   blocks(stopped()).at(-6)!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
   await settle();
   expect([store(), head(stopped())[0], blocks(stopped()).length, stopped().contains(document.activeElement)]).toEqual(["One, 90%", null, 24, true]);
+});
+
+it("a store with only listings that are gone has no ✓ and no word; one with a listing still there goes by that one", async () => {
+  const held: [Date, boolean, string][] = [[day(1), true, "Me"]], home = { store: "na", storeName: "Home", checks: held }, euro = { store: "eu", storeName: "Euro", checks: held };
+  const { board } = open(boardOf([listing("B000000001", US, { ...home, gone: true }), listing("B000000002", "A1PA6795UKMFR9", euro), listing("B000000003", "A1PA6795UKMFR9", { ...euro, gone: true })]));
+  await loadsEnded(board.list);
+  expect([...document.querySelectorAll(".bb-fold")].map((one) => [one.querySelector("[dir]")!.textContent, one.querySelector(".bs-icon")!.getAttribute("data-k"), one.getAttribute("aria-label")!.includes("Operational")]).sort()).toEqual([["Euro", "ok", true], ["Home", null, false]]);
+});
+
+it("a day opened on a held check lights a ✓ only where every later day is read, and none where one of those shows a loss", async () => {
+  const shares = Object.fromEntries(Array.from({ length: 90 }, (_, n) => [n, 90])), { board } = open(boardOf([
+    listing("B000000001", US, { sku: "GUARDED", shares, checks: [[day(1), true, "Me"]] }),
+    listing("B000000002", US, { sku: "STOPPED", shares, checks: [[day(8), true, "Me"], [day(5), false, "Outlet"]] }),
+    listing("B000000003", US, { sku: "ENDED", shares, checks: [[day(4), true, "Me"]] }),
+  ]));
+  await loadsEnded(board.list);
+  const card = (name: string): HTMLElement => cards().find((one) => one.textContent!.includes(name))!, marks = (): (string | null)[] => ["GUARDED", "STOPPED", "ENDED"].map((name) => head(card(name))[0] as string | null);
+  const press = async (name: string, back: number): Promise<void> => { blocks(card(name)).at(-1 - back)!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })); await settle(); };
+  expect(marks()).toEqual(["ok", null, null]);
+  await press("STOPPED", 8);
+  expect(marks()).toEqual(["ok", null, null]);
+  await press("ENDED", 4);
+  expect(marks()).toEqual(["ok", null, "ok"]);
+  await press("STOPPED", 5);
+  expect(marks()).toEqual(["ok", null, "ok"]);
 });
 
 it("a day whose file the board refuses is asked for once when opened, and again only at the next load, never at each draw", async () => {
@@ -1360,7 +1386,7 @@ it("where the board's window has no message box, the start is drawn without 开�
     const context = (window as unknown as { cxBoard: { context: Record<string, unknown> } }).cxBoard.context;
     if (draft !== undefined) context["draft"] = draft;
     await settle();
-    expect([document.querySelector(".bb-empty h2")!.textContent, document.querySelectorAll(".bb-empty button").length], String(draft)).toEqual(["还没有守护中的 listing", keys]);
+    expect([document.querySelector(".bb-empty h2")!.textContent, document.querySelectorAll(".bb-empty button:not([hidden])").length], String(draft)).toEqual(["还没有守护中的 listing", keys]);
   }
 });
 
@@ -1530,7 +1556,7 @@ it("a shop of 150 listings with ninety days of checks and no figure of Amazon's:
 
 it("a store's head carries ✓ and its word only when every file the strips need and every problem's card is read, and neither before", async () => {
   const DE = "A1PA6795UKMFR9";
-  const own = boardOf([listing("B000000001", US, { store: "na", storeName: "Home", shares: { 1: 90 } }), listing("B000000002", DE, { store: "eu", storeName: "Euro", problems: Array.from({ length: 9 }, (_, n) => ({ at: day(n + 1, 8), level: 3, title: `Lost ${n}` })) })]);
+  const own = boardOf([listing("B000000001", US, { store: "na", storeName: "Home", shares: { 1: 90 }, checks: [[day(0, 0), true, "Me"]] }), listing("B000000002", DE, { store: "eu", storeName: "Euro", problems: Array.from({ length: 9 }, (_, n) => ({ at: day(n + 1, 8), level: 3, title: `Lost ${n}` })) })]);
   const page = open(own, {}, "en", 900), read = page.board.read.getMockImplementation()!;
   let hold = true;
   page.board.read.mockImplementation(async (file: string | { tab: string; file: string }) => {

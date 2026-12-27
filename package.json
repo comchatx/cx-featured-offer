@@ -1,6 +1,6 @@
 {
   "name": "@comchatx/cx-featured-offer",
-  "version": "0.10.3",
+  "version": "0.11.0",
   "description": "Has cx guard your Buy Box and fix what you allow when it's lost.",
   "license": "MIT",
   "author": "ComChatX",
@@ -35,6 +35,7 @@
       "cx-listing-playbook",
       {
         "on": "cx-amazon-sp-api",
+        "need": "optional",
         "why": {
           "en": "Reads your offers and changes your prices.",
           "zh": "用于读取报价，并在店铺里改价。"

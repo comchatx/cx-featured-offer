@@ -63,6 +63,8 @@ const WORLDS: Record<string, () => Files> = {
     return files;
   },
   empty: () => new Map(),
+  // 指令 and tasks stand, and no result yet: the outline.
+  growing: () => new Map(),
   /** Many open problems over many listings: folding the first moves everything under it far. */
   many: () => {
     const files: Files = new Map();
@@ -187,9 +189,10 @@ beforeAll(async () => {
 });
 afterAll(async () => { server.closeAllConnections(); await new Promise((done) => server.close(done)); });
 
-type Drawn = { empty: boolean; cards: number; figures: string[]; heads: string[]; done: number; wide: boolean; helper: boolean; order: string[]; beside: boolean };
+type Drawn = { empty: boolean; growing: boolean; cards: number; figures: string[]; heads: string[]; done: number; wide: boolean; helper: boolean; order: string[]; beside: boolean };
 const DRAWN = `(() => ({
   empty: document.querySelector(".bb-empty") !== null,
+  growing: document.querySelector(".bb-sk-card") !== null,
   cards: document.querySelectorAll("article.bb-card").length,
   figures: [...document.querySelectorAll(".bb-sum dd")].map((one) => one.textContent),
   heads: [...document.querySelectorAll(".bb-fold .bb-fold-name")].map((one) => one.textContent),
@@ -202,7 +205,7 @@ const DRAWN = `(() => ({
 type Browser = Awaited<ReturnType<typeof chrome>>;
 async function settled(browser: Browser): Promise<Drawn> {
   let last = await browser.evaluate<Drawn>(DRAWN);
-  for (let n = 0; n < 60 && !last.empty && last.figures.length === 0; n++) { await pause(250); last = await browser.evaluate<Drawn>(DRAWN); }
+  for (let n = 0; n < 60 && !last.empty && !last.growing && last.figures.length === 0; n++) { await pause(250); last = await browser.evaluate<Drawn>(DRAWN); }
   await pause(300);
   return browser.evaluate<Drawn>(DRAWN);
 }
@@ -285,9 +288,9 @@ const WIDTHS = [384, 288, 390, 1031] as const;
 it.skipIf(at === undefined)("every state at the board's widths, zh and en, light and dark: nothing wider than the page; a store folded until pressed", async () => {
   const dir = process.env["STILLS_DIR"];
   if (dir) mkdirSync(dir, { recursive: true });
-  box.listMs = 0; box.readMs = 0; box.listFails = false; box.helpers = helpersTab(RULES);
-  for (const world of ["stores", "same", "one", "empty"] as const) {
-    box.files = WORLDS[world]!();
+  box.listMs = 0; box.readMs = 0; box.listFails = false;
+  for (const world of ["stores", "same", "one", "empty", "growing"] as const) {
+    box.files = WORLDS[world]!(); box.helpers = world === "empty" ? new Map() : helpersTab(RULES);
     for (const width of WIDTHS) {
       const browser = await chrome(at!, width, 900);
       try {
@@ -296,18 +299,19 @@ it.skipIf(at === undefined)("every state at the board's widths, zh and en, light
           const drawn = await settled(browser);
           expect(drawn.wide, `${world} ${width} ${lang} ${theme}`).toBe(false);
           if (world === "empty") expect(drawn.empty).toBe(true);
+          else if (world === "growing") expect([drawn.growing, drawn.helper, drawn.order, drawn.beside], `${width}`).toEqual(width >= 1008 ? [true, true, ["entry", "bb-list", "bb-helper"], true] : [true, true, ["entry", "bb-helper", "bb-list"], false]);
           else {
             expect(drawn.figures).toHaveLength(3);
             // The helper's card: under the board's card in one column; from 63rem the right column, last for the keyboard.
             expect(drawn.helper, `${world} ${width}`).toBe(true);
             expect([drawn.order, drawn.beside], `${world} ${width}`).toEqual(width >= 1008 ? [["entry", "bb-list", "bb-done", "bb-helper"], true] : [["entry", "bb-helper", "bb-list", "bb-done"], false]);
           }
-          if (world === "same") expect(drawn.heads).toEqual(lang === "zh" ? ["Example Home · 德国站", "Example Home · 美国站"] : ["Example Home · Germany", "Example Home · United States"]);
+          if (world === "same") expect(drawn.heads).toEqual(lang === "zh" ? ["Example Home · 美国站", "Example Home · 德国站"] : ["Example Home · United States", "Example Home · Germany"]);
           if (world === "stores") {
             // Each row's arrow stands at its row's right edge, one column down a card.
             const edges = await browser.evaluate<number[][]>(`[".bb-sum", ".bb-done"].map((box) => [...new Set([...document.querySelectorAll(box + " .bb-prob > svg.icon")].map((one) => Math.round(one.getBoundingClientRect().right)))])`);
             expect(edges.map((one) => one.length), `${width} ${lang} ${theme}`).toEqual([1, 1]);
-            expect(drawn.heads).toHaveLength(3);
+            expect(drawn.heads).toHaveLength(5);
             expect(drawn.cards).toBe(0);
           }
           if (dir) await browser.shot(join(dir, `${world}-${width}-${lang}-${theme}.png`));
