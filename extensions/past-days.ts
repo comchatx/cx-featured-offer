@@ -35,8 +35,8 @@ const read = (file: string): string => { try { return readFileSync(file, "utf8")
 const lines = (file: string): Line[] => read(file).split("\n").flatMap((one) => { try { const line: unknown = JSON.parse(one); return typeof line === "object" && line !== null ? [line as Line] : []; } catch { return []; } });
 const month = (dir: string, of: string): string => join(dir, "shares", `${of.slice(0, 7)}.jsonl`);
 const months = (dir: string, now: number): string[] => [...new Set(Array.from({ length: DAYS }, (_, back) => month(dir, day(now - back * DAY))))].reverse();
-/** The two newest days' files of checks, the older first, however long ago: after days without a check they still name the listings. */
-const newest = (dir: string): string[] => { try { return readdirSync(dir).filter((one) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(one)).sort().slice(-2).map((one) => join(dir, one)); } catch { return []; } };
+/** The two newest days' files of checks among the days the page draws, the older first: after days without a check they still name the listings, and a guard stopped for good falls silent. */
+const newest = (dir: string, now: number): string[] => { try { return readdirSync(dir).filter((one) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(one) && one >= day(now - (DAYS - 1) * DAY)).sort().slice(-2).map((one) => join(dir, one)); } catch { return []; } };
 function append(file: string, added: readonly Line[]): void {
   if (added.length === 0) return;
   const was = read(file);
@@ -44,14 +44,14 @@ function append(file: string, added: readonly Line[]): void {
 }
 
 /**
- * What the page lacks, by store: the listings are those of the two newest days with a check that are still in the shop. A line names its
+ * What the page lacks, by store: the listings are those of the two newest days with a check, of the days the page draws, that are still in the shop. A line names its
  * store only once the seller has several, so with a second one connected the first one's past days all count as lacking and are asked for
  * once more: about 90 of Amazon's reports for each marketplace, no money.
  */
 export function lacking(dir: string, now: number): Map<string, Store> {
   const listings = new Map<string, Listing>(), stores = new Map<string, Store>();
   const key = (one: Line): string => JSON.stringify([one["store"] ?? one["storeName"] ?? "", one["marketplace"], one["asin"]]);
-  for (const one of newest(dir).flatMap(lines)) {
+  for (const one of newest(dir, now).flatMap(lines)) {
     const marketplace = text(one["marketplace"]), asin = text(one["asin"]), store = text(one["store"]), storeName = text(one["storeName"]);
     if (marketplace === undefined || asin === undefined) continue;
     if (one["gone"] === true) listings.delete(key(one)); else listings.set(key(one), { marketplace, asin, names: { ...(store === undefined ? {} : { store }), ...(storeName === undefined ? {} : { storeName }) } });
@@ -139,7 +139,7 @@ export default function (pi: ExtensionAPI): void {
     const under = new Set<string>();
     let seen = "";
     const look = async (): Promise<void> => {
-      const now = newest(dir).map((file) => { try { const { size, mtimeMs } = statSync(file); return `${file}:${size}:${mtimeMs}`; } catch { return ""; } }).join(" ");
+      const now = newest(dir, Date.now()).map((file) => { try { const { size, mtimeMs } = statSync(file); return `${file}:${size}:${mtimeMs}`; } catch { return ""; } }).join(" ");
       if (now === "" || now === seen) return;
       seen = now;
       // With no Amazon plugin there is nothing to ask; what fails is asked for again after the next check.

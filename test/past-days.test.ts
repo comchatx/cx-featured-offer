@@ -58,6 +58,15 @@ it("asks for the past days also where the newest checks are older than yesterday
   expect([missing[0]!.day, missing[0]!.of.map((one) => one.asin)]).toEqual([day(1), ["B000000001", "B000000002"]]);
 });
 
+it("takes the listings from the days the page draws alone: a guard stopped for longer asks for nothing, and an older file beside a new one adds none", () => {
+  check("B000000001", {}, 90);
+  expect(lacking(dir, START).size).toBe(0);
+  check("B000000002", {}, 89);
+  expect(lacking(dir, START).get("na ")!.missing[0]!.of.map((one) => one.asin)).toEqual(["B000000002"]);
+  rmSync(join(dir, `${day(89)}.jsonl`)); check("B000000003");
+  expect(lacking(dir, START).get("na ")!.missing[0]!.of.map((one) => one.asin)).toEqual(["B000000003"]);
+});
+
 it("asks each store for its own days, in its marketplace's region and by its name", async () => {
   check("B000000001", { store: "one", storeName: "Shop" }); check("B000000001", { store: "two", marketplace: UK });
   const w = world(["B000000001"]);
