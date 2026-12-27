@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Amazon's percentages of past days are fetched also after days without a check, for the listings of the two newest days that have one. With no check today or yesterday none was asked for, and those days showed the guard's own checks or 「暂无数据」 / No data.
+
 ## 0.11.0
 
 - With no guard yet, the page has a box to say what to guard in. 「开始」 / Start sends it and the board stays open; it put a sentence in the chat's box. 「连接店铺」 / Connect my store beside it opens Amazon SP-API's settings, where the board says that the store is not connected.

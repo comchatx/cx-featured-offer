@@ -52,6 +52,12 @@ it("does not ask for the day that is not over yet in every marketplace", () => {
   expect(lacking(dir, Date.UTC(2026, 11, 23, 8)).get("na ")!.missing[0]!.day).toBe("2026-12-22");
 });
 
+it("asks for the past days also where the newest checks are older than yesterday, for the listings of the two newest days with one", () => {
+  check("B000000001", {}, 6); check("B000000002", {}, 5); check("B000000003", {}, 9);
+  const { missing } = lacking(dir, START).get("na ")!;
+  expect([missing[0]!.day, missing[0]!.of.map((one) => one.asin)]).toEqual([day(1), ["B000000001", "B000000002"]]);
+});
+
 it("asks each store for its own days, in its marketplace's region and by its name", async () => {
   check("B000000001", { store: "one", storeName: "Shop" }); check("B000000001", { store: "two", marketplace: UK });
   const w = world(["B000000001"]);
@@ -144,6 +150,22 @@ it("begins a second region within a minute of its first line, beside the first r
       // The listing that came after the first three days has them asked for again.
       expect(its[1]!.days).toEqual(its[0]!.days);
     }
+  } finally { on.get("session_shutdown")?.(); vi.useRealTimers(); vi.doUnmock("cx-amazon-sp-api/extensions/report.js"); }
+});
+
+it("begins as cx starts with no check since the day before yesterday", async () => {
+  const getReports = vi.fn(async (_ports: unknown, _tree: string, asked: Asked) => asked.reports.map((one) => ({ state: "cancelled", reportType: one.reportType })));
+  vi.useFakeTimers({ now: START });
+  vi.stubEnv("PI_SUBAGENT_CHILD", ""); vi.stubEnv("CX_PERSON_FACTS", ""); vi.stubEnv("CMX_TENANT_ROOT", tree);
+  vi.doMock("cx-amazon-sp-api/extensions/report.js", () => ({ getReports }));
+  await import("cx-amazon-sp-api/extensions/report.js");
+  const on = new Map<string, (...of: unknown[]) => void>();
+  check("B000000001", {}, 4);
+  try {
+    extension({ on: (name: string, run: (...of: unknown[]) => void) => on.set(name, run), exec: vi.fn() } as never);
+    on.get("session_start")!({}, { cwd: tree });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(getReports).toHaveBeenCalledTimes(1);
   } finally { on.get("session_shutdown")?.(); vi.useRealTimers(); vi.doUnmock("cx-amazon-sp-api/extensions/report.js"); }
 });
 
