@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.1
+
+- A check the seller asks for in the chat has its lines in the guard's record, as the skill now says, and the skill names the record's folder with its full path. In trials cx wrote such a check's lines into another folder, or none, and the Buy Box page did not show it.
+
 ## 0.12.0
 
 - The page shows what another source than Amazon SP-API saw of a listing: the source's name, who holds the Buy Box since when, and when it last looked, over a strip of its days. It is never counted as a check of the guard's. A day the source did not look at is 「暂无数据」 / No data. Where the guard has checks of its own, the sources are folded under them: 「另有 1 个数据源」 / "1 more data source".
