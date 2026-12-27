@@ -2,7 +2,7 @@
 
 ## 0.12.1
 
-- A check the seller asks for in the chat has its lines in the guard's record, as the skill now says, and the skill names the record's folder with its full path. In trials cx wrote such a check's lines into another folder, or none, and the Buy Box page did not show it.
+- The skill now tells cx to record checks requested in chat and gives the full path the Buy Box page reads.
 
 ## 0.12.0
 
