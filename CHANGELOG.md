@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1
+
+- The guard fetches Amazon's own percentages for past days again after days without a check.
+
 ## 0.11.0
 
 - With no guard yet, the page has a box to say what to guard in. 「开始」 / Start sends it and the board stays open; it put a sentence in the chat's box. 「连接店铺」 / Connect my store beside it opens Amazon SP-API's settings, where the board says that the store is not connected.
