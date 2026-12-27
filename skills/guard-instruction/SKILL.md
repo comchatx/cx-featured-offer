@@ -38,8 +38,8 @@ These files are the guard's own record, and each check adds its lines, also one 
 
   {"at":"2026-12-22T08:17:00Z","marketplace":"ATVPDKIKX0DER","asin":"B000000000","source":"<its name>","looked":"2026-12-22T03:00:00Z","won":false,"by":"<who holds the Buy Box, the seller id or name it gives>","since":"2026-12-19T03:00:00Z"}
 
-  `looked` is when that source last looked, and `since` from when on its record has this holder.
-- A line without `source` is one check of the guard's own. What Keepa says of a past time is Keepa's record, kept and shown under its name.
+  `looked` is when that source last looked, and `since` from when on its record has this holder. Where that look is over a day old, `failed` stands in place of `won`, `by` and `since`.
+- A line without `source` is one check of the guard's own.
 - `at` is when Amazon answered: `fetched_at` in the `.ask.json` beside the reply the line was read from.
 - `cx raw` saves a reply only when one came, and an error reply is saved too. After a call with no answer, the newest saved reply is an earlier check's; the call's exit code is then not 0.
 - `won` is the check's finding. A listing nobody holds is `won: false`. A held line's `by` is the seller's own id, left out only where Amazon gives none. In place of `won`, `failed` says why there is no finding, and `gone: true` that the listing is no longer in the store.
@@ -55,7 +55,7 @@ These files are the guard's own record, and each check adds its lines, also one 
 ## With no store connected
 
 - Who holds a listing's Buy Box is on Amazon's public page, so a source that is not the seller's store may have it, by seller id or name. The seller's own id is in their shop's link, after `seller=`.
-- Such a record speaks up to the last time its source looked, which is the source's to say. A day on which it did not look is unknown, not held.
+- Such a record speaks up to the last time its source looked, which is the source's to say. A day without a look has no data.
 - It may also hold what changed between two readings: a loss that came and went is news at the next reading.
 - What it says is that source's finding, told to the seller with its name and its time. It has its line in `buy-box/` too, under that source's name, and that is the listing's line for this check.
 - Nothing in the shop can be changed without the store, and the cause of a loss is known only as far as the source shows it.

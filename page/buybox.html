@@ -354,7 +354,7 @@
       L.storeName = text(one.storeName) ?? L.storeName;
       // Another source's finding, under its name: never a check. With no `since` it speaks of the moment that source looked, and with no `looked` of no day.
       const source = text(one.source), looked = Date.parse(one.looked), since = Date.parse(one.since);
-      if (source !== undefined) L.found.push({ source, at: new Date(at), looked, since, from: since <= looked ? since : looked, won: one.won, by: one.by === null ? null : text(one.by) });
+      if (source !== undefined) L.found.push({ source, at: new Date(at), looked, since, from: since <= looked ? since : looked, won: one.won, by: one.by === null ? null : text(one.by), failed: one.failed !== undefined });
       else if (typeof one.day === "string" && one.share !== undefined) { if (isShare(one.share)) L.shares.push([one.day, one.share]); }
       else if (Number.isFinite(at)) L.checks.push({ at: new Date(at), won: typeof one.won === "boolean" ? one.won : undefined, by: text(one.by), gone: one.gone === true, failed: one.failed !== undefined && typeof one.won !== "boolean" });
     }
@@ -915,9 +915,9 @@
 
     /** What the listing's other sources say, each in a line of its own under its name; the first of them named by its latest line. */
     const sourcesOf = () => { const by = new Map(); for (const one of [...L.found].sort((a, b) => a.from - b.from || a.looked - b.looked)) { const key = one.source.toLowerCase(); by.set(key, [...(by.get(key) ?? []), one]); } return [...by].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, all]) => all); };
-    /** A source's line over the days drawn: who holds the Buy Box since when, as it last looked, and each day's share of the time it saw the seller hold it. A time between two looks that no line speaks of is no data. */
+    /** A source's line over the days drawn: who holds the Buy Box since when, at its last look with a finding, and each day's share of the time it saw the seller hold it. A time between two looks that no line speaks of is no data. */
     function sourceLine(all, shown) {
-      const newest = all.reduce((a, b) => ((b.looked || +b.at) >= (a.looked || +a.at) ? b : a)), source = newest.source;
+      const newest = all.reduce((a, b) => ((a.failed && !b.failed) || (a.failed === b.failed && (b.looked || +b.at) >= (a.looked || +a.at)) ? b : a)), source = newest.source;
       const when = (ms, d = new Date()) => { const at = new Date(ms); return keyOf(at) === keyOf(d) ? `${two(at.getHours())}:${two(at.getMinutes())}` : md(at); };
       const who = ({ won, by }) => (won === true ? { state: W.yours() } : by != null ? { name: by } : { state: won !== false ? W.whoKnows() : by === null ? W.nobody() : W.notHeld() });
       const say = (one, d) => (Number.isFinite(one.since) ? W.since(who(one), when(one.since, d)) : who(one).name ?? who(one).state);

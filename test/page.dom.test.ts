@@ -1616,6 +1616,19 @@ it("says what a source's line leaves out as not known: nobody, nobody named, no 
   }
 });
 
+it("a source with no new look: the day of that check has no data, the head stays its last finding and the days before keep theirs; with no finding at all the holder is not known", async () => {
+  const held = found(1, "B000000001", { looked: utcOf(day(1, 6)), won: true, by: "A2SELLER00001", since: utcOf(day(4, 6)) }), none = { looked: utcOf(day(1, 6)), failed: "no new look" };
+  open(boardOf([held])); await settle();
+  const before = [sourceHeads(cards()[0]!), values(cards()[0]!)];
+  expect(before[0]![0]).toMatch(/^Shelfglass \| Held by you since /);
+  expect(before[1]!.slice(-2)).toEqual(["full", "none"]);
+  open(boardOf([held, found(0, "B000000001", none)])); await settle();
+  expect([sourceHeads(cards()[0]!), values(cards()[0]!)]).toEqual(before);
+  open(boardOf([found(0, "B000000001", none)])); await settle();
+  expect(sourceHeads(cards()[0]!)[0]).toMatch(/^Shelfglass \| Holder unknown \| Updated /);
+  expect(new Set(values(cards()[0]!))).toEqual(new Set(["none"]));
+});
+
 it("beside the guard's own checks a source is folded under them, in one line that opens in place, and changes no figure, no day and no ✓ of theirs", async () => {
   const lost = { looked: utcOf(day(1, 6)), won: false, by: "A3OTHER000001", since: utcOf(day(4, 6)) };
   const own = listing("B000000001", US, { checks: [[day(1, 9), true, "A2SELLER00001"], [day(0, 0), true, "A2SELLER00001"]] });
