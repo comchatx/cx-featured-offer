@@ -28,9 +28,9 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 
 ## What the Buy Box page reads
 
-These files are the guard's own record, and each check adds its lines, also one that found nothing changed. Each listing's line is written by itself as soon as Amazon has answered for it, before its cause, any change or the minimum price, and a loss is told then; the lines of one check need not come together. The day's file holds the earlier checks of the day too, each with its own answer.
+These files are the guard's own record, and each check adds its lines, also one asked for in the chat or one that found nothing changed. Each listing's line is written by itself as soon as Amazon has answered for it, before its cause, any change or the minimum price, and a loss is told then; the lines of one check need not come together. The day's file holds the day's earlier checks too, each with its own answer.
 
-- `buy-box/<YYYY-MM-DD>.jsonl` on the seller's board, the day in UTC, a line for each listing of each check:
+- `/tenant/board/<person>/buy-box/<YYYY-MM-DD>.jsonl`, the day in UTC, a line for each listing of each check:
 
   {"at":"2026-12-22T08:17:00Z","marketplace":"ATVPDKIKX0DER","asin":"B000000000","sku":"KETTLE-1","won":false,"by":"<who holds the Buy Box, the seller id or name Amazon gives; with nobody, or nobody known, the line has no by>"}
 
@@ -45,7 +45,7 @@ These files are the guard's own record, and each check adds its lines, also one 
 - The page shows up to 90 days. After each check the guard's own program fetches the ones it still lacks and writes their lines in `shares/`; a check does neither. Amazon has each day's share for two years back, in a report for each day and marketplace, and takes three requests for them in five minutes.
 
 - Where the seller has several stores, `store` stands on each line, and `storeName`, Amazon's name for it.
-- The `.json` files in `buy-box/` and `buy-box/checks/` hold the days before this form, and what was done about problems settled then. The page reads them too.
+- The `.json` files in `buy-box/` and `buy-box/checks/` hold the days before this form, and what was done about problems settled then.
 
 ## Amazon's replies
 
