@@ -8,7 +8,6 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 ## The Instructions
 
 - What holds for every listing is the Instructions, the lines under the head of `helpers/agent-buy-box.md` on the seller's board. The head is cx Helpers'.
-- One listing's own terms are in `/tenant/listings/<ASIN>/featured-offer.md`.
 - What the seller says of the guard is written there, and changed when they change it.
 - A line that names listings, marketplaces or stores holds for those.
 - A listing's floor is the higher of two: the figure in the seller's words, and the minimum price that stands at Amazon now. Where the words allow price changes, a check raises that minimum to the figure and never lowers it; where they do not, the guard leaves it alone. A new floor from the seller takes the place of the minimum there, also a lower one, and they hear the old figure and the new.
