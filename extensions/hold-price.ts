@@ -1,63 +1,80 @@
-import { createHash } from "node:crypto";
-import { appendFileSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { HELPER_NAME } from "./helper-name.js";
 import { boardOf } from "./past-days.js";
 
 /**
- * What the seller says in the chat is kept word for word, each with the 指令 as they stood. While they stand so, the guard's helper is
- * refused a change of a listing, and is shown the sentences: cx may have promised and not written it down.
+ * What the seller says in the chat is kept word for word on their own board, each sentence with the 指令 as they stood. While they stand
+ * so, the guard's helper is refused a change of a listing and is shown the sentences: cx may have promised and not written it down. A
+ * person's words hold that person's guard alone. Whatever cannot be read or told for certain is refused.
  */
-/** The most characters of the sentences a refusal holds: after weeks of chat the older ones are left to their file. */
-const MOST = 20_000;
-type Said = { readonly at?: string; readonly text?: string; readonly rules?: string | null; readonly read?: true };
-const filesOf = (board: string) => ({ said: join(board, "buy-box", ".said.jsonl"), rules: join(board, "helpers", `agent-${HELPER_NAME.agent}.md`) });
+type Said = { readonly id: string; readonly at: string; readonly text: string; readonly rules: string };
+/** `said`: a first row that says the record was begun, then a row a sentence. `apart`: the ids of those the helper says do not concern the guard; nobody else writes it. */
+const filesOf = (board: string) => ({ said: join(board, "buy-box", ".said.jsonl"), apart: join(board, "buy-box", ".said-apart"), rules: join(board, "helpers", `agent-${HELPER_NAME.agent}.md`) });
+/** Where a sentence goes that has no board: it holds every guard here. */
+const lostIn = (cwd: string): string => join(cwd, ".said-without-a-board.jsonl");
 /** The 指令 alone, by their hash: cx Helpers writes the head over them for reasons of its own. */
-const rulesOf = (file: string): string => createHash("sha256").update(readFileSync(file, "utf8").replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim()).digest("hex");
-const orNull = <T>(value: () => T): T | null => { try { return value(); } catch { return null; } };
-/** A line cut off is a sentence nobody can place: it is shown as it is. */
-const lineOf = (line: string): Said => orNull(() => JSON.parse(line) as Said) ?? { text: line, rules: null };
-const linesIn = (file: string): Said[] => { try { return readFileSync(file, "utf8").split("\n").filter(Boolean).map(lineOf); } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; } };
+const rulesOf = (raw: string): string => createHash("sha256").update(raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim()).digest("hex");
+const orNone = (file: string): string => { try { return readFileSync(file, "utf8"); } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return ""; throw error; } };
 
-/** Whether a command changes a listing, and so maybe its price, as far as the command itself shows it. */
-export const changes = (command: string): boolean => /\bcx\s+raw\b/.test(command) && ((/\b(PATCH|PUT|POST)\b/i.test(command) && /\/listings\//.test(command)) || (/\bPOST\b/i.test(command) && /\/feeds\//.test(command)));
+function saidIn(file: string): Said[] {
+  const [first, ...rows] = readFileSync(file, "utf8").trimEnd().split("\n").map((line) => JSON.parse(line) as Record<string, unknown> | null);
+  if (typeof first?.["begun"] !== "string" || !rows.every((row) => ["id", "at", "text", "rules"].every((name) => typeof row?.[name] === "string"))) throw new Error("a row not understood");
+  return rows as unknown as Said[];
+}
 
-/** The refusal of a change, none where nothing is open. Shown once, the same sentences are settled by the helper saving the 指令, changed or not. */
-export function holder(board: string | undefined): () => string | undefined {
-  let shown: { readonly lines: number; readonly saved: number } | undefined;
-  return () => {
-    try {
-      const { said, rules } = filesOf(board!), now = rulesOf(rules), saved = statSync(rules).mtimeMs, all = linesIn(said);
-      const open = all.slice(all.findLastIndex((one) => one.read) + 1).filter((one) => one.rules === null || one.rules === now);
-      if (open.length === 0) return undefined;
-      if (shown?.lines === all.length && shown.saved !== saved) { appendFileSync(said, `${JSON.stringify({ read: true })}\n`); return undefined; }
-      shown = { lines: all.length, saved };
-      const words = open.map((one) => `- ${one.at ?? "?"}: ${one.text}`).join("\n"), cut = words.length > MOST;
-      return `Not run: this command can change a listing's price, and the seller has said this in the chat since the Instructions were last written:\n\n${cut ? `(The newest of it; read the rest in \`${said}\`, its last ${open.length} lines.)\n…${words.slice(-MOST)}` : words}\n\nWhat of it concerns the guard goes into \`${rules}\` first, also a limit or a stop cx has only promised. Where none of it does, save that file as it stands (\`touch\`). Then judge by the Instructions as they are now whether this change is still allowed; if it is, send it again.`;
-    } catch { return "Not run: this command can change a listing's price, and what the seller has said since the Instructions were last written cannot be read. Change no price; tell the seller why."; }
-  };
+/**
+ * Whether a command changes a listing, and so maybe its price, as far as it shows: `cx raw` takes no request without `--method` and `--path`.
+ * A plain GET is none, nor a write to a path that is plainly another's; what stands in a variable is taken for a change.
+ */
+export function changes(command: string): boolean {
+  const plain = command.replace(/\\\r?\n/g, "").replace(/['"\\]/g, "").replace(/[,[\]()]/g, " ");
+  return plain.split(/(?:\bcx|\$\{?\w+\}?)\s+raw\b/).slice(1).some((args) => {
+    const method = /--method[\s=]+(\S+)/.exec(args)?.[1], path = /--path[\s=]+(\S+)/.exec(args)?.[1] ?? "";
+    if (method === undefined) return /\s[$`]/.test(args.split(/[\n;|&]/)[0]!);
+    return !/^(GET|HEAD)\b/i.test(method) && (path.includes("..") || !/^\/(?!listings\/|feeds\/)[a-z][\w-]*\//i.test(path));
+  });
+}
+
+/** The refusal of a change, none where nothing the seller said stands open. After weeks of chat it holds the newest 20,000 characters. */
+function refusal(cwd: string): string | undefined {
+  try {
+    // Whose words they are has to be known: with no board the next line throws.
+    const board = existsSync(lostIn(cwd)) ? undefined : boardOf(cwd);
+    const { said, apart, rules } = filesOf(board!), now = rulesOf(readFileSync(rules, "utf8")), named = new Set(orNone(apart).split(/\s+/));
+    const open = saidIn(said).filter((one) => one.rules === now && !named.has(one.id));
+    if (open.length === 0) return undefined;
+    const words = open.map((one) => `- ${one.id}, ${one.at}: ${one.text}`).join("\n");
+    return `Not run: this command can change a listing's price, and the seller has said this in the chat since the Instructions were last written (${open.length} in all, the last lines of \`${said}\`):\n\n${words.slice(-20_000)}\n\nWhat of it concerns the guard, its listings or their prices goes into the Instructions first, in words, in \`${rules}\`: also a limit or a stop cx has only promised. Only a sentence that has nothing to do with them is named instead, by its id, on a line of its own at the end of \`${apart}\`. Then judge by the Instructions as they are now whether this change is still allowed; if it is, send it again.`;
+  } catch { return "Not run: this command can change a listing's price, and what the seller has said since the Instructions were last written cannot be read. Change no price at this check; tell the seller that and why."; }
 }
 
 export default function (pi: ExtensionAPI): void {
   if (process.env["PI_SUBAGENT_CHILD"] !== "1") {
-    pi.on("input", ({ source, text }, ctx) => {
-      const board = boardOf(ctx.cwd);
-      // What a program sends is not the seller's.
-      if (source === "extension" || text.trim() === "" || board === undefined) return;
-      const { said, rules } = filesOf(board);
+    pi.on("session_start", (_event, ctx) => {
+      const board = boardOf(ctx.cwd), said = board === undefined ? undefined : filesOf(board).said;
+      if (said === undefined) return;
       mkdirSync(dirname(said), { recursive: true });
-      appendFileSync(said, `${JSON.stringify({ at: new Date().toISOString(), text, rules: orNull(() => rulesOf(rules)) })}\n`);
+      try { writeFileSync(said, `${JSON.stringify({ begun: new Date().toISOString() })}\n`, { flag: "wx" }); } catch { /* it stands, or its lack holds the price */ }
+    });
+    pi.on("input", ({ source, text }, ctx) => {
+      // What a program sends is not the seller's.
+      if (source === "extension" || text.trim() === "") return;
+      const board = boardOf(ctx.cwd), file = board === undefined ? lostIn(ctx.cwd) : filesOf(board).said;
+      let rules: string | null = null;
+      try { rules = board === undefined ? null : rulesOf(orNone(filesOf(board).rules)); } catch { /* the row says it is not known */ }
+      appendFileSync(file, `${JSON.stringify({ id: randomUUID().slice(0, 8), at: new Date().toISOString(), text, rules })}\n`);
     });
     return;
   }
-  const job = orNull(() => JSON.parse(readFileSync(join(process.env["CX_HELPER_RUN"]!, "job.json"), "utf8")) as { agent?: unknown });
-  if (job !== null && job.agent !== HELPER_NAME.agent) return;
-  let held: (() => string | undefined) | undefined;
+  let agent: unknown;
+  try { agent = (JSON.parse(readFileSync(join(process.env["CX_HELPER_RUN"]!, "job.json"), "utf8")) as { agent?: unknown }).agent; } catch { /* a helper that does not say whose it is counts as the guard's */ }
+  if (typeof agent === "string" && agent !== HELPER_NAME.agent) return;
   pi.on("tool_call", ({ input }, ctx) => {
     const { command } = input as { command?: unknown };
-    if (typeof command !== "string" || !changes(command)) return;
-    const reason = (held ??= holder(boardOf(ctx.cwd)))();
+    const reason = typeof command === "string" && changes(command) ? refusal(ctx.cwd) : undefined;
     return reason === undefined ? undefined : { block: true, reason };
   });
 }
