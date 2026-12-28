@@ -73,7 +73,7 @@ it("the tarball holds the helper, the template, the skill, the extensions, the b
     { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>;
   const packs = Array.isArray(answer) ? answer : Object.values(answer);
   expect(packs).toHaveLength(1);
-  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/helper-name.ts", "extensions/past-days.ts", "package.json", "page/buybox.html", "page/guard.js", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
+  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/helper-name.ts", "extensions/past-days.ts", "package.json", "page/buybox.html", "page/guard.js", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md", "skills/guard-instruction/page.md"]);
 }, 60_000);
 
 it("the comchatx field carries no description, which the Plugins page never draws: the card's Chinese line is about", () => {

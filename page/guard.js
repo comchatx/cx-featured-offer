@@ -733,16 +733,18 @@
     const checksOf = (d) => {
       if (opts.total) return L.checked.get(keyOf(d)) ?? null;
       if (shareOf(d) !== null) return null;
-      const made = L.checks.filter((one) => keyOf(one.at) === keyOf(d) && typeof one.won === "boolean");
-      return made.length === 0 ? null : { v: wonOf(made.filter((one) => one.won).length, made.length), made: made.length };
+      const day = byDay(L).won.get(keyOf(d));
+      return day === undefined ? null : { v: wonOf(day.won, day.made), made: day.made };
     };
+    /** The checks of a day, or of its `hour`. */
+    const checksOn = (d, hour) => (byDay(L).on.get(keyOf(d)) ?? []).filter((one) => hour === undefined || one.at.getHours() === hour);
     const problemsOf = (d) => order(L.problems.filter((one) => keyOf(one.at) === keyOf(d)));
     /** The month's file of a day's share, where the board has it and it is not read. */
     const monthUnread = (d) => [`shares/${keyOf(d).slice(0, 7)}.jsonl`].filter((file) => listed.has(file) && !kept.has(file));
     /** A day's files not read yet: its checks' and its share's. */
     const unreadOn = (d) => [...utcDates(d).flatMap((date) => dayFiles.get(date) ?? []).filter((file) => !kept.has(file)), ...monthUnread(d)];
     /** Whether this day, or its `hour`, may not be said to be in order: its checks or the listing's cards are not all read, its latest check got no answer, one lost, or a problem of it has no card here. */
-    const unsaidOn = (d, hour) => L.unread || unreadOn(d).length > 0 || unanswered(L.checks.filter((one) => keyOf(one.at) === keyOf(d) && (hour === undefined || one.at.getHours() === hour))) || L.unsaid.some((one) => keyOf(one) === keyOf(d) && (hour === undefined || one.getHours() === hour)) || L.checks.some((one) => one.won === false && keyOf(one.at) === keyOf(d) && (hour === undefined || one.at.getHours() === hour));
+    const unsaidOn = (d, hour) => L.unread || unreadOn(d).length > 0 || unanswered(checksOn(d, hour)) || L.unsaid.some((one) => keyOf(one) === keyOf(d) && (hour === undefined || one.getHours() === hour)) || checksOn(d, hour).some((one) => one.won === false);
     let span = 30, at = days.findIndex((d) => keyOf(d) === view.openDays.get(L.file)), openFor = null, touchMode = false, hideTimer;
     if (at < 0) at = null;
     /** Opens a day by the hour, or folds it with none; it stays so when the page draws the listing again. */
@@ -872,7 +874,7 @@
     const dayNow = (d) => { const c = checksOf(d), v = c === null ? shareOf(d) : c.v, problems = problemsOf(d); return { v, problems, unsaid: unsaidOn(d), head: `${md(d)}${says(v, c?.made, problems.length > 0 || unreadOn(d).length > 0)}` }; };
     /** The same of an hour: the share of its checks that found the seller holding the Buy Box, and who held it at its last check, by name, another offer of the seller's own said as that; where nobody is named, that share. */
     const hourNow = (d, hour) => {
-      const made = L.checks.filter((one) => keyOf(one.at) === keyOf(d) && one.at.getHours() === hour && typeof one.won === "boolean"), found = made.at(-1);
+      const made = checksOn(d, hour).filter((one) => typeof one.won === "boolean"), found = made.at(-1);
       const v = found === undefined ? null : wonOf(made.filter((one) => one.won).length, made.length), problems = problemsOf(d).filter((one) => one.hour === hour);
       const held = found?.other ? W.mine() : found?.by ?? (found?.won ? L.storeName : undefined);
       return { v, problems, unsaid: unsaidOn(d, hour), head: `${clock(hour)}${held === undefined ? says(v, made.length, problems.length > 0 || unreadOn(d).length > 0) : `${dot}${held}`}` };
@@ -1193,7 +1195,7 @@
   function neverHeld(L) {
     if (!S.whole || !daysNow().every((d) => L.shares.has(keyOf(d)) || utcDates(d).flatMap((date) => dayFiles.get(date) ?? []).every(fresh))) return undefined;
     const days = new Map([...L.shares].map(([key, share]) => [key, share > 0]));
-    for (const one of L.checks) if (typeof one.won === "boolean") days.set(keyOf(one.at), days.get(keyOf(one.at)) === true || one.won);
+    for (const [key, { won }] of byDay(L).won) days.set(key, days.get(key) === true || won > 0);
     const last = L.checks.at(-1);
     return days.size < 2 || [...days.values()].includes(true) ? undefined : h("p", { class: "bb-line" }, W.never(days.size, last?.won === false && last.by !== undefined));
   }
@@ -1207,16 +1209,18 @@
     const shares = new Map([...days].map((key) => [key, meanOf(listings.map((one) => one.shares.get(key) ?? null)) ?? null]).filter(([, v]) => v !== null));
     return { file: "all", asin: "", market: "", name: W.all(), gone: false, shares, problems: [], unsaid: [], checks: [], found: [], checked: checkedOf(listings, (day) => (days.has(day) ? undefined : day)) };
   }
-  /** A listing's checks won and made by day, counted once for each reading of its files. They stand in order of time, so a day is asked for only where the one before has ended. */
-  const counted = new WeakMap();
-  function daysOf({ checks }) {
-    const days = counted.get(checks) ?? new Map();
-    if (counted.has(checks)) return days;
-    counted.set(checks, days);
-    let end = 0, day;
-    for (const { at, won } of checks) if (typeof won === "boolean") {
-      if (+at >= end) { end = new Date(at).setHours(24, 0, 0, 0); days.set(keyOf(at), (day = { won: 0, made: 0 })); }
-      day.won += won; day.made += 1;
+  /** A listing's checks by day, `on`, and those won and made of a day that has a finding, `won`: sorted once for each reading of its files. They stand in order of time, so a day is asked for only where the one before has ended. */
+  const sorted = new WeakMap();
+  function byDay({ checks }) {
+    let days = sorted.get(checks), end = 0, key;
+    if (days !== undefined) return days;
+    sorted.set(checks, (days = { on: new Map(), won: new Map() }));
+    for (const one of checks) {
+      if (+one.at >= end) { end = new Date(one.at).setHours(24, 0, 0, 0); days.on.set((key = keyOf(one.at)), []); }
+      days.on.get(key).push(one);
+      if (typeof one.won !== "boolean") continue;
+      const day = days.won.get(key) ?? { won: 0, made: 0 };
+      days.won.set(key, { won: day.won + one.won, made: day.made + 1 });
     }
     return days;
   }
@@ -1225,7 +1229,7 @@
     const found = new Map();
     for (const one of listings) {
       const own = new Map();
-      for (const [day, { won, made }] of daysOf(one)) { const key = of(day), was = own.get(key); if (key !== undefined) own.set(key, { won: won + (was?.won ?? 0), made: made + (was?.made ?? 0) }); }
+      for (const [day, { won, made }] of byDay(one).won) { const key = of(day), was = own.get(key); if (key !== undefined) own.set(key, { won: won + (was?.won ?? 0), made: made + (was?.made ?? 0) }); }
       for (const [key, { won, made }] of own) { const all = found.get(key) ?? { v: [], made: 0 }; found.set(key, all); all.v.push(wonOf(won, made)); all.made = Math.max(all.made, made); }
     }
     return new Map([...found].map(([key, { v, made }]) => [key, { v: meanOf(v), made }]));

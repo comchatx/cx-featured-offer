@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- You can ask cx to rearrange the Buy Box page, add to it, or make a page for one marketplace or store. The page is now an arrangement of pieces, `<cx-featured-offer-guard show="…">`, each taking a marketplace, a store and a number of days. A release goes on changing the pieces and leaves your arrangement as it is. The package's own page comes back when you ask.
+- On a wide board the Tab key reaches the helper's card after the board's own card. It came after the listings.
+- With an Inbox before 0.12.0, open problems stand in a card of their own under the figures.
+- The page draws faster where listings have many checks and no percentage of Amazon's yet.
+- A lost Buy Box that came back by itself has its card in the Inbox settled by the check that finds it.
+
 ## 0.12.1
 
 - The skill now tells cx to record checks requested in chat and gives the full path the Buy Box page reads.

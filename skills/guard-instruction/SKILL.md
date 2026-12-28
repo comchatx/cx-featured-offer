@@ -1,6 +1,6 @@
 ---
 name: guard-instruction
-description: "The Amazon Buy Box guard: where the seller's words for it are kept, how a guard is a scheduled task, what the board's Buy Box page reads, and what Amazon's replies say of who holds the Buy Box. For setting up or changing a guard, and for a check."
+description: "The Amazon Buy Box guard: where the seller's words for it are kept, how a guard is a scheduled task, what the board's Buy Box page reads and how it is rearranged, and what Amazon's replies say of who holds the Buy Box. For setting up or changing a guard, and for a check."
 ---
 
 The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s `featured-offer` skill. The files named here are the computer's; the seller knows them as 指令 / Instructions, 收件箱 / the Inbox and the Buy Box page.
@@ -23,7 +23,7 @@ The causes of a lost Buy Box and what mends them are in `cx-listing-playbook`'s 
 
 - A problem is a card in the seller's Inbox, in the `cx-board-tasks` skill's form, named `<YYYYMMDD-HHMMSS>-buybox-<marketplace id>-<asin>.md`, the time in UTC: the Buy Box page finds the listing by that name. Its head has `from: "@comchatx/cx-featured-offer"` and, where the seller has several stores, `store`.
 - The card alone says the problem's title, how urgent it is and whether it is done.
-- `did` in its head, with `done: read` and `doneAt`, the time it was settled, is what you changed that brought the Buy Box back, in the seller's language. A card done with no `did` is the seller's.
+- `did` in its head, with `done: read` and `doneAt`, the time it was settled, is what you changed that brought the Buy Box back, in the seller's language. A loss a check finds held again with nothing changed is settled too, and `did` says that. A card done with no `did` is the seller's.
 - A new loss, a Buy Box that came back and a listing that could not be checked are news to the seller. A listing that could not be checked for the same reason as at the check before is not. A check with no news leaves no card and no message.
 
 ## What the Buy Box page reads
@@ -39,7 +39,6 @@ These files are the guard's own record, and each check adds its lines, also one 
   {"at":"2026-12-22T08:17:00Z","marketplace":"ATVPDKIKX0DER","asin":"B000000000","source":"<its name>","looked":"2026-12-22T03:00:00Z","won":false,"by":"<who holds the Buy Box, the seller id or name it gives>","since":"2026-12-19T03:00:00Z"}
 
   `looked` is when that source last looked, and `since` from when on its record has this holder. Where that look is over a day old, `failed` stands in place of `won`, `by` and `since`.
-- A line without `source` is one check of the guard's own.
 - `at` is when Amazon answered: `fetched_at` in the `.ask.json` beside the reply the line was read from.
 - `cx raw` saves a reply only when one came, and an error reply is saved too. After a call with no answer, the newest saved reply is an earlier check's; the call's exit code is then not 0.
 - `won` is the check's finding. A listing nobody holds is `won: false`. A held line's `by` is the seller's own id, left out only where Amazon gives none. In place of `won`, `failed` says why there is no finding, and `gone: true` that the listing is no longer in the store.
@@ -47,7 +46,8 @@ These files are the guard's own record, and each check adds its lines, also one 
 
   {"day":"2026-12-20","marketplace":"ATVPDKIKX0DER","asin":"B000000000","share":96.4}
 
-- The page shows up to 90 days. After each check the guard's own program fetches the ones it still lacks and writes their lines in `shares/`; a check does neither. Amazon has each day's share for two years back, in a report for each day and marketplace, and takes three requests for them in five minutes.
+- The page is made of pieces to move, narrow to a marketplace, store or days, or put on another page: `page.md` beside this file.
+- After each check the guard's own program fetches the shares it lacks into `shares/`; a check does not.
 
 - Where the seller has several stores, `store` stands on each line, and `storeName`, Amazon's name for it.
 - The `.json` files in `buy-box/` and `buy-box/checks/` hold the days before this form, and what was done about problems settled then.
