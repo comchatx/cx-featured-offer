@@ -102,7 +102,7 @@ it("the README names no other plugin: what the package builds on is its manifest
 it("the skill says where the seller's words are: the Instructions under the head of the helper's own file, and nowhere else whether prices may change; an old sentence goes when a new one comes", () => {
   const text = readFileSync(join(ROOT, "skills", "guard-instruction", "SKILL.md"), "utf8").replace(/\s+/g, " ");
   for (const said of ["What the seller says stands in the Instructions, the lines under the head of `helpers/agent-buy-box.md` on their board. The head is cx Helpers'.", "Whether prices may change, and how low, stands there alone, not in a task or `/tenant/listings/<ASIN>/featured-offer.md`.",
-    "A new sentence replaces the old one at once, in every copy too.", "A line that names listings, marketplaces or stores holds for those."]) expect(text).toContain(said);
+    "A new sentence replaces the old one at once; its copies go.", "A line that names listings, marketplaces or stores holds for those."]) expect(text).toContain(said);
 });
 
 it("declares its board page: the tab's folder buy-box, drawn by page/buybox.html, named Buy Box in both languages, and the commands its keys send: the scheduler's cron, and cx-background, which stops a helper's background command", () => {
