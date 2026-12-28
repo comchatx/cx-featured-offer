@@ -158,12 +158,23 @@ const FRAMED = `<script>
     parent.postMessage({ press: at && { x: at.left + 20, y: at.top, height: at.height, words: one.textContent, focus: document.activeElement === one } }, "*"); });
 </script>`;
 
+const GUARD = readFileSync(join(ROOT, "page", "guard.js"), "utf8");
+/** A page of a seller's own with no layout of the package's: two scopes, and the part `head`: before the page, as the board puts it; `body`: after its pieces; `copy`: there twice, the page's own copy last. */
+const ownPage = (part: string): string => {
+  const tag = `<script>${GUARD}</script>`, given = bridge("en", "light"), piece = (show: string, more = ""): string => `<cx-featured-offer-guard show="${show}" ${more}></cx-featured-offer-guard>`;
+  return `<!doctype html>${part === "body" ? given.replace(tag, () => "") : given}<html><head><title>Own</title></head><body class="kit">${piece("figures")}${piece("figures", 'marketplace="JP" days="7"')}${piece("listings", 'marketplace="JP" days="7"')}${part === "head" ? "" : tag}</body></html>`;
+};
+
 let server: Server;
 let address = "";
 async function served(request: IncomingMessage, response: ServerResponse, html: string): Promise<void> {
   const url = new URL(request.url ?? "/", "http://production.invalid");
   if (url.pathname === "/board") {
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(BOARD.replace("PAGE", `http://localhost:${(server.address() as { port: number }).port}/?framed`));
+    return;
+  }
+  if (url.pathname === "/own") {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(ownPage(url.searchParams.get("part")!));
     return;
   }
   if (url.pathname === "/") {
@@ -381,6 +392,22 @@ it.skipIf(at === undefined)("production's timings: a list refused for 10 s draws
     expect(box.lists).toBeLessThanOrEqual(5);
   } finally { await browser.close(); }
 }, LONG);
+
+it.skipIf(at === undefined)("a piece draws in any page: its part before the page, after its pieces, or there twice, and two scopes side by side", async () => {
+  box.listMs = 0; box.readMs = 0; box.listFails = false; box.helpers = new Map(); box.files = WORLDS["stores"]!();
+  const browser = await chrome(at!, 700, 900);
+  try {
+    for (const part of ["head", "body", "copy"]) {
+      await browser.open(`${address}own?part=${part}`);
+      type Own = { guarded: (string | null)[]; names: (string | null)[]; blocks: number[]; styles: number; tall: boolean };
+      const seen = (): Promise<Own> => browser.evaluate<Own>(`({ guarded: [...document.querySelectorAll('[show="figures"]')].map((one) => one.querySelectorAll("dd")[1]?.textContent ?? null), names: [...document.querySelectorAll("article .bb-name")].map((one) => one.textContent),
+        blocks: [...document.querySelectorAll("article")].map((one) => one.querySelectorAll(".bb-block").length), styles: document.querySelectorAll("style#cx-featured-offer-guard").length, tall: [...document.querySelectorAll("[show]")].every((one) => one.getBoundingClientRect().height > 20) })`);
+      let now = await seen();
+      for (let n = 0; n < 40 && now.guarded[0] !== "7"; n += 1) { await pause(100); now = await seen(); }
+      expect([part, now]).toEqual([part, { guarded: ["7", "2"], names: ["JP-1", "JP-2"], blocks: [7, 7], styles: 1, tall: true }]);
+    }
+  } finally { await browser.close(); }
+}, 60_000);
 
 /** What a seller's browser pays, kept from the first moment: each long task, and when the rows came. */
 const MEASURE = `<script>
