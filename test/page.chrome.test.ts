@@ -153,9 +153,12 @@ const BOARD = `<!doctype html><style>body { margin: 0 } #board { height: 700px; 
     .then((one) => one && { ...one, y: one.y + frame.getBoundingClientRect().top });
 </script>`;
 const FRAMED = `<script>
+  // What came of a press, for a test that finds none: each event with its place and its target, and how often the page had been drawn by then.
+  const met = [];
+  for (const kind of ["pointerdown", "pointerup", "click"]) addEventListener(kind, ({ clientX, clientY, target }) => met.push([kind, Math.round(clientX), Math.round(clientY), target.closest?.(".bb-more")?.textContent ?? target.className ?? "", "draws " + document.querySelector("[data-draws]")?.dataset.draws].join(" ")), true);
   new ResizeObserver(() => parent.postMessage({ height: Math.ceil(document.documentElement.getBoundingClientRect().height) }, "*")).observe(document.documentElement);
   addEventListener("message", ({ data }) => { if (data !== "press") return; const one = document.querySelector(".bb-open .bb-more"), at = one?.getBoundingClientRect();
-    parent.postMessage({ press: at && { x: at.left + 20, y: at.top, height: at.height, words: one.textContent, focus: document.activeElement === one } }, "*"); });
+    parent.postMessage({ press: at && { x: at.left + 20, y: at.top, height: at.height, words: one.textContent, focus: document.activeElement === one, met } }, "*"); });
 </script>`;
 
 const GUARD = readFileSync(join(ROOT, "page", "guard.js"), "utf8");
@@ -277,7 +280,7 @@ it.skipIf(at === undefined || !process.env["STILLS_DIR"])("today's bar, a still:
 }, 60_000);
 
 it.skipIf(at === undefined)("in the board's frame, 「收起」 pressed far down a long list is in view after it, the keyboard on it", async () => {
-  type Press = { x: number; y: number; height: number; words: string; focus: boolean };
+  type Press = { x: number; y: number; height: number; words: string; focus: boolean; met: string[] };
   box.listMs = 0; box.readMs = 0; box.listFails = false; box.helpers = new Map(); box.files = WORLDS["many"]!();
   const browser = await chrome(at!, 390, 700);
   try {
@@ -295,9 +298,10 @@ it.skipIf(at === undefined)("in the board's frame, 「收起」 pressed far down
       return press();
     };
     for (const y of [600, 100]) {
-      expect((await pressAt(200)).words, `${y}`).toBe("Show less");
+      const opened = await pressAt(200);
+      expect(opened.words, `${y}: the page met ${JSON.stringify(opened.met)}`).toBe("Show less");
       const after = await pressAt(y);
-      expect([after.words, after.focus, after.y > -1 && after.y + after.height < 701], `${y}: at ${after.y}`).toEqual(["View 22 more", true, true]);
+      expect([after.words, after.focus, after.y > -1 && after.y + after.height < 701], `${y}: at ${after.y}, the page met ${JSON.stringify(after.met)}`).toEqual(["View 22 more", true, true]);
     }
   } finally { await browser.close(); }
 }, 60_000);
