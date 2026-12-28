@@ -1376,10 +1376,16 @@ it("the skill's own example lines and card name are what the page reads: a listi
   blocks(cards()[0]!).at(-1)!.click();
   await settle();
   expect(blocks(cards()[0]!)[0]!.getAttribute("aria-label")).toBe(`00:00 · ${String(check!["by"])}`);
+  // Amazon's own seller id is said as Amazon.
+  const amazons = open({ files: { [`${today.at.slice(0, 10)}.jsonl`]: `${JSON.stringify({ ...check, at: today.at, won: false, by: "ATVPDKIKX0DER" })}\n` }, cards: {} });
+  await loadsEnded(amazons.board.list);
+  blocks(cards()[0]!).at(-1)!.click();
+  await settle();
+  expect(blocks(cards()[0]!)[0]!.getAttribute("aria-label")).toBe("00:00 · Amazon");
   // Another source's line, as the skill writes it, is that source's.
   const theirs = open({ files: { [`${today.at.slice(0, 10)}.jsonl`]: `${JSON.stringify({ ...other, looked: today.at })}\n` }, cards: {} });
   await loadsEnded(theirs.board.list);
-  expect(document.querySelector(".bb-src-head")!.textContent).toMatch(/^<its name><who holds the Buy Box, the seller id or name it gives> since .+Updated 00:01$/);
+  expect(document.querySelector(".bb-src-head")!.textContent).toMatch(/^<its name><who holds the Buy Box, the name it gives, or else the id> since .+Updated 00:01$/);
 });
 
 it("a line that is no fact, as a check cut off leaves, is passed over, and the file's others stand", async () => {
@@ -1614,7 +1620,7 @@ it("a source's looks with no `since` speak of their own moment: the days between
 });
 
 it("says what a source's line leaves out as not known: nobody, nobody named, no finding, and no time of its look", async () => {
-  for (const [more, words] of [[{ won: false, by: null, since: utcOf(day(0, 0)) }, "No holder since 00:00"], [{ won: false }, "Not held by you"], [{ by: "A3OTHER000001" }, "A3OTHER000001"], [{}, "Holder unknown"], [{ won: true, by: "A2SELLER00001" }, "Held by you"]] as const) {
+  for (const [more, words] of [[{ won: false, by: null, since: utcOf(day(0, 0)) }, "No holder since 00:00"], [{ won: false }, "Not held by you"], [{ by: "A3OTHER000001" }, "A3OTHER000001"], [{ won: false, by: "ATVPDKIKX0DER" }, "Amazon"], [{ won: false, by: "AN1VRQENFRJN5", since: utcOf(day(0, 0)) }, "Amazon since 00:00"], [{}, "Holder unknown"], [{ won: true, by: "A2SELLER00001" }, "Held by you"]] as const) {
     const page = open(boardOf([found(0, "B000000001", more)]));
     await loadsEnded(page.board.list);
     expect(sourceHeads(cards()[0]!)).toEqual([`Shelfglass | ${words}`]);

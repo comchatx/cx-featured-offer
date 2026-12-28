@@ -259,6 +259,11 @@
     ["A1PA6795UKMFR9", "DE"], ["APJ6JRA9NG5V4", "IT"], ["A2NODRKZP88ZB9", "SE"], ["AE08WJ6YKNBMC", "ZA"], ["A1C3SOZRARQ6R3", "PL"], ["ARBP9OOSHTCHU", "EG"],
     ["A33AVAJ2PDY3EV", "TR"], ["A17E79C6D8DWNP", "SA"], ["A2VIGQ35RCS4UG", "AE"], ["A21TJRUUN4KGV", "IN"], ["A19VAU5U5O7RUS", "SG"], ["A39IBJ37TRP1C6", "AU"],
     ["A1VC38T7YXB528", "JP"]];
+  // Amazon's own seller ids, as its sites' seller filter and seller profiles name them, read on 28 December 2026: the US and Canada, Mexico and Brazil, Germany, Italy, Spain, the Netherlands,
+  // Sweden, Belgium and Ireland, Turkey, Saudi Arabia, Japan. The US one is the id of its marketplace too. Another's id is drawn as the line has it.
+  const RETAIL = new Set(["ATVPDKIKX0DER", "A3DWYIK6Y9EEQB", "AVDBXBAVVSXLQ", "A1ZZFT5FULY4LN", "A3JWKAKR8XB7XF", "A11IL2PNWYJU7H", "A1AT7YVPFBWXBL", "A17D2BRD4YMT0X",
+    "ANU9KP01APNAG", "A3Q3FYJVX702M2", "A2QHQAREJ10JUZ", "A1UNQM1SR2CHM", "A2XPWB6MYN7ZDK", "AN1VRQENFRJN5"]);
+  const holderName = (by) => (RETAIL.has(by) ? w("Amazon", "亚马逊自营") : by);
   // The country's name is the browser's in the reader's language; in Chinese, two a seller says shorter.
   const SHORT = { AE: "阿联酋", SA: "沙特" };
   const countryName = (code) => { try { return new Intl.DisplayNames([zh() ? "zh" : "en"], { type: "region" }).of(code); } catch { return undefined; } };
@@ -876,7 +881,7 @@
     const hourNow = (d, hour) => {
       const made = checksOn(d, hour).filter((one) => typeof one.won === "boolean"), found = made.at(-1);
       const v = found === undefined ? null : wonOf(made.filter((one) => one.won).length, made.length), problems = problemsOf(d).filter((one) => one.hour === hour);
-      const held = found?.other ? W.mine() : found?.by ?? (found?.won ? L.storeName : undefined);
+      const held = found?.other ? W.mine() : holderName(found?.by) ?? (found?.won ? L.storeName : undefined);
       return { v, problems, unsaid: unsaidOn(d, hour), head: `${clock(hour)}${held === undefined ? says(v, made.length, problems.length > 0 || unreadOn(d).length > 0) : `${dot}${held}`}` };
     };
     /** A block of `said`, which says it again, of the listing as it is by then, under the pointer or the keyboard. */
@@ -892,7 +897,7 @@
     function sourceLine(all, shown) {
       const newest = all.reduce((a, b) => ((a.failed && !b.failed) || (a.failed === b.failed && (b.looked || +b.at) >= (a.looked || +a.at)) ? b : a)), source = newest.source;
       const when = (ms, d = new Date()) => { const at = new Date(ms); return keyOf(at) === keyOf(d) ? `${two(at.getHours())}:${two(at.getMinutes())}` : md(at); };
-      const who = ({ won, by }) => (won === true ? { state: W.yours() } : by != null ? { name: by } : { state: won !== false ? W.whoKnows() : by === null ? W.nobody() : W.notHeld() });
+      const who = ({ won, by }) => (won === true ? { state: W.yours() } : by != null ? { name: holderName(by) } : { state: won !== false ? W.whoKnows() : by === null ? W.nobody() : W.notHeld() });
       const say = (one, d) => (Number.isFinite(one.since) ? W.since(who(one), when(one.since, d)) : who(one).name ?? who(one).state);
       const dayOf = (d) => {
         const from = new Date(d).setHours(0, 0, 0, 0), to = new Date(d).setHours(24, 0, 0, 0);

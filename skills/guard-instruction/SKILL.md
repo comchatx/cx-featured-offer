@@ -32,11 +32,11 @@ These files are the guard's own record, and each check adds its lines, also one 
 
 - `/tenant/board/<person>/buy-box/<YYYY-MM-DD>.jsonl`, the day in UTC, a line for each listing of each check:
 
-  {"at":"2026-12-22T08:17:00Z","marketplace":"ATVPDKIKX0DER","asin":"B000000000","sku":"KETTLE-1","won":false,"by":"<who holds the Buy Box, the seller id or name Amazon gives; with nobody, or nobody known, the line has no by>"}
+  {"at":"2026-12-22T08:17:00Z","marketplace":"ATVPDKIKX0DER","asin":"B000000000","sku":"KETTLE-1","won":false,"by":"<who holds the Buy Box, the name Amazon gives, or else the seller id; with nobody, or nobody known, the line has no by>"}
 
 - What another source found has a line too, in the file of the day it was asked:
 
-  {"at":"2026-12-22T08:17:00Z","marketplace":"ATVPDKIKX0DER","asin":"B000000000","source":"<its name>","looked":"2026-12-22T03:00:00Z","won":false,"by":"<who holds the Buy Box, the seller id or name it gives>","since":"2026-12-19T03:00:00Z"}
+  {"at":"2026-12-22T08:17:00Z","marketplace":"ATVPDKIKX0DER","asin":"B000000000","source":"<its name>","looked":"2026-12-22T03:00:00Z","won":false,"by":"<who holds the Buy Box, the name it gives, or else the id>","since":"2026-12-19T03:00:00Z"}
 
   `looked` is when that source last looked, and `since` from when on its record has this holder. Where that look is over a day old, `failed` stands in place of `won`, `by` and `since`.
 - `at` is when Amazon answered: `fetched_at` in the `.ask.json` beside the reply the line was read from.

@@ -7,6 +7,7 @@
 - With an Inbox before 0.12.0, open problems stand in a card of their own under the figures.
 - The page draws faster where listings have many checks and no percentage of Amazon's yet.
 - A lost Buy Box that came back by itself has its card in the Inbox settled by the check that finds it.
+- Where Amazon itself holds the Buy Box, the page says "Amazon" (亚马逊自营) in place of its seller id. Any other seller is named where the source gives a name.
 
 ## 0.12.1
 
