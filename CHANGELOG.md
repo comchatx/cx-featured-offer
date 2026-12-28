@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0
+
+- The page shows what another source than Amazon SP-API saw of a listing: the source's name, who holds the Buy Box since when, and when it last looked, over a strip of its days. It is never counted as a check of the guard's. A day the source did not look at is 「暂无数据」 / No data. Where the guard has checks of its own, the sources are folded under them: 「另有 1 个数据源」 / "1 more data source".
+- With no store connected and only such sources, the page says what connecting the store would bring, in place of an empty percentage and strip.
+- A listing whose marketplace is not on Amazon's list stands under 「未知站点」 / Unknown marketplace, with the identifier its line has. It had the identifier alone, and nothing where the page had no other marketplace.
+- The skill says what can be known of a Buy Box with no store connected, and how a line of another source's finding is written. A source that has not looked at a listing for over a day gives no finding for that check: the line says `failed`, and the page keeps the last finding with its time.
+
 ## 0.11.1
 
 - The guard fetches Amazon's own percentages for past days again after days without a check.

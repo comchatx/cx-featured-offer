@@ -62,6 +62,15 @@ const WORLDS: Record<string, () => Files> = {
     listing(files, "B0EXAMPLE2", US, "YM-6-PUR");
     return files;
   },
+  /** No store: another source's lines alone, their longest words, one of a marketplace that is on no list. */
+  source: () => {
+    const files: Files = new Map(), at = timeKey(day(0, 1)), line = { at, source: "Shelfglass", looked: at, since: timeKey(day(12, 6)) };
+    files.set(`${at.slice(0, 10)}.jsonl`, [
+      { ...line, marketplace: US, asin: "B0EXAMPLE1", won: false }, { ...line, marketplace: US, asin: "B0EXAMPLE2", won: false, by: "Example Kitchen & Garden Outlet (A3EXAMPLE00001)" },
+      { ...line, marketplace: "A1F83G8C2ARUIP", asin: "B0EXAMPLE3", won: true, by: "A2EXAMPLE00001" },
+    ].map((one) => `${JSON.stringify(one)}\n`).join(""));
+    return files;
+  },
   empty: () => new Map(),
   // 指令 and tasks stand, and no result yet: the outline.
   growing: () => new Map(),
@@ -289,7 +298,7 @@ it.skipIf(at === undefined)("every state at the board's widths, zh and en, light
   const dir = process.env["STILLS_DIR"];
   if (dir) mkdirSync(dir, { recursive: true });
   box.listMs = 0; box.readMs = 0; box.listFails = false;
-  for (const world of ["stores", "same", "one", "empty", "growing"] as const) {
+  for (const world of ["stores", "same", "one", "source", "empty", "growing"] as const) {
     box.files = WORLDS[world]!(); box.helpers = world === "empty" ? new Map() : helpersTab(RULES);
     for (const width of WIDTHS) {
       const browser = await chrome(at!, width, 900);
@@ -301,11 +310,13 @@ it.skipIf(at === undefined)("every state at the board's widths, zh and en, light
           if (world === "empty") expect(drawn.empty).toBe(true);
           else if (world === "growing") expect([drawn.growing, drawn.helper, drawn.order, drawn.beside], `${width}`).toEqual(width >= 1008 ? [true, true, ["entry", "bb-list", "bb-helper"], true] : [true, true, ["entry", "bb-helper", "bb-list"], false]);
           else {
-            expect(drawn.figures).toHaveLength(3);
+            expect(drawn.figures).toHaveLength(world === "source" ? 2 : 3);
             // The helper's card: under the board's card in one column; from 63rem the right column, last for the keyboard.
             expect(drawn.helper, `${world} ${width}`).toBe(true);
             expect([drawn.order, drawn.beside], `${world} ${width}`).toEqual(width >= 1008 ? [["entry", "bb-list", "bb-done", "bb-helper"], true] : [["entry", "bb-helper", "bb-list", "bb-done"], false]);
           }
+          // An ASIN stays whole: where its marketplace's words are long, they take the next line.
+          if (world === "source") expect(await browser.evaluate<number[]>(`[...document.querySelectorAll(".bb-name")].map((one) => { const words = document.createRange(); words.selectNodeContents(one); return new Set([...words.getClientRects()].map((r) => r.top)).size; })`), `${width} ${lang}`).toEqual([1, 1, 1]);
           if (world === "same") expect(drawn.heads).toEqual(lang === "zh" ? ["Example Home · 美国站", "Example Home · 德国站"] : ["Example Home · United States", "Example Home · Germany"]);
           if (world === "stores") {
             // Each row's arrow stands at its row's right edge, one column down a card.
