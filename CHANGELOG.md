@@ -2,9 +2,9 @@
 
 ## 0.14.0
 
-- A single store shown by itself has no Buy Box percentage. Its `figures` show the guarded listings and the open problems; each listing keeps its own percentage.
-- With marketplaces or a number of days chosen, a store's percentage is reckoned as on the whole page: from its listings' figures, or, where Amazon has none yet, from the guard's own checks, with their number.
-- Which problems count as not yet dealt with goes by the checks. A card that only says that the Buy Box came back is not counted. A loss whose card cx closed counts again when a check made after the closing finds the Buy Box still lost. What you closed yourself stays closed.
+- A single store shown by itself has no Buy Box percentage in its figures and none at the heads of its marketplaces. Its strip of days still gives each day's percentage, and each listing keeps its own.
+- With marketplaces or a number of days chosen, the percentage at a store's head is reckoned as on the whole page: from its listings' figures, or, where Amazon has none yet, from the guard's own checks, with their number.
+- The page uses the checks to decide which problems are open. It leaves out what looks like the news that the Buy Box came back, when it is clear by the times which check it belongs to and the latest check still finds it held. If no card is open, the newest loss can count again when cx closed it and the last answered check, at or after the closing, still finds the Buy Box lost. Cards you closed stay closed.
 
 ## 0.13.0
 
