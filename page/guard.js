@@ -309,6 +309,15 @@
     return { file, at, hour: at.getHours(), urgency, level: urgency === 3 ? "now" : "warn", title: text(head.title) ?? text(head.heading) ?? file.replace(/\.md$/i, ""), done,
       doneAt: Number.isFinite(doneAt) ? new Date(doneAt) : undefined, byCx: did !== undefined || (done !== undefined && before?.byCx === true), did };
   }
+  /** A listing's problems, weighed against what its checks found. A card written at the check that found the Buy Box come back is no problem, and is left to the Inbox. The newest card, where cx closed it and none is open, stands open (`again`)
+   * while the last answered check, made then or later, found the Buy Box lost; one that only came before the closing says nothing of what cx changed since. What the seller closed stays closed. A card has two minutes from its check to be written. */
+  function weighed(problems, checks) {
+    const answered = checks.filter((one) => one.won !== undefined), last = answered.at(-1);
+    const news = (one) => { const n = answered.findLastIndex((check) => check.at <= +one.at + 120_000); return one.done === undefined && n > 0 && answered[n].won && !answered[n - 1].won; };
+    const left = problems.filter((one) => !news(one)), newest = [...left].sort((a, b) => a.at - b.at).at(-1);
+    const again = newest?.done === "read" && newest.byCx && last?.won === false && last.at >= newest.doneAt && left.every((one) => one.done !== undefined);
+    return again ? left.map((one) => (one === newest ? { ...one, done: undefined, doneAt: undefined, did: undefined, byCx: false, again } : one)) : left;
+  }
   /** Whether the latest of these checks got no answer: what stands now is not known then, whatever one before it found. */
   const unanswered = (checks) => checks.at(-1)?.failed === true;
   /** Whether a listing may be said to be in order: every card read, none open, in the store still, its latest check answered and the Buy Box held at it, and each problem with no card here from before that check. A day not read since that check may hold a later one. */
@@ -462,6 +471,7 @@
     const own = new Map();
     for (const L of all) for (const one of L.checks) if (one.won && /^A[0-9A-Z]{9,}$/.test(one.by)) own.set(L.store, (own.get(L.store) ?? new Set()).add(one.by));
     for (const L of all) L.checks = L.checks.map((one) => (one.won === false && own.get(L.store)?.has(one.by) ? { ...one, won: true, other: true } : one));
+    for (const L of all) L.problems = weighed(L.problems, L.checks);
     S.listings = all.filter((L) => lined.has(L.file));
     S.others = all.filter((L) => !lined.has(L.file));
     S.whole = needed.every(fresh);
@@ -1331,8 +1341,10 @@
     fill(v, "days", [noStore ? h("p", { class: "bb-quiet" }, W.storeWould()) : all.length > 0 || v.all ? total.card : undefined]);
     // On a page of another tab that names no part of the Inbox's, no problem can be read, and none is said to be handled.
     const unread = elsewhere() && !inboxOn();
-    if (carded()) fill(v, "open", [asksOf([...setups, ...openOnes.map(({ problem }) => problem.file)], v)]);
-    else fill(v, "open", [openOnes.length > 0 ? h("div", { class: "entry bb-open" }, rowsInPlace(openOnes, ({ problem, L }) => line(problem, whereOf(L), v), "sum", v)) : unread ? h("p", { class: "board-empty" }, "—") : undefined], false);
+    // One that stands open `again` is closed in the Inbox, whose own card would say so: it is a row here.
+    const inRows = carded() ? openOnes.filter(({ problem }) => problem.again) : openOnes, openRows = inRows.length > 0 ? h("div", { class: "entry bb-open" }, rowsInPlace(inRows, ({ problem, L }) => line(problem, whereOf(L), v), "sum", v)) : undefined;
+    if (carded()) fill(v, "open", [asksOf([...setups, ...openOnes.filter(({ problem }) => !problem.again).map(({ problem }) => problem.file)], v), openRows]);
+    else fill(v, "open", [openRows ?? (unread ? h("p", { class: "board-empty" }, "—") : undefined)], false);
 
     // The listings: past one store, each store's under its head, folded; a file not yet under a store under its marketplace's name.
     const cards = (listings, where, box) => { box.replaceChildren(...waitsFirst([...listings].sort((a, b) => byMarket(a.market, b.market))).map((one) => { const c = cardOf(one, where(one), v); made.push(c); return h("li", {}, c.card); })); };

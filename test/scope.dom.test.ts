@@ -93,6 +93,12 @@ it("a problem stands in the scope of its listing alone, and a scope with no guar
   expect([figures(piece(4)), ...[5, 6, 7, 8].map((n) => piece(n).childElementCount)]).toEqual([["—", "0", "0"], 0, 0, 0, 0]);
 });
 
+it("a problem that stands open though cx closed its card is a row of the page's own beside the Inbox's cards, whose own card would call it done", async () => {
+  const at = `${day(0).toISOString().slice(0, 19)}Z`, files: Files = { [`${at.slice(0, 10)}.jsonl`]: ["B000000001", "B000000002"].map((asin) => `${JSON.stringify({ at, marketplace: US, asin, won: false, by: "Other" })}\n`).join("") };
+  const { piece } = await open(guard("open") + guard("figures") + guard("done"), files, { ...lost(US, "B000000001", `done: "read"\ndoneAt: "${at}"\ndid: "Nothing changed."\n`), ...lost(US, "B000000002") });
+  expect([[...piece(0).querySelectorAll("cx-board-tasks-card")].map((one) => one.getAttribute("file")!.slice(-13, -3)), [...piece(0).querySelectorAll(".bb-prob[data-card]")].map((one) => one.getAttribute("data-card")!.slice(-13, -3)), figures(piece(1))[2], piece(2).querySelectorAll(".bb-prob").length]).toEqual([["b000000002"], ["b000000001"], "2", 0]);
+});
+
 it("on another tab's page the guard's files are read by their tab; without the Inbox's part named no problem is said, and 开始 and the helper stay on the guard's own page", async () => {
   const body = ["start", "figures", "open", "helper", "listings"].map((one) => guard(one, 'marketplace="JP"')).join("");
   const alone = await open(body, shop(), lost(JP, "B000000002"), ["buy-box"]);

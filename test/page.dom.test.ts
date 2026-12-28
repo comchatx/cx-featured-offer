@@ -640,6 +640,44 @@ it("已处理: what cx settled carries cx's line of what it did and cx's mark be
   expect([document.querySelector(".bb-done h2")!.textContent, document.querySelector(".bb-done .board-empty")!.textContent]).toEqual(["已处理", "暂无已处理"]);
 });
 
+const NEWS = (at: Date, more: Partial<Problem> = {}): Problem => ({ at, level: 2, title: "Card", ...more });
+it("a card cx closed itself counts as open where a check made then or later found the Buy Box lost still and no other card of the listing's is open; what the seller closed stays closed, and so does a repair", async () => {
+  const lost = atMinute(1, 9, 0), found = atMinute(1, 10, 0), later = atMinute(1, 10, 5), did = "Nothing changed; another seller holds it still.";
+  const closed = (more: Partial<Problem>): Problem => NEWS(lost, { done: "read", doneAt: found, did, ...more }), seller = (done: string): Problem => NEWS(lost, { done, doneAt: found });
+  const said: [string, [Date, boolean, string?][], Problem[], string, number][] = [
+    ["closed at the check that found it lost still", [[lost, false, "Other"], [found, false, "Other"]], [closed({})], "1", 0],
+    ["closed before that check", [[lost, false, "Other"], [later, false, "Other"]], [closed({})], "1", 0],
+    ["the price changed after the check, and no check since", [[lost, false, "Other"]], [closed({ did: "Price to $18.99" })], "0", 1],
+    ["held at the last check", [[found, false, "Other"], [later, true, "Me"]], [closed({})], "0", 1],
+    ["marked as done by the seller", [[lost, false, "Other"], [later, false, "Other"]], [seller("read")], "0", 1],
+    ["dismissed by the seller", [[lost, false, "Other"], [later, false, "Other"]], [seller("dismissed")], "0", 1],
+    ["a newer card stands open", [[lost, false, "Other"], [later, false, "Other"]], [closed({}), NEWS(later)], "1", 1],
+    ["the seller closed the newest", [[lost, false, "Other"], [later, false, "Other"]], [closed({}), NEWS(found, { done: "read", doneAt: later })], "0", 2],
+  ];
+  for (const [what, checks, problems, open_, done] of said) {
+    open(boardOf([listing("B000000001", US, { checks, problems })]));
+    await settle();
+    expect([sums()[2], rows(".bb-open").length, rows(".bb-done").length], what).toEqual([open_, Number(open_), done]);
+    document.body.replaceChildren();
+  }
+});
+
+it("a card written at the check that found the Buy Box come back is no problem: it is not counted, marks no day, and the listing is in order; one written at any other check stays", async () => {
+  const lost = atMinute(1, 9, 0), back = atMinute(1, 10, 0);
+  const said: [string, [Date, boolean, string?][], Date, string, string][] = [
+    ["back at this check", [[lost, false, "Other"], [back, true, "Me"]], back, "0", "ok"],
+    ["lost at this check", [[lost, true, "Me"], [back, false, "Other"]], back, "1", "warn"],
+    ["held before and now", [[lost, true, "Me"], [back, true, "Me"]], back, "1", "warn"],
+    ["the loss before it, still open", [[lost, false, "Other"], [back, true, "Me"]], lost, "1", "warn"],
+  ];
+  for (const [what, checks, at, open_, mark] of said) {
+    open(boardOf([listing("B000000001", US, { checks, problems: [NEWS(at)] })]));
+    await settle();
+    expect([sums()[2], rows(".bb-open").length, rows(".bb-done").length, head(cards()[0]!)[0]], what).toEqual([open_, Number(open_), 0, mark]);
+    document.body.replaceChildren();
+  }
+});
+
 it("已处理 draws cx's own figure as its mark where the board hands one, named cx", async () => {
   const figure = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   figure.append(document.createElementNS("http://www.w3.org/2000/svg", "g"));
