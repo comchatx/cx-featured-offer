@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0
+
+- When a listing has lost the Buy Box, the helper is now asked to name on its card, beside the other seller's price, how that seller delivers, as far as Amazon gives it. Up to 0.17.0 nothing asked for it, and in four checks of ours no new card said it. This rests on the helper reading and keeping to it; no program enforces it.
+
 ## 0.17.0
 
 - Up to 0.16.0, where the Instructions (指令) let prices follow and name no lowest price, nothing said how low the helper may go. It is now asked to look first whether a minimum price stands at Amazon, which counts as the lowest price, as before. Where it finds none, it is asked to change no price, and to ask you how low it may go. A lowest price in dollars is none for a listing sold in another currency, and is not converted.
