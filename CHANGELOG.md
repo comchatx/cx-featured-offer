@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0
+
+- A single store shown by itself has no Buy Box percentage. Its `figures` show the guarded listings and the open problems; each listing keeps its own percentage.
+- With marketplaces or a number of days chosen, a store's percentage is reckoned as on the whole page: from its listings' figures, or, where Amazon has none yet, from the guard's own checks, with their number.
+- Which problems count as not yet dealt with goes by the checks. A card that only says that the Buy Box came back is not counted. A loss whose card cx closed counts again when a check made after the closing finds the Buy Box still lost. What you closed yourself stays closed.
+
 ## 0.13.0
 
 - You can ask cx to change the Buy Box page: move what stands on it, show another number of days, or add a number of your own. The page is now an arrangement of pieces, `<cx-featured-offer-guard show="…">`. A release goes on changing the pieces and leaves your arrangement as it is. The package's own page comes back when you ask.
