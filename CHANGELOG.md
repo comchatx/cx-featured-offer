@@ -3,7 +3,7 @@
 ## 0.17.0
 
 - Up to 0.16.0, where the Instructions (指令) let prices follow and name no lowest price, nothing said how low the helper may go. It is now asked to look first whether a minimum price stands at Amazon, which counts as the lowest price, as before. Where it finds none, it is asked to change no price, and to ask you how low it may go. A lowest price in dollars is none for a listing sold in another currency, and is not converted.
-- This rests on the helper reading and keeping to it; no program enforces it.
+- This rests on the helper reading and keeping to it; no program enforces it. Our trial was four runs with one model, one check each; other models and a second check were not tried.
 
 ## 0.16.0
 
