@@ -68,6 +68,17 @@ it("`days` counts today and the days before it, and the figure is the mean of th
   expect([figures(piece(0))[0], piece(1).querySelector(".bb-pct")!.textContent, figures(piece(2))[0], piece(3).querySelector(".bb-pct")!.textContent]).toEqual(["100%", "100%", "70%", "70%"]);
 });
 
+it("a store's fold in a piece with a scope, days alone among them, says what `figures` says for that store; with no scope it stands as on the signed page, beside them", async () => {
+  // The store at home has a listing in Japan too, with the guard's own check and none of Amazon's figures.
+  const files = shop(), today = `${day(0).toISOString().slice(0, 10)}.jsonl`, folds = (at: Element): string[] => [...at.querySelectorAll(".bb-fold")].map((one) => one.textContent!);
+  files[today] += `${JSON.stringify({ at: `${day(0).toISOString().slice(0, 19)}Z`, marketplace: JP, asin: "B000000003", sku: "JAR-JP", store: "na", storeName: "Home", won: true, by: "Me" })}\n`;
+  const { piece } = await open([guard("listings"), guard("listings", 'days="30"'), guard("listings", 'marketplace="JP"'), ...["", 'marketplace="JP"'].flatMap((more) => ["na", "fe"].map((store) => guard("figures", `store="${store}" days="30" ${more}`)))].join(""), files);
+  const said = [3, 4, 5, 6].map((n) => figures(piece(n))[0]);
+  expect(said).toEqual(["70%", "95%", "—", "95%"]);
+  expect(folds(piece(0))).toEqual(["Home · Japan100% (1 check)", "Home · United States70%", "Ie93%"]);
+  expect([folds(piece(1)), folds(piece(2))]).toEqual([["Home · Japan—", `Home · United States${said[0]}`, `Ie${said[1]}`], [`Home${said[2]}`, `Ie${said[3]}`]]);
+});
+
 it("a store by its id or its name; one listing by its ASIN and marketplace; a setting changed on the page is drawn", async () => {
   const { piece } = await open([guard("listings", 'store="fe"'), guard("listings", 'store="Home"'), guard("listing", 'asin="b000000002" marketplace="JP"')].join(""), shop());
   expect([0, 1, 2].map((n) => names(piece(n)))).toEqual([["MUG-JP", "TRAY-JP"], ["MUG"], ["TRAY-JP"]]);
