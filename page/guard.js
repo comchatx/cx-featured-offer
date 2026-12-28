@@ -1,6 +1,6 @@
 /*
-  The Buy Box guard's page: the board draws it in the tab Buy Box, the folder `buy-box`, while this package is installed. It reads and never
-  writes. A listing's checks are lines of `<YYYY-MM-DD>.jsonl` and its days' shares lines of `shares/<YYYY-MM>.jsonl`, as the
+  The pieces of the Buy Box guard's page: `page/buybox.html` places them in the tab Buy Box, the folder `buy-box`, and a page cx makes may place
+  them too. They read and never write. A listing's checks are lines of `<YYYY-MM-DD>.jsonl` and its days' shares lines of `shares/<YYYY-MM>.jsonl`, as the
   guard-instruction skill lays them down; a problem is a card in the Inbox, found by its file's name, and that card alone says its title, how
   urgent it is and whether it is done. A listing is one card: its days as a strip of equal blocks, the share of each day its shade, a
   problem met that day a band at the day's foot (red for an urgent problem still open, gold for a warning still open, the theme's settled
