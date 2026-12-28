@@ -309,11 +309,13 @@
     return { file, at, hour: at.getHours(), urgency, level: urgency === 3 ? "now" : "warn", title: text(head.title) ?? text(head.heading) ?? file.replace(/\.md$/i, ""), done,
       doneAt: Number.isFinite(doneAt) ? new Date(doneAt) : undefined, byCx: did !== undefined || (done !== undefined && before?.byCx === true), did };
   }
-  /** A listing's problems, weighed against what its checks found. A card written at the check that found the Buy Box come back is no problem, and is left to the Inbox. The newest card, where cx closed it and none is open, stands open (`again`)
-   * while the last answered check, made then or later, found the Buy Box lost; one that only came before the closing says nothing of what cx changed since. What the seller closed stays closed. A card has two minutes from its check to be written. */
+  /** A listing's problems, weighed against what its checks found. A card that only says that the Buy Box came back is no problem, and is left to the Inbox: the check it was written at found it held, the one before that lost, and the last one finds it held
+   * still. It has to be certain which check that is, or the card stays: no other within ten minutes before the card, nor within two after. The newest card, where cx closed it and none is open, stands open (`again`) while the last answered check, made then
+   * or later, found the Buy Box lost; one that only came before the closing says nothing of what cx changed since. What the seller closed stays closed. */
   function weighed(problems, checks) {
     const answered = checks.filter((one) => one.won !== undefined), last = answered.at(-1);
-    const news = (one) => { const n = answered.findLastIndex((check) => check.at <= +one.at + 120_000); return one.done === undefined && n > 0 && answered[n].won && !answered[n - 1].won; };
+    const told = checks.filter((one) => one.won !== undefined || one.failed), sec = (one) => Math.floor(+one.at / 1000) * 1000;
+    const news = (one) => { const n = told.findLastIndex((check) => sec(check) <= +one.at), was = told[n - 1]; return one.done === undefined && told.at(-1)?.won === true && told[n]?.won === true && was?.won === false && one.at - was.at > 600_000 && !(sec(told[n + 1] ?? { at: Infinity }) <= +one.at + 120_000); };
     const left = problems.filter((one) => !news(one)), newest = [...left].sort((a, b) => a.at - b.at).at(-1);
     const again = newest?.done === "read" && newest.byCx && last?.won === false && last.at >= newest.doneAt && left.every((one) => one.done !== undefined);
     return again ? left.map((one) => (one === newest ? { ...one, done: undefined, doneAt: undefined, did: undefined, byCx: false, again } : one)) : left;
