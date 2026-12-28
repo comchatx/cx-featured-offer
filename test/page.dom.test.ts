@@ -690,7 +690,7 @@ it("a card written at the check that found the Buy Box come back is no problem: 
     open(boardOf([one]));
     await settle();
     expect([sums()[2], rows(".bb-open").length, rows(".bb-done").length], what).toEqual([open_, Number(open_), 0]);
-    if (what === "back at this check") expect(head(cards()[0]!)[0]).toBe("ok");
+    if (open_ === "1") expect(head(cards()[0]!)[0], what).toBe("warn"); else if (what === "back at this check") expect(head(cards()[0]!)[0]).toBe("ok");
     document.body.replaceChildren();
   }
 });

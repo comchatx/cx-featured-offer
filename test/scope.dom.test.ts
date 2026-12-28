@@ -68,15 +68,21 @@ it("`days` counts today and the days before it, and the figure is the mean of th
   expect([figures(piece(0))[0], piece(1).querySelector(".bb-pct")!.textContent, figures(piece(2))[0], piece(3).querySelector(".bb-pct")!.textContent]).toEqual(["100%", "100%", "70%", "70%"]);
 });
 
-it("a store's fold in a piece with a scope, days alone among them, says what `figures` says for that store; with no scope it stands as on the signed page, beside them", async () => {
+it("a store's fold in a piece with a scope, days alone among them, says the mean of its days, of Amazon's figures alone; with no scope it stands as on the signed page; one store alone has no percentage", async () => {
   // The store at home has a listing in Japan too, with the guard's own check and none of Amazon's figures.
   const files = shop(), today = `${day(0).toISOString().slice(0, 10)}.jsonl`, folds = (at: Element): string[] => [...at.querySelectorAll(".bb-fold")].map((one) => one.textContent!);
   files[today] += `${JSON.stringify({ at: `${day(0).toISOString().slice(0, 19)}Z`, marketplace: JP, asin: "B000000003", sku: "JAR-JP", store: "na", storeName: "Home", won: true, by: "Me" })}\n`;
-  const { piece } = await open([guard("listings"), guard("listings", 'days="30"'), guard("listings", 'marketplace="JP"'), ...["", 'marketplace="JP"'].flatMap((more) => ["na", "fe"].map((store) => guard("figures", `store="${store}" days="30" ${more}`)))].join(""), files);
-  const said = [3, 4, 5, 6].map((n) => figures(piece(n))[0]);
-  expect(said).toEqual(["70%", "95%", "—", "95%"]);
+  const alone = ['store="na"', 'store="fe"', 'store="Home" days="30"', 'store="na" marketplace="JP"'];
+  const { piece } = await open([guard("listings"), guard("listings", 'days="30"'), guard("listings", 'marketplace="JP"'), ...alone.flatMap((one) => [guard("figures", one), guard("listings", one)])].join(""), files);
   expect(folds(piece(0))).toEqual(["Home · Japan100% (1 check)", "Home · United States70%", "Ie93%"]);
-  expect([folds(piece(1)), folds(piece(2))]).toEqual([["Home · Japan—", `Home · United States${said[0]}`, `Ie${said[1]}`], [`Home${said[2]}`, `Ie${said[3]}`]]);
+  expect([folds(piece(1)), folds(piece(2))]).toEqual([["Home · Japan—", "Home · United States70%", "Ie95%"], ["Home—", "Ie95%"]]);
+  // One store alone: the guarded listings and what is to do, and no percentage at the head of its marketplaces, nor in what a screen reader hears of them.
+  expect([3, 5, 7, 9].map((n) => figures(piece(n)))).toEqual([["2", "0"], ["2", "0"], ["2", "0"], ["1", "0"]]);
+  expect([3, 5, 7, 9].filter((n) => piece(n).textContent!.includes("%") || piece(n).textContent!.includes("percentage"))).toEqual([]);
+  expect([4, 6, 8, 10].map((n) => folds(piece(n)))).toEqual([["Home · Japan", "Home · United States"], [], ["Home · Japan", "Home · United States"], []]);
+  expect([...piece(4).querySelectorAll(".bb-fold")].map((one) => one.getAttribute("aria-label")!).filter((one) => one.includes("%"))).toEqual([]);
+  // Each listing keeps its own.
+  expect([...piece(6).querySelectorAll(".bb-pct")].map((one) => one.textContent)).toEqual(["100%", "80%"]);
 });
 
 it("a store by its id or its name; one listing by its ASIN and marketplace; a setting changed on the page is drawn", async () => {

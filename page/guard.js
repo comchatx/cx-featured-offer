@@ -1090,7 +1090,7 @@
       const v = views.get(key);
       if (!now.has(key)) {
         const code = market?.toUpperCase(), id = MARKETS.find(([one, two]) => two === (code === "UK" ? "GB" : code))?.[0] ?? code, span = Math.round(Number(days));
-        Object.assign(v, { at: new Map(), first: el, all: market === undefined && store === undefined && show !== "listing", days: span >= 1 ? Math.min(90, span) : undefined,
+        Object.assign(v, { at: new Map(), first: el, all: market === undefined && store === undefined && show !== "listing", store, days: span >= 1 ? Math.min(90, span) : undefined,
           has: (L) => (id === undefined || L.market === id) && (store === undefined || L.store === store || L.storeName === store) && (show !== "listing" || L.asin === asin?.toUpperCase()) });
         now.set(key, v);
       }
@@ -1251,7 +1251,7 @@
     }
     return new Map([...found].map(([key, { v, made }]) => [key, { v: meanOf(v), made }]));
   }
-  /** A store's figure over the last `span` days: Amazon's mean, never 100 while one figure in it is under it; with none of Amazon's, the guard's own checks and how many; else —.
+  /** A store's figure over the last `span` days, beside the other stores'; a piece of one store alone has none: Amazon's mean, never 100 while one figure in it is under it; with none of Amazon's, the guard's own checks and how many; else —.
    * In a piece that was given a scope it is reckoned as `figures` reckons it for that store: the mean of its days, each the mean of its listings, and of Amazon's alone. */
   function spanFigure(listings, span, scoped) {
     const today = new Date(); today.setHours(12, 0, 0, 0);
@@ -1339,7 +1339,7 @@
     made.push(total);
     // With no store nothing of Amazon's percentage can come: its figure and strip give way to what a store would bring.
     const noStore = all.length > 0 && all.every((L) => L.alone) && board.context?.connected?.[AMAZON] !== true;
-    fill(v, "figures", [h("dl", { class: "bp-figures" }, noStore ? undefined : figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole && (all.length > 0 || !v.all) ? String(all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.said ? String(openOnes.length + setups.length) : "—")))]);
+    fill(v, "figures", [h("dl", { class: "bp-figures" }, noStore || v.store !== undefined ? undefined : figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole && (all.length > 0 || !v.all) ? String(all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.said ? String(openOnes.length + setups.length) : "—")))]);
     fill(v, "days", [noStore ? h("p", { class: "bb-quiet" }, W.storeWould()) : all.length > 0 || v.all ? total.card : undefined]);
     // On a page of another tab that names no part of the Inbox's, no problem can be read, and none is said to be handled.
     const unread = elsewhere() && !inboxOn();
@@ -1371,10 +1371,10 @@
         const whole = S.whole, fine = whole && store.listings.some((L) => !L.gone) && store.listings.every((L) => L.gone || inOrder(L));
         const heard = () => [store.name, worst ? W.level(urgencyOf(store.listings)) : fine ? W.ok() : undefined, pct.textContent === "—" ? undefined : pct.textContent].filter(Boolean).join(w(", ", "，"));
         const toggle = h("button", { type: "button", class: "bb-fold", "aria-expanded": String(isOpen), "aria-controls": id },
-          h("span", { class: "bb-fold-name" }, worst !== undefined ? discOf(worst) : fine ? discOf("ok") : blankMark(), h("span", { dir: "auto" }, store.name)), pct);
+          h("span", { class: "bb-fold-name" }, worst !== undefined ? discOf(worst) : fine ? discOf("ok") : blankMark(), h("span", { dir: "auto" }, store.name)), v.store === undefined ? pct : undefined);
         const named = () => toggle.setAttribute("aria-label", heard());
         named();
-        pcts.push([store.listings, pct, named, whole]);
+        if (v.store === undefined) pcts.push([store.listings, pct, named, whole]);
         let filled = false;
         const unfold = () => { if (filled) return; filled = true; const before = made.length; cards(store.listings, market, box); const fresh = made.slice(before), shared = {}; for (const one of fresh) one.measure(shared); for (const one of fresh) one.start(); };
         toggle.addEventListener("click", () => {
