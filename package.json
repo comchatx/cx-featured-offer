@@ -53,6 +53,9 @@
       "@comchatx/cx-board-tasks",
       "@comchatx/cx-subagents"
     ],
+    "parts": {
+      "cx-featured-offer-guard": "page/guard.js"
+    },
     "board": {
       "tab": "buy-box",
       "page": "page/buybox.html",

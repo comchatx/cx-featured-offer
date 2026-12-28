@@ -73,7 +73,7 @@ it("the tarball holds the helper, the template, the skill, the extensions, the b
     { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>;
   const packs = Array.isArray(answer) ? answer : Object.values(answer);
   expect(packs).toHaveLength(1);
-  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/helper-name.ts", "extensions/past-days.ts", "package.json", "page/buybox.html", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
+  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/helper-name.ts", "extensions/past-days.ts", "package.json", "page/buybox.html", "page/guard.js", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md"]);
 }, 60_000);
 
 it("the comchatx field carries no description, which the Plugins page never draws: the card's Chinese line is about", () => {
@@ -110,13 +110,18 @@ it("declares its board page: the tab's folder buy-box, drawn by page/buybox.html
 });
 
 it("the page carries no copy of another package's module: it places cx Helpers' part once and no other, and the packages that hand out what it needs are named in builds", () => {
-  const page = readFileSync(join(ROOT, "page", "buybox.html"), "utf8");
-  expect(page.match(/<script>/g)).toHaveLength(1);
+  const arrangement = readFileSync(join(ROOT, "page", "buybox.html"), "utf8"), page = readFileSync(join(ROOT, "page", "guard.js"), "utf8");
+  // The arrangement holds no code, and names in its line of pieces those it places.
+  expect(arrangement).not.toContain("<script");
+  expect([...arrangement.matchAll(/<cx-featured-offer-guard show="(\w+)">/g)].map((one) => one[1])).toEqual(/name="guard-pieces" content="([^"]+)"/.exec(arrangement)![1]!.split(" "));
+  expect(manifest()["comchatx"]["parts"]).toEqual({ "cx-featured-offer-guard": "page/guard.js" });
   expect(page).not.toMatch(/window\.cx(TaskRow|TaskRows|HelperCard) =[^=]|from here to its end mark/);
   expect(page).not.toContain('"cx-schedule-tasks"');
   const parts = (name: string): Record<string, string> => JSON.parse(readFileSync(join(ROOT, "node_modules", "@comchatx", name, "package.json"), "utf8")).comchatx.parts;
   expect(parts("cx-subagents")["cx-subagents-helper-card"]).toBe("page/helper-card.js");
   expect(parts("cx-schedule")["cx-schedule-tasks"]).toBe("page/task-row.js");
+  // The board gives a page 512 KiB of parts and leaves one past that out without a word. The three packages' beside this one take 270 of them (12/2026).
+  expect(readFileSync(join(ROOT, "page", "guard.js")).length).toBeLessThan(160 * 1024);
   expect(manifest()["comchatx"]["builds"]).toEqual(expect.arrayContaining(["@comchatx/cx-schedule", "@comchatx/cx-subagents"]));
 });
 

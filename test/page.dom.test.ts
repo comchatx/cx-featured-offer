@@ -9,14 +9,18 @@ const PAGE = readFileSync(join(ROOT, "page", "buybox.html"), "utf8");
 const KIT = readFileSync(join(ROOT, "node_modules", "@comchatx", "cx-board", "kit", "kit.js"), "utf8");
 /** The parts' modules the board puts in the page before its own script, of the pinned packages: cx-schedule's rows and cx Helpers' card. */
 const PARTS = [["cx-schedule", "task-row.js"], ["cx-subagents", "helper-card.js"]].map(([name, file]) => readFileSync(join(ROOT, "node_modules", "@comchatx", name!, "page", file!), "utf8"));
-const drawnBy = (page: string): { SCRIPT: string; BODY: string } => ({ SCRIPT: /<script>([\s\S]*)<\/script>/.exec(page)![1]!, BODY: /<body[^>]*>([\s\S]*?)<script>/.exec(page)![1]! });
+const GUARD = readFileSync(join(ROOT, "page", "guard.js"), "utf8");
+/** What draws a page and what it places: before 0.13.0 the page's own script on its wrapper, since then the part's on the pieces it names. */
+const drawnBy = (page: string): { SCRIPT: string; BODY: string } => { const own = /<script>([\s\S]*)<\/script>/.exec(page)?.[1]; return { SCRIPT: own ?? GUARD, BODY: /<body[^>]*>([\s\S]*?)(?:<script>|<\/body>)/.exec(page)![1]! }; };
+/** A window defines an element's name once, and every page here is opened in one window: each has the part under a name of its own. */
+let opens = 0;
 let { SCRIPT, BODY } = drawnBy(PAGE);
 /** Draws what `go` opens by the page 0.9.0 published, which goes from here with the page's reader of its files. */
 const by090 = async <T,>(go: () => Promise<T>): Promise<T> => { ({ SCRIPT, BODY } = drawnBy(readFileSync(join(ROOT, "node_modules", "cx-featured-offer-0.9.0", "page", "buybox.html"), "utf8"))); try { return await go(); } finally { ({ SCRIPT, BODY } = drawnBy(PAGE)); } };
 const US = "ATVPDKIKX0DER", CA = "A2EUQ1WTGCTBG2";
 
-/** The loads the page has ended and the draws it has made, as its element counts them. */
-const counts = (): { loads: number; draws: number } => { const at = document.getElementById("page")!.dataset; return { loads: Number(at["loads"] ?? 0), draws: Number(at["draws"] ?? 0) }; };
+/** The loads the page has ended and the draws it has made, as its pieces count them; before 0.13.0 the page's element. */
+const counts = (): { loads: number; draws: number } => { const at = (document.querySelector<HTMLElement>("#page > [show]") ?? document.getElementById("page")!).dataset; return { loads: Number(at["loads"] ?? 0), draws: Number(at["draws"] ?? 0) }; };
 /** How often the page has asked for its own tab's list. */
 const ownLists = (list: { mock: { calls: unknown[] } }): number => list.mock.calls.filter((call) => (call as unknown[])[0] === undefined).length;
 /** Until every load the page began has ended: each load asks for its own tab's list once. */
@@ -52,7 +56,9 @@ function open(given: Made | Record<string, never>, inbox: Record<string, string>
   const { files: own, cards: said } = "files" in given ? given as Made : { files: {} as Record<string, string>, cards: {} };
   document.documentElement.dataset["locale"] = locale;
   document.body.className = "kit";
-  document.body.innerHTML = BODY;
+  const named = (text: string): string => text.replaceAll("cx-featured-offer-guard", `cx-featured-offer-guard-${opens}`);
+  opens += 1;
+  document.body.innerHTML = named(BODY);
   Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get(this: HTMLElement) { return this.classList.contains("bb-track") ? width : 0; } });
   const hearing: Record<string, ((value?: unknown) => void)[]> = {};
   let out = 0, most = 0;
@@ -94,7 +100,7 @@ function open(given: Made | Record<string, never>, inbox: Record<string, string>
   Object.defineProperty(window, "matchMedia", { configurable: true, value: (query: string) => ({ media: query, matches: reach?.wide === true, addEventListener: () => {}, removeEventListener: () => {} }) });
   new Function(KIT)();
   for (const part of PARTS) new Function(part)();
-  new Function(SCRIPT)();
+  new Function(named(SCRIPT))();
   return { board, most: () => most, tell: (name: string) => { for (const one of hearing[name] ?? []) one(); } };
 }
 afterEach(() => { document.body.replaceChildren(); vi.useRealTimers(); });
@@ -382,12 +388,12 @@ it("a problem's title, urgency and whether it is done are its Inbox card's; a ma
   };
   const { board, tell } = open(boardOf([listing("B000000001", US)]), inbox);
   await loadsEnded(board.list);
-  expect(rows(".bb-sum")).toEqual([["now", 'The title now: "1"', undefined]]);
+  expect(rows(".bb-open")).toEqual([["now", 'The title now: "1"', undefined]]);
   expect(rows(".bb-done")).toEqual([["done", "Settled now", "Price to $18.99, held again at 09:10"], ["done", "Ticked in the seller's Inbox", undefined]]);
   board.read.mockClear();
   inbox[name(0)] = inbox[name(0)]!.replace("level: 3", "level: 3\ndone: read\ndoneAt: 2026-12-03T00:00:00.000Z");
   await noticed(tell);
-  expect([rows(".bb-sum"), rows(".bb-done")[0], sums()[2]]).toEqual([[], ["done", 'The title now: "1"', undefined], "0"]);
+  expect([rows(".bb-open"), rows(".bb-done")[0], sums()[2]]).toEqual([[], ["done", 'The title now: "1"', undefined], "0"]);
   expect(board.read.mock.calls.map(([file]) => file)).toEqual([{ tab: INBOX, file: name(0) }]);
 });
 
@@ -403,7 +409,7 @@ it("a level the seller changed in 收件箱 reaches the page at its notice, no c
     await noticed(tell);
     expect(now()).toEqual(["warn", ["warn", `B000000001, ${word}`], "1"]);
   }
-  document.querySelector<HTMLButtonElement>(".bb-sum .bb-prob")!.click();
+  document.querySelector<HTMLButtonElement>(".bb-open .bb-prob")!.click();
   await settle();
   expect(view().slice(0, 3)).toEqual(["", "Lost at nine", "Routine"]);
   // The card opened in place says it is done once it is ticked in the Inbox.
@@ -418,7 +424,7 @@ it("where the Inbox is off, the page says no problem and nothing in its place: n
     listing("B000000002", "A1PA6795UKMFR9", { store: "eu", storeName: "Euro", shares: { 1: 70 } })]);
   const { board, tell } = open(own, {}, "en", 400, 0, { helpers: {}, reaches: ["helpers"] });
   await loadsEnded(board.list);
-  expect([sums()[1], sums()[2], rows(".bb-sum"), document.querySelector(".bb-done")!.textContent]).toEqual(["2", "—", [], "Done—"]);
+  expect([sums()[1], sums()[2], rows(".bb-open"), document.querySelector(".bb-done")!.textContent]).toEqual(["2", "—", [], "Done—"]);
   expect([...document.querySelectorAll(".bb-fold")].map((one) => [one.getAttribute("aria-label"), one.querySelector(".bs-icon")!.getAttribute("data-k")])).toEqual([["Euro, 70%", null], ["Home, 85%", null]]);
   document.querySelectorAll<HTMLButtonElement>(".bb-fold")[1]!.click();
   expect([feet(cards()[0]!).filter(Boolean), head(cards()[0]!)]).toEqual([[], [null, "B000000001"]]);
@@ -428,10 +434,10 @@ it("where the Inbox is off, the page says no problem and nothing in its place: n
   expect(board.list.mock.calls.some(([given]) => given?.tab === INBOX)).toBe(false);
   board.context["reaches"] = [INBOX];
   await noticed(tell, "context");
-  expect([sums()[2], rows(".bb-sum"), rows(".bb-done").length]).toEqual(["1", [["now", "Lost", undefined]], 1]);
+  expect([sums()[2], rows(".bb-open"), rows(".bb-done").length]).toEqual(["1", [["now", "Lost", undefined]], 1]);
   board.context["reaches"] = [];
   tell("context");
-  expect([sums()[2], rows(".bb-sum")]).toEqual(["—", []]);
+  expect([sums()[2], rows(".bb-open")]).toEqual(["—", []]);
 });
 
 it("a listing, and its store, has ✓ only while the Buy Box is held: a card dismissed or read with it still at somebody else lights none, nor does a listing never checked; a day with a lost check says no ✓", async () => {
@@ -463,7 +469,7 @@ it("a card open in place closes to its listing, the keyboard on it, when its fil
     const at = day(1, 9), name = cardName(at, US, "B000000001"), inbox: Record<string, string> = { [name]: `---\ntitle: Lost at nine\nlevel: 3\n${folded ? "store: two\n" : ""}---\nWhy.\n` };
     const { board, tell } = open(boardOf([listing("B000000001", US, folded ? { store: "two", storeName: "Two" } : {}), listing("B000000002", US, folded ? { store: "one", storeName: "One" } : {})]), inbox, "en", 400, 0, undefined, true);
     await loadsEnded(board.list);
-    document.querySelector<HTMLButtonElement>(".bb-sum .bb-prob")!.click();
+    document.querySelector<HTMLButtonElement>(".bb-open .bb-prob")!.click();
     await settle();
     expect(view()).toEqual(["", "Lost at nine", "Very urgent", "Why."]);
     if (how === "gone") { delete inbox[name]; await noticed(tell); } else { board.context["reaches"] = []; tell("context"); }
@@ -538,7 +544,7 @@ it("a day or an hour with a problem and no percentage is headed by its date or h
 });
 
 const figures = (): string[] => [...document.querySelectorAll(".bb-sum .bp-figure")].map((one) => `${one.querySelector("dt")!.textContent} ${one.querySelector("dd")!.textContent}`);
-const sumLines = (): string[] => [...document.querySelectorAll(".bb-sum .bb-lines > li")].map((one) => one.textContent!);
+const sumLines = (): string[] => [...document.querySelectorAll(".bb-open .bb-lines > li")].map((one) => one.textContent!);
 
 it("the board's card: the Buy Box percentage of every listing together, how many are guarded and how many problems are open, over one strip of all", async () => {
   for (const [locale, words] of [["en", ["Buy Box percentage 74%", "Guarded listings 2", "To do 2"]], ["zh", ["Buy Box 百分比 74%", "守护中的 listing 2", "待处理 2"]]] as const) {
@@ -568,7 +574,7 @@ it("a day of the strip of all is not pressed into hours, and an open problem of 
   strip.at(-2)!.focus();
   const tip = document.querySelector(".bb-sum .bb-tip2:not([hidden])")!;
   expect([tip.children.length, tip.querySelector(".bs-tip-date")!.textContent!.endsWith("50%")]).toEqual([1, true]);
-  document.querySelector<HTMLButtonElement>(".bb-sum .bb-lines .bb-prob")!.click();
+  document.querySelector<HTMLButtonElement>(".bb-open .bb-lines .bb-prob")!.click();
   await settle();
   expect([board.show.mock.calls, board.read.mock.calls.at(-1)![0], document.querySelector(".hc-all h2")!.textContent]).toEqual([[], { tab: INBOX, file: cardName(day(1, 9), US, "B000000001") }, "Lost"]);
 });
@@ -578,7 +584,7 @@ it("past three open problems, the board's card's 查看其余 opens the rest in 
   const { board, tell } = open(boardOf([listing("B000000001", US, { problems })]), {}, "zh");
   await settle();
   expect(sumLines()).toEqual(["Warning 1", "Warning 2", "Warning 3", "查看其余 2 项"]);
-  document.querySelector<HTMLButtonElement>(".bb-sum .bb-more")!.click();
+  document.querySelector<HTMLButtonElement>(".bb-open .bb-more")!.click();
   expect(sumLines()).toEqual(["Warning 1", "Warning 2", "Warning 3", "Warning 4", "Warning 5", "收起"]);
   expect(document.activeElement!.textContent).toBe("Warning 4");
   expect(board.show).not.toHaveBeenCalled();
@@ -594,7 +600,7 @@ it("收起 / Show less folds each list back to its three rows, the keyboard on �
   const asked: unknown[] = [];
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement, how) { asked.push([this, how]); });
   onTestFinished(() => { vi.restoreAllMocks(); });
-  for (const box of [".bb-sum", ".bb-done"]) {
+  for (const box of [".bb-open", ".bb-done"]) {
     const lines = (): string[] => [...document.querySelectorAll(`${box} .bb-lines > li`)].map((one) => one.textContent!), press = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>(`${box} .bb-more`)!;
     press().click();
     expect([lines().length, press().textContent], box).toEqual([6, "Show less"]);
@@ -829,7 +835,7 @@ function job(run: string, title: string, state: string, at: number, ended?: numb
 }
 const GUARDED = boardOf([listing("B000000001", US, { sku: "ONE", problems: [{ at: day(0, 9), level: 2, title: "Open" }] }), listing("B000000002", US, { sku: "TWO" })]);
 const helperCard = (): HTMLElement | null => document.querySelector(".bb-helper .hc-helper");
-const order = (): string[] => [...document.getElementById("page")!.children].map((one) => one.className.split(" ")[0]!);
+const order = (): string[] => [...document.getElementById("page")!.children].filter((one) => one.querySelector(":scope > .bb-open") === null && (one.matches("section") ? one.querySelector(":scope > :not(:empty)") !== null : one.childElementCount > 0)).map((one) => one.className.split(" ")[0]! || one.firstElementChild!.className.split(" ")[0]!);
 
 it("the Buy Box helper's own card stands under the board's card, drawn by cx Helpers from the 帮手 tab it reaches, named for a screen reader as 帮手", async () => {
   const { board } = open(GUARDED, {}, "zh", 400, 0, { helpers: Object.fromEntries([helperFile(["降价超过 10% 先问我", "Buy Box 丢了马上告诉我"]), taskCopy("t1", "每小时检查 Buy Box")]) });
@@ -884,11 +890,11 @@ it("a task row's ▶, switch and × each send the scheduler's cron once, through
   expect(board.command.mock.calls.filter(([name]) => name === "cron").map(([, args]) => args)).toEqual(["run t1", "disable t1", "delete t1"]);
 });
 
-it("where the board lets the page reach no 帮手 tab, the page draws as it does without the card: no place kept, 添加守护 under the listings, nothing asked of 帮手", async () => {
+it("where the board lets the page reach no 帮手 tab, the page draws as it does without the card: no place kept, 添加守护 alone in its piece, nothing asked of 帮手", async () => {
   for (const reaches of [[], ["inbox"], "helpers", null]) {
     const { board } = open(GUARDED, {}, "zh", 400, 0, { helpers: Object.fromEntries([helperFile(["A"])]), reaches });
     await settle();
-    expect([order(), document.querySelector(".bb-helper"), document.getElementById("page")!.classList.contains("bb-cols")]).toEqual([["entry", "bb-list", "bb-adding", "bb-done"], null, false]);
+    expect([order(), document.querySelector(".bb-helper")]).toEqual([["entry", "bb-adding", "bb-list", "bb-done"], null]);
     expect(board.list.mock.calls.some(([given]) => given?.tab === "helpers")).toBe(false);
   }
   open(GUARDED, {}, "zh");
@@ -903,7 +909,7 @@ it("where the board puts one of the parts' modules on the page and not the other
   try {
     open(GUARDED, {}, "zh", 400, 0, { helpers: Object.fromEntries([helperFile(["每天查一次"])]) });
     await settle();
-    expect([order(), document.querySelector(".bb-helper")]).toEqual([["entry", "bb-list", "bb-adding", "bb-done"], null]);
+    expect([order(), document.querySelector(".bb-helper")]).toEqual([["entry", "bb-adding", "bb-list", "bb-done"], null]);
   } finally { PARTS.unshift(last); (window as unknown as { cxTaskRow: unknown }).cxTaskRow = kept; }
 });
 
@@ -940,10 +946,10 @@ it("the page's ids take none the card's module keeps for itself", async () => {
   expect(own.filter((id) => id === "said" || id === "whole-name" || /^(helper|tasks|rules|list|view|part|whole|ended|schedule)-/.test(id) || id.endsWith(".md"))).toEqual([]);
 });
 
-it("from 63rem the card is the right column, last in the page, so the keyboard reads the board's card, the listings and 已处理 before it", async () => {
+it("the helper's card keeps its place in the page at every width, so the keyboard reaches it after the board's card", async () => {
   open(GUARDED, {}, "en", 400, 0, { helpers: Object.fromEntries([helperFile([])]), wide: true });
   await settle();
-  expect([order(), document.getElementById("page")!.classList.contains("bb-cols")]).toEqual([["entry", "bb-list", "bb-done", "bb-helper"], true]);
+  expect(order()).toEqual(["entry", "bb-helper", "bb-list", "bb-done"]);
 });
 
 it("reckons today again at each draw of a card: after midnight yesterday's checks are yesterday's count, and today has none, once the strip is drawn again", async () => {
@@ -1156,7 +1162,7 @@ const drawnAll = async (): Promise<unknown> => {
     await settle();
     said.push([head(card), strip, blocks(card).map((one) => one.getAttribute("aria-label"))]);
   }
-  return [sums(), heads().map((one) => one.replace(/ (true|false)$/, "")), rows(".bb-sum"), rows(".bb-done"), said];
+  return [sums(), heads().map((one) => one.replace(/ (true|false)$/, "")), rows(":is(.bb-open, .bb-sum)"), rows(".bb-done"), said];
 };
 
 it("a seller who comes from an earlier version sees the days before the update as they were, from the first opening on, by the older files alone: from 0.9.0, and from before 0.7.1", async () => {
@@ -1210,7 +1216,7 @@ it("what cx did about a problem settled before stands from the older file where 
   const { board } = open({ files, cards: { [name(1)]: card(1), [name(2)]: card(2, "done: read\ndid: From the head\n"), [name(3)]: card(3), [name(4)]: card(4), [name(5)]: card(5, "") } });
   await loadsEnded(board.list);
   document.querySelector<HTMLButtonElement>(".bb-done .bb-more")?.click();
-  expect([rows(".bb-sum"), rows(".bb-done").map(([, title, did]) => [title, did])]).toEqual([[["warn", "P5", undefined]], [["P1", "Older one"], ["P2", "From the head"], ["P3", undefined], ["P4", undefined]]]);
+  expect([rows(".bb-open"), rows(".bb-done").map(([, title, did]) => [title, did])]).toEqual([[["warn", "P5", undefined]], [["P1", "Older one"], ["P2", "From the head"], ["P3", undefined], ["P4", undefined]]]);
   expect(document.querySelectorAll(".bb-done .bb-who")).toHaveLength(3);
   Object.defineProperty(window, "CxCharacter", { configurable: true, value: undefined });
 });
@@ -1234,7 +1240,7 @@ it("a listing that left the store before the update stays out: its older checks,
   const { board } = open({ files: older(given), cards: boardOf(given).cards });
   await loadsEnded(board.list);
   const left = (): HTMLElement => cards().find((one) => one.textContent!.includes("LEFT"))!;
-  const says = (): unknown[] => [sums()[1], sums()[2], rows(".bb-sum"), left().classList.contains("bb-gone")];
+  const says = (): unknown[] => [sums()[1], sums()[2], rows(".bb-open"), left().classList.contains("bb-gone")];
   expect(says()).toEqual(["1", "0", [], true]);
   expect(blocks(left()).at(-10)!.getAttribute("aria-label")).toContain("100% (1 check)");
   blocks(left()).at(-10)!.click();
@@ -1255,7 +1261,7 @@ it("a problem 0.9.0's file names whose card is not in the Inbox, moved to the or
     const store = [...document.querySelectorAll<HTMLButtonElement>(".bb-fold")].find((one) => one.textContent!.includes("Home"))!, why = JSON.stringify([checks, since, full]);
     expect(store.getAttribute("aria-label"), why).toBe(lit ? "Home, Operational, 80%" : "Home, 80%");
     store.click();
-    expect([sums()[2], rows(".bb-sum"), head(cards()[0]!)[0]], why).toEqual(["0", [], lit ? "ok" : null]);
+    expect([sums()[2], rows(".bb-open"), head(cards()[0]!)[0]], why).toEqual(["0", [], lit ? "ok" : null]);
     blocks(cards()[0]!).at(-2)!.focus();
     expect(dayCard().slice(1), why).toEqual([false]);
     document.body.replaceChildren();
@@ -1334,11 +1340,11 @@ it("a card that names no store, where two stores have its listing, is one card t
   const card = (title: string, more = ""): string => `---\ntitle: ${title}\nlevel: 3\n${more}---\nWhy.\n`, rows = (of: string): string[] => [...document.querySelectorAll(`${of} .bb-lines > li`)].map((one) => one.textContent!);
   const loose = open({ files, cards: { [cardName(day(1, 10), US, "B000000001")]: card("Lost at ten"), [cardName(day(1, 8), US, "B000000001")]: card("Over", "done: read\n") } });
   await loadsEnded(loose.board.list);
-  expect([figures().at(-1), rows(".bb-sum").length, rows(".bb-done").length, /one|two/.test(rows(".bb-sum")[0]!)]).toEqual(["To do 1", 1, 1, false]);
+  expect([figures().at(-1), rows(".bb-open").length, rows(".bb-done").length, /one|two/.test(rows(".bb-open")[0]!)]).toEqual(["To do 1", 1, 1, false]);
   document.body.replaceChildren();
   const own = open({ files, cards: { [cardName(day(1, 10), US, "B000000001")]: card("Lost", "store: one\n"), [cardName(day(1, 11), US, "B000000001")]: card("Lost", "store: two\n") } });
   await loadsEnded(own.board.list);
-  expect([figures().at(-1), rows(".bb-sum").length]).toEqual(["To do 2", 2]);
+  expect([figures().at(-1), rows(".bb-open").length]).toEqual(["To do 2", 2]);
 });
 
 it("a share that is not a number is no share: it is not drawn or reckoned with, and leaves the one that stands", async () => {
@@ -1444,13 +1450,13 @@ it("a problem's row opens its card in place, read from the Inbox at the press, i
   const at = day(1, 9), file = cardName(at, US, "B000000001");
   const { board } = open(boardOf([listing("B000000001", US, { problems: [{ at, level: 3, title: "Lost at nine" }] })]), { [file]: inboxCard("Lost at nine", 3, "Another seller holds the Buy Box.\n\nThe price was left.") }, "zh");
   await settle();
-  document.querySelector<HTMLButtonElement>(".bb-sum .bb-prob")!.click();
+  document.querySelector<HTMLButtonElement>(".bb-open .bb-prob")!.click();
   await settle();
   expect(view()).toEqual(["", "Lost at nine", "特急", "Another seller holds the Buy Box.", "The price was left."]);
-  expect([document.querySelector(".hc-all .hc-back button")!.textContent, document.activeElement!.tagName, document.querySelector(".bb-sum, .bb-list, .bb-done"), board.show.mock.calls]).toEqual(["← Buy Box", "H2", null, []]);
+  expect([document.querySelector(".hc-all .hc-back button")!.textContent, document.activeElement!.tagName, document.querySelector(".bb-total, .bb-open, .bb-list, .bb-done"), board.show.mock.calls]).toEqual(["← Buy Box", "H2", null, []]);
   document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   await settle();
-  expect([view(), document.activeElement!.getAttribute("data-card"), document.activeElement!.closest(".bb-sum") !== null]).toEqual([[], file, true]);
+  expect([view(), document.activeElement!.getAttribute("data-card"), document.activeElement!.closest(".bb-open") !== null]).toEqual([[], file, true]);
 });
 
 it("a card the Inbox does not give at the press opens with main's line in the failed form; back, the row stands as it was", async () => {
@@ -1659,7 +1665,7 @@ it("a line of a marketplace that is not on Amazon's list stands on the page, sai
 });
 
 it("a source asked again that has not looked since: its line, written again in the next days' files with the same `looked`, changes nothing of what is drawn, and those days stay no data", async () => {
-  const drawn = async (listed: Listed[]): Promise<string> => { const page = open(boardOf(listed), {}, "zh"); await loadsEnded(page.board.list); return document.body.innerHTML; };
+  const drawn = async (listed: Listed[]): Promise<string> => { const page = open(boardOf(listed), {}, "zh"); await loadsEnded(page.board.list); return document.body.innerHTML.replace(/(cx-featured-offer-guard)-\d+/g, "$1"); };
   const held = { looked: utcOf(day(3, 6)), won: true, by: "A2SELLER00001", since: utcOf(day(9, 6)) }, lost = { looked: utcOf(day(3, 8)), won: false, by: "A3OTHER000001" };
   const again = (more: object): Listed[] => [2, 1, 0].map((n) => found(n, "B000000001", more));
   // With `since`; with none, on a day of two looks that differ; and folded under checks of the guard's own.

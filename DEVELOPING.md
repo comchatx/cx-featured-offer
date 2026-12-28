@@ -6,7 +6,8 @@ A [pi](https://pi.dev) package for a [ComChatX](https://comchatx.com) box. It gu
 
 - `agents/buy-box.md`: the Buy Box helper. It says what the guard is for, what a check is, whose words hold and what is news. How to look, what to do first and how to mend are the model's, with the skills of the plugins it uses.
 - `skills/guard-instruction/SKILL.md`: where the seller's words are kept, how a guard is a scheduled task, a problem's card, the lines the page reads, and what Amazon's replies say.
-- `page/buybox.html`: the board's tab Buy Box, the folder `buy-box`. It writes nothing.
+- `page/guard.js`: the part `<cx-featured-offer-guard show="…">`, which draws every piece of the guard's page. It writes nothing.
+- `page/buybox.html`: the board's tab Buy Box, the folder `buy-box`: the pieces by name, in their first arrangement. A seller's own is a copy of it.
 - `prompts/featured-offer-guard.md`: the command's one sentence.
 - `extensions/helper-name.ts`: says the helper's name to cx Helpers.
 
