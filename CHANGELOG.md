@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
-- You can ask cx to rearrange the Buy Box page, add to it, or make a page for one marketplace or store. The page is now an arrangement of pieces, `<cx-featured-offer-guard show="…">`, each taking a marketplace, a store and a number of days. A release goes on changing the pieces and leaves your arrangement as it is. The package's own page comes back when you ask.
+- You can ask cx to change the Buy Box page: move what stands on it, show another number of days, or add a number of your own. The page is now an arrangement of pieces, `<cx-featured-offer-guard show="…">`. A release goes on changing the pieces and leaves your arrangement as it is. The package's own page comes back when you ask.
 - On a wide board the Tab key reaches the helper's card after the board's own card. It came after the listings.
 - With an Inbox before 0.12.0, open problems stand in a card of their own under the figures.
 - The page draws faster where listings have many checks and no percentage of Amazon's yet.

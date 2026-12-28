@@ -260,9 +260,9 @@
     ["A33AVAJ2PDY3EV", "TR"], ["A17E79C6D8DWNP", "SA"], ["A2VIGQ35RCS4UG", "AE"], ["A21TJRUUN4KGV", "IN"], ["A19VAU5U5O7RUS", "SG"], ["A39IBJ37TRP1C6", "AU"],
     ["A1VC38T7YXB528", "JP"]];
   // Amazon's own seller ids, as its sites' seller filter and seller profiles name them, read on 28 December 2026: the US and Canada, Mexico and Brazil, Germany, Italy, Spain, the Netherlands,
-  // Sweden, Belgium and Ireland, Turkey, Saudi Arabia, Japan. The US one is the id of its marketplace too. Another's id is drawn as the line has it.
+  // Sweden, Belgium and Ireland, Turkey, Saudi Arabia, Japan, the UK and France. The US one is the id of its marketplace too. Another's id is drawn as the line has it.
   const RETAIL = new Set(["ATVPDKIKX0DER", "A3DWYIK6Y9EEQB", "AVDBXBAVVSXLQ", "A1ZZFT5FULY4LN", "A3JWKAKR8XB7XF", "A11IL2PNWYJU7H", "A1AT7YVPFBWXBL", "A17D2BRD4YMT0X",
-    "ANU9KP01APNAG", "A3Q3FYJVX702M2", "A2QHQAREJ10JUZ", "A1UNQM1SR2CHM", "A2XPWB6MYN7ZDK", "AN1VRQENFRJN5"]);
+    "ANU9KP01APNAG", "A3Q3FYJVX702M2", "A2QHQAREJ10JUZ", "A1UNQM1SR2CHM", "A2XPWB6MYN7ZDK", "AN1VRQENFRJN5", "A3P5ROKL5A1OLE", "A1X6FK5RDHNB96"]);
   const holderName = (by) => (RETAIL.has(by) ? w("Amazon", "亚马逊自营") : by);
   // The country's name is the browser's in the reader's language; in Chinese, two a seller says shorter.
   const SHORT = { AE: "阿联酋", SA: "沙特" };
