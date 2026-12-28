@@ -4,6 +4,7 @@
 
 - Before this version a check could still change a price after you had told cx in the chat not to, where cx had not yet written that into the Instructions (指令). Now, while you have said something in the chat since the words of the Instructions last changed, the guard's helper is refused a change of a listing. It is shown your sentences word for word, and asked to bring the Instructions up to date first or to name the sentences that have nothing to do with the guard.
 - Held: a change of a listing or a feed that the helper sends as a command, also where the command does not show for certain what it changes. Where what you said cannot be read, could not be written down, or it is not known whose guard it is, the change is refused, and the helper is asked to tell you.
+- Once your wish stands in the Instructions, the program lets go: from then on the helper has to keep to it by reading it there, and the program does not enforce it.
 - Not held: a change sent from inside a script file; what cx itself changes in the chat; a wish written into the Instructions wrongly, or left out as something else was written there; a sentence the helper wrongly takes for one that has nothing to do with the guard; an answer you gave on a question card in the chat; what you said before this version was installed; what a colleague said about the same store; and what you said before, if the record of it was lost between two sessions.
 - For this the package keeps what you write in the chat in a file on your board, `buy-box/.said.jsonl`.
 
