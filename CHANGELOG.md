@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0
+
+- You can ask cx to change the Buy Box page: move what stands on it, show another number of days, or add a number of your own. The page is now an arrangement of pieces, `<cx-featured-offer-guard show="…">`. A release goes on changing the pieces and leaves your arrangement as it is. The package's own page comes back when you ask.
+- On a wide board the Tab key reaches the helper's card after the board's own card. It came after the listings.
+- With an Inbox before 0.12.0, open problems stand in a card of their own under the figures.
+- The page draws faster where listings have many checks and no percentage of Amazon's yet.
+- The guard is now asked to close the Inbox card when a check finds the Buy Box has come back, even if no one changed anything.
+- The page shows Amazon (亚马逊自营) for 16 known Amazon seller IDs. The guard is asked to record a seller’s name when the source gives one, otherwise the ID.
+
 ## 0.12.1
 
 - The skill now tells cx to record checks requested in chat and gives the full path the Buy Box page reads.

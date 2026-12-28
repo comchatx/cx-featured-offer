@@ -116,7 +116,7 @@ const THEME = JSON.parse(readFileSync(join(import.meta.dirname, "theme.json"), "
 const KIT = join(ROOT, "node_modules", "@comchatx", "cx-board", "kit");
 const kitCss = readFileSync(join(KIT, "kit.css"), "utf8"), kitJs = readFileSync(join(KIT, "kit.js"), "utf8");
 /** The parts' modules as the board puts them in the page, before its own script. */
-const parts = [["cx-schedule", "task-row.js"], ["cx-subagents", "helper-card.js"]].map(([name, file]) => `<script>${readFileSync(join(ROOT, "node_modules", "@comchatx", name!, "page", file!), "utf8")}</script>`).join("");
+const parts = [join(ROOT, "page", "guard.js"), ...[["cx-schedule", "task-row.js"], ["cx-subagents", "helper-card.js"]].map(([name, file]) => join(ROOT, "node_modules", "@comchatx", name!, "page", file!))].map((file) => `<script>${readFileSync(file, "utf8")}</script>`).join("");
 const bridge = (locale: string, theme: "light" | "dark") => `<script>
 (() => {
   document.documentElement.dataset.locale = ${JSON.stringify(locale)};
@@ -154,9 +154,16 @@ const BOARD = `<!doctype html><style>body { margin: 0 } #board { height: 700px; 
 </script>`;
 const FRAMED = `<script>
   new ResizeObserver(() => parent.postMessage({ height: Math.ceil(document.documentElement.getBoundingClientRect().height) }, "*")).observe(document.documentElement);
-  addEventListener("message", ({ data }) => { if (data !== "press") return; const one = document.querySelector(".bb-sum .bb-more"), at = one?.getBoundingClientRect();
+  addEventListener("message", ({ data }) => { if (data !== "press") return; const one = document.querySelector(".bb-open .bb-more"), at = one?.getBoundingClientRect();
     parent.postMessage({ press: at && { x: at.left + 20, y: at.top, height: at.height, words: one.textContent, focus: document.activeElement === one } }, "*"); });
 </script>`;
+
+const GUARD = readFileSync(join(ROOT, "page", "guard.js"), "utf8");
+/** A page of a seller's own with no layout of the package's: two scopes, and the part `head`: before the page, as the board puts it; `body`: after its pieces; `copy`: there twice, the page's own copy last. */
+const ownPage = (part: string): string => {
+  const tag = `<script>${GUARD}</script>`, given = bridge("en", "light"), piece = (show: string, more = ""): string => `<cx-featured-offer-guard show="${show}" ${more}></cx-featured-offer-guard>`;
+  return `<!doctype html>${part === "body" ? given.replace(tag, () => "") : given}<html><head><title>Own</title></head><body class="kit">${piece("figures")}${piece("figures", 'marketplace="JP" days="7"')}${piece("listings", 'marketplace="JP" days="7"')}${part === "head" ? "" : tag}</body></html>`;
+};
 
 let server: Server;
 let address = "";
@@ -164,6 +171,10 @@ async function served(request: IncomingMessage, response: ServerResponse, html: 
   const url = new URL(request.url ?? "/", "http://production.invalid");
   if (url.pathname === "/board") {
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(BOARD.replace("PAGE", `http://localhost:${(server.address() as { port: number }).port}/?framed`));
+    return;
+  }
+  if (url.pathname === "/own") {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(ownPage(url.searchParams.get("part")!));
     return;
   }
   if (url.pathname === "/") {
@@ -208,7 +219,7 @@ const DRAWN = `(() => ({
   done: document.querySelectorAll(".bb-done .bb-lines > li").length,
   wide: document.documentElement.scrollWidth > document.documentElement.clientWidth,
   helper: document.querySelector(".bb-helper .hc-helper") !== null,
-  order: [...document.getElementById("page").children].map((one) => one.className.split(" ")[0]),
+  order: [...document.getElementById("page").children].filter((one) => one.getClientRects().length > 0 && one.querySelector(":scope > .bb-open") === null).map((one) => one.className.split(" ")[0]),
   beside: (() => { const card = document.querySelector(".bb-helper"), sum = document.querySelector(".bb-sum"); return card !== null && sum !== null && card.getBoundingClientRect().left >= sum.getBoundingClientRect().right; })(),
 }))()`;
 type Browser = Awaited<ReturnType<typeof chrome>>;
@@ -308,19 +319,19 @@ it.skipIf(at === undefined)("every state at the board's widths, zh and en, light
           const drawn = await settled(browser);
           expect(drawn.wide, `${world} ${width} ${lang} ${theme}`).toBe(false);
           if (world === "empty") expect(drawn.empty).toBe(true);
-          else if (world === "growing") expect([drawn.growing, drawn.helper, drawn.order, drawn.beside], `${width}`).toEqual(width >= 1008 ? [true, true, ["entry", "bb-list", "bb-helper"], true] : [true, true, ["entry", "bb-helper", "bb-list"], false]);
+          else if (world === "growing") expect([drawn.growing, drawn.helper, drawn.order, drawn.beside], `${width}`).toEqual(width >= 1008 ? [true, true, ["entry", "bb-helper", "bb-list"], true] : [true, true, ["entry", "bb-helper", "bb-list"], false]);
           else {
             expect(drawn.figures).toHaveLength(world === "source" ? 2 : 3);
-            // The helper's card: under the board's card in one column; from 63rem the right column, last for the keyboard.
+            // The helper's card: under the board's card in one column; from 63rem the right column, in its place for the keyboard.
             expect(drawn.helper, `${world} ${width}`).toBe(true);
-            expect([drawn.order, drawn.beside], `${world} ${width}`).toEqual(width >= 1008 ? [["entry", "bb-list", "bb-done", "bb-helper"], true] : [["entry", "bb-helper", "bb-list", "bb-done"], false]);
+            expect([drawn.order, drawn.beside], `${world} ${width}`).toEqual(width >= 1008 ? [["entry", "bb-helper", "bb-list", "bb-done"], true] : [["entry", "bb-helper", "bb-list", "bb-done"], false]);
           }
           // An ASIN stays whole: where its marketplace's words are long, they take the next line.
           if (world === "source") expect(await browser.evaluate<number[]>(`[...document.querySelectorAll(".bb-name")].map((one) => { const words = document.createRange(); words.selectNodeContents(one); return new Set([...words.getClientRects()].map((r) => r.top)).size; })`), `${width} ${lang}`).toEqual([1, 1, 1]);
           if (world === "same") expect(drawn.heads).toEqual(lang === "zh" ? ["Example Home · 美国站", "Example Home · 德国站"] : ["Example Home · United States", "Example Home · Germany"]);
           if (world === "stores") {
             // Each row's arrow stands at its row's right edge, one column down a card.
-            const edges = await browser.evaluate<number[][]>(`[".bb-sum", ".bb-done"].map((box) => [...new Set([...document.querySelectorAll(box + " .bb-prob > svg.icon")].map((one) => Math.round(one.getBoundingClientRect().right)))])`);
+            const edges = await browser.evaluate<number[][]>(`[".bb-open", ".bb-done"].map((box) => [...new Set([...document.querySelectorAll(box + " .bb-prob > svg.icon")].map((one) => Math.round(one.getBoundingClientRect().right)))])`);
             expect(edges.map((one) => one.length), `${width} ${lang} ${theme}`).toEqual([1, 1]);
             expect(drawn.heads).toHaveLength(5);
             expect(drawn.cards).toBe(0);
@@ -328,13 +339,13 @@ it.skipIf(at === undefined)("every state at the board's widths, zh and en, light
           if (dir) await browser.shot(join(dir, `${world}-${width}-${lang}-${theme}.png`));
           if (dir && world === "stores" && width === 384 && lang === "zh" && theme === "light") {
             // What a store head's name and a problem's row are drawn in, for the copy list against the sheet's.
-            writeFileSync(join(dir, "type.json"), JSON.stringify(await browser.evaluate(`Object.fromEntries([".bb-fold", ".bb-fold-pct", ".bb-sum .bb-prob", ".bb-done .bb-prob", ".bb-under", ".bb-did"].map((one) => {
+            writeFileSync(join(dir, "type.json"), JSON.stringify(await browser.evaluate(`Object.fromEntries([".bb-fold", ".bb-fold-pct", ".bb-open .bb-prob", ".bb-done .bb-prob", ".bb-under", ".bb-did"].map((one) => {
               const style = getComputedStyle(document.querySelector(one));
               return [one, { size: style.fontSize, weight: style.fontWeight, leading: style.lineHeight, padding: style.padding, family: style.fontFamily.split(",")[0] }];
             }))`), null, 2));
           }
           if (world === "stores") {
-            await browser.evaluate(`document.querySelector(".bb-fold").click(); document.querySelector(".bb-sum .bb-more")?.click(); document.querySelector(".bb-done .bb-more").click();`);
+            await browser.evaluate(`document.querySelector(".bb-fold").click(); document.querySelector(".bb-open .bb-more")?.click(); document.querySelector(".bb-done .bb-more").click();`);
             await pause(300);
             // 「收起」 folds 已处理 with its press in view; then it is opened again.
             const folded = await browser.evaluate<{ rows: number[]; seen: boolean; focus: boolean }>(`(() => { const press = () => document.querySelector(".bb-done .bb-more"), rows = () => document.querySelectorAll(".bb-done .bb-lines > li").length, open = rows();
@@ -382,6 +393,22 @@ it.skipIf(at === undefined)("production's timings: a list refused for 10 s draws
   } finally { await browser.close(); }
 }, LONG);
 
+it.skipIf(at === undefined)("a piece draws in any page: its part before the page, after its pieces, or there twice, and two scopes side by side", async () => {
+  box.listMs = 0; box.readMs = 0; box.listFails = false; box.helpers = new Map(); box.files = WORLDS["stores"]!();
+  const browser = await chrome(at!, 700, 900);
+  try {
+    for (const part of ["head", "body", "copy"]) {
+      await browser.open(`${address}own?part=${part}`);
+      type Own = { guarded: (string | null)[]; names: (string | null)[]; blocks: number[]; styles: number; tall: boolean };
+      const seen = (): Promise<Own> => browser.evaluate<Own>(`({ guarded: [...document.querySelectorAll('[show="figures"]')].map((one) => one.querySelectorAll("dd")[1]?.textContent ?? null), names: [...document.querySelectorAll("article .bb-name")].map((one) => one.textContent),
+        blocks: [...document.querySelectorAll("article")].map((one) => one.querySelectorAll(".bb-block").length), styles: document.querySelectorAll("style#cx-featured-offer-guard").length, tall: [...document.querySelectorAll("[show]")].every((one) => one.getBoundingClientRect().height > 20) })`);
+      let now = await seen();
+      for (let n = 0; n < 40 && now.guarded[0] !== "7"; n += 1) { await pause(100); now = await seen(); }
+      expect([part, now]).toEqual([part, { guarded: ["7", "2"], names: ["JP-1", "JP-2"], blocks: [7, 7], styles: 1, tall: true }]);
+    }
+  } finally { await browser.close(); }
+}, 60_000);
+
 /** What a seller's browser pays, kept from the first moment: each long task, and when the rows came. */
 const MEASURE = `<script>
 window.measured = { long: [], frames: [], draws: [], errors: [] };
@@ -395,7 +422,7 @@ new PerformanceObserver((list) => { for (const one of list.getEntries()) {
 } }).observe({ type: "long-animation-frame", buffered: true });
 // Each draw as the page counts it, with the rows it left.
 addEventListener("DOMContentLoaded", () => new MutationObserver(() => window.measured.draws.push({ at: Math.round(performance.now()), rows: document.querySelectorAll("article.bb-card").length }))
-  .observe(document.getElementById("page"), { attributes: true, attributeFilter: ["data-draws"] }));
+  .observe(document.querySelector('[show="start"]'), { attributes: true, attributeFilter: ["data-draws"] }));
 </script>`;
 /** A made-up large shop, 600 listings in 10 marketplaces: every share of 90 days, and the day's checks. */
 function shopFiles(): Files {

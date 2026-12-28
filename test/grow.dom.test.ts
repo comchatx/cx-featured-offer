@@ -5,7 +5,9 @@ import { afterEach, expect, it, vi } from "vitest";
 
 const ROOT = process.cwd();
 const PAGE = readFileSync(join(ROOT, "page", "buybox.html"), "utf8");
-const SCRIPT = /<script>([\s\S]*)<\/script>/.exec(PAGE)![1]!, BODY = /<body[^>]*>([\s\S]*?)<script>/.exec(PAGE)![1]!;
+const SCRIPT = readFileSync(join(ROOT, "page", "guard.js"), "utf8"), BODY = /<body[^>]*>([\s\S]*?)<\/body>/.exec(PAGE)![1]!;
+/** A window defines an element's name once, and every page here is opened in one window: each has the part under a name of its own. */
+let opens = 0;
 const borrowed = (name: string, ...path: string[]): string => readFileSync(join(ROOT, "node_modules", "@comchatx", name, ...path), "utf8");
 const KIT = borrowed("cx-board", "kit", "kit.js"), PARTS = [borrowed("cx-schedule", "page", "task-row.js"), borrowed("cx-subagents", "page", "helper-card.js")];
 const US = "ATVPDKIKX0DER", CA = "A2EUQ1WTGCTBG2";
@@ -32,10 +34,12 @@ function open(given: Partial<World> = {}, context: Context = {}, locale = "zh") 
     markdown: vi.fn(async (text: string) => `<p>${text}</p>`), command: vi.fn(async () => "handled"),
   };
   document.documentElement.dataset["locale"] = locale;
-  document.body.className = "kit"; document.body.innerHTML = BODY;
+  const named = (text: string): string => text.replaceAll("cx-featured-offer-guard", `cx-featured-offer-guard-${opens}`);
+  opens += 1;
+  document.body.className = "kit"; document.body.innerHTML = named(BODY);
   Object.defineProperty(window, "cxBoard", { configurable: true, value: board });
   Object.defineProperty(window, "matchMedia", { configurable: true, value: (query: string) => ({ media: query, matches: false, addEventListener: () => {}, removeEventListener: () => {} }) });
-  for (const one of [KIT, ...PARTS, SCRIPT]) new Function(one)();
+  for (const one of [KIT, ...PARTS, named(SCRIPT)]) new Function(one)();
   const tell = async (name: string): Promise<void> => { for (const one of hearing[name] ?? []) one(); await settle(); };
   return { world, board, refused, tell, work: (work?: Context["work"]) => { if (work === undefined) delete board.context["work"]; else board.context["work"] = work; return tell("context"); } };
 }
@@ -262,7 +266,7 @@ it("the first check's results are drawn as it ends, the listings and the card of
   world.helpers = merged(RULES, run(began, "done")); await tell("files");
   expect([step(), asked()]).toEqual(["guard", [lost]]);
   // The cards that wait stand right under the board's card, before the helper's.
-  expect([...document.getElementById("page")!.children].map((one) => one.className.split(" ")[0])).toEqual(["entry", "bb-waits", "bb-helper", "bb-list", "bb-done"]);
+  expect([...document.getElementById("page")!.children].filter((one) => one.matches("section") || one.childElementCount > 0).map((one) => one.className.split(" ")[0])).toEqual(["entry", "bb-waits", "bb-helper", "bb-list", "bb-done"]);
   open({ helpers: merged(RULES, run(ago(1))), "background-tasks": task("a"), own: merged(line(ago(90)), line(ago(0))) });
   await settle();
   expect(step()).toBe("guard");

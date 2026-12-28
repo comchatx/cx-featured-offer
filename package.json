@@ -1,6 +1,6 @@
 {
   "name": "@comchatx/cx-featured-offer",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Has cx guard your Buy Box and fix what you allow when it's lost.",
   "license": "MIT",
   "author": "ComChatX",
@@ -53,6 +53,9 @@
       "@comchatx/cx-board-tasks",
       "@comchatx/cx-subagents"
     ],
+    "parts": {
+      "cx-featured-offer-guard": "page/guard.js"
+    },
     "board": {
       "tab": "buy-box",
       "page": "page/buybox.html",

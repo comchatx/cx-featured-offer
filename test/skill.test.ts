@@ -47,7 +47,7 @@ it("a guard is a scheduled task whose first line names the helper; a problem is 
   says("A guard is a scheduled task whose first line is `helper: buy-box`;");
   says("named `<YYYYMMDD-HHMMSS>-buybox-<marketplace id>-<asin>.md`, the time in UTC");
   says("The card alone says the problem's title, how urgent it is and whether it is done.");
-  says("`did` in its head, with `done: read` and `doneAt`, the time it was settled, is what you changed that brought the Buy Box back");
+  says("`did` in its head, with `done: read` and `doneAt`, the time it was settled, is what you changed that brought the Buy Box back, in the seller's language. A loss a check finds held again with nothing changed is settled too, and `did` says that.");
   says("A card done with no `did` is the seller's.");
   says("A new loss, a Buy Box that came back and a listing that could not be checked are news to the seller. A listing that could not be checked for the same reason as at the check before is not. A check with no news leaves no card and no message.");
 });
@@ -58,8 +58,7 @@ it("the files are the guard's own record, to which each check adds its lines, on
   // With no store connected a source's line is all a check can write of a listing: none with `failed` beside it.
   says("Where that look is over a day old, `failed` stands in place of `won`, `by` and `since`.");
   says("It has its line in `buy-box/` too, under that source's name, and that is the listing's line for this check.");
-  says("A line without `source` is one check of the guard's own.");
-  says("The page shows up to 90 days. After each check the guard's own program fetches the ones it still lacks and writes their lines in `shares/`; a check does neither. Amazon has each day's share for two years back, in a report for each day and marketplace, and takes three requests for them in five minutes.");
+  says("After each check the guard's own program fetches the shares it lacks into `shares/`; a check does not.");
   says("The `.json` files in `buy-box/` and `buy-box/checks/` hold the days before this form, and what was done about problems settled then.");
   expect(flat).not.toMatch(/\.mjs|\bnode\b/);
   // A bare `buy-box/` was read as one beside `listings/`, where the page does not look.
@@ -70,4 +69,12 @@ it("the files are the guard's own record, to which each check adds its lines, on
 
 it("as a lint, not as the facts: the skill picks no source, orders no step and sets no rule", () => {
   expect(skill.replace(/"[^"]*"/g, "")).not.toMatch(/\b(must|should|prefer|recommend|first check|then ask|ask the seller|every \d+ (minutes|hours))\b/i);
+});
+
+it("the page's playbook names every piece the part draws and the package's page places, copies none of its code, and is a file a check does not open", () => {
+  const playbook = readFileSync(join(ROOT, "skills", "guard-instruction", "page.md"), "utf8"), page = readFileSync(join(ROOT, "page", "buybox.html"), "utf8");
+  const listed = [...playbook.matchAll(/^\| `(\w+)` \|/gm)].map((one) => one[1]).filter((one) => one !== "show" && one !== "listing");
+  expect(listed).toEqual(/name="guard-pieces" content="([^"]+)"/.exec(page)![1]!.split(" "));
+  expect(playbook.replace(/"[^"]*"/g, "")).not.toMatch(/\b(must|should|prefer|recommend|do not|never)\b/i);
+  says("`page.md` beside this file");
 });
