@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.0
+
+- Up to 0.15.0, where an old and a new sentence both stand in the Instructions (指令), the helper may still change the price as the old one says.
+- cx is now asked to write whether prices may be changed, and how low, in the Instructions alone, no longer in a listing's own file or in the task, and to take an old sentence out when you say something new. The helper is asked to go by the stricter of two that disagree. This rests on cx and the helper reading and keeping to it; no program enforces it. In our own trial cx promised it and did not write it down, three times of three.
+- A guard set up before keeps what stands in its other files until cx next changes it.
+
 ## 0.15.0
 
 - Before this version a check could still change a price after you had told cx in the chat not to, where cx had not yet written that into the Instructions (指令). Now, while you have said something in the chat since the words of the Instructions last changed, the guard's helper is refused a change of a listing. It is shown your sentences word for word, and asked to bring the Instructions up to date first or to name the sentences that have nothing to do with the guard.
