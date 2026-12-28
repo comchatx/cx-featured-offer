@@ -2,7 +2,7 @@
 
 ## 0.17.0
 
-- Up to 0.16.0, where the Instructions (指令) let prices follow and name no lowest price, nothing said how low the helper may go. It is now asked to change no price there, and to ask you first how low it may go. A minimum price that stands at Amazon counts as the lowest price, as before.
+- Up to 0.16.0, where the Instructions (指令) let prices follow and name no lowest price, nothing said how low the helper may go. It is now asked to look first whether a minimum price stands at Amazon, which counts as the lowest price, as before. Where it finds none, it is asked to change no price, and to ask you how low it may go.
 - This rests on the helper reading and keeping to it; no program enforces it.
 
 ## 0.16.0
