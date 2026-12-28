@@ -309,6 +309,17 @@
     return { file, at, hour: at.getHours(), urgency, level: urgency === 3 ? "now" : "warn", title: text(head.title) ?? text(head.heading) ?? file.replace(/\.md$/i, ""), done,
       doneAt: Number.isFinite(doneAt) ? new Date(doneAt) : undefined, byCx: did !== undefined || (done !== undefined && before?.byCx === true), did };
   }
+  /** A listing's problems, weighed against what its checks found. A card that only says that the Buy Box came back is no problem, and is left to the Inbox: the check it was written at found it held, the one before that lost, and the last one finds it held
+   * still. It has to be certain which check that is, or the card stays: no other within ten minutes before the card, nor within two after. The newest card, where cx closed it and none is open, stands open (`again`) while the last answered check, made then
+   * or later, found the Buy Box lost; one that only came before the closing says nothing of what cx changed since. What the seller closed stays closed. */
+  function weighed(problems, checks) {
+    const answered = checks.filter((one) => one.won !== undefined), last = answered.at(-1);
+    const told = checks.filter((one) => one.won !== undefined || one.failed), sec = (one) => Math.floor(+one.at / 1000) * 1000;
+    const news = (one) => { const n = told.findLastIndex((check) => sec(check) <= +one.at), was = told[n - 1]; return one.done === undefined && told.at(-1)?.won === true && told[n]?.won === true && was?.won === false && one.at - was.at > 600_000 && !(sec(told[n + 1] ?? { at: Infinity }) <= +one.at + 120_000); };
+    const left = problems.filter((one) => !news(one)), newest = [...left].sort((a, b) => a.at - b.at).at(-1);
+    const again = newest?.done === "read" && newest.byCx && last?.won === false && last.at >= newest.doneAt && left.every((one) => one.done !== undefined);
+    return again ? left.map((one) => (one === newest ? { ...one, done: undefined, doneAt: undefined, did: undefined, byCx: false, again } : one)) : left;
+  }
   /** Whether the latest of these checks got no answer: what stands now is not known then, whatever one before it found. */
   const unanswered = (checks) => checks.at(-1)?.failed === true;
   /** Whether a listing may be said to be in order: every card read, none open, in the store still, its latest check answered and the Buy Box held at it, and each problem with no card here from before that check. A day not read since that check may hold a later one. */
@@ -462,6 +473,7 @@
     const own = new Map();
     for (const L of all) for (const one of L.checks) if (one.won && /^A[0-9A-Z]{9,}$/.test(one.by)) own.set(L.store, (own.get(L.store) ?? new Set()).add(one.by));
     for (const L of all) L.checks = L.checks.map((one) => (one.won === false && own.get(L.store)?.has(one.by) ? { ...one, won: true, other: true } : one));
+    for (const L of all) L.problems = weighed(L.problems, L.checks);
     S.listings = all.filter((L) => lined.has(L.file));
     S.others = all.filter((L) => !lined.has(L.file));
     S.whole = needed.every(fresh);
@@ -1078,7 +1090,7 @@
       const v = views.get(key);
       if (!now.has(key)) {
         const code = market?.toUpperCase(), id = MARKETS.find(([one, two]) => two === (code === "UK" ? "GB" : code))?.[0] ?? code, span = Math.round(Number(days));
-        Object.assign(v, { at: new Map(), first: el, all: market === undefined && store === undefined && show !== "listing", days: span >= 1 ? Math.min(90, span) : undefined,
+        Object.assign(v, { at: new Map(), first: el, all: market === undefined && store === undefined && show !== "listing", store, days: span >= 1 ? Math.min(90, span) : undefined,
           has: (L) => (id === undefined || L.market === id) && (store === undefined || L.store === store || L.storeName === store) && (show !== "listing" || L.asin === asin?.toUpperCase()) });
         now.set(key, v);
       }
@@ -1239,13 +1251,12 @@
     }
     return new Map([...found].map(([key, { v, made }]) => [key, { v: meanOf(v), made }]));
   }
-  /** A store's figure over the last `span` days: Amazon's mean, never 100 while one figure in it is under it; with none of Amazon's, the guard's own checks and how many; else —.
-   * In a piece that was given a scope it is reckoned as `figures` reckons it for that store: the mean of its days, each the mean of its listings, and of Amazon's alone. */
-  function spanFigure(listings, span, scoped) {
+  /** A store's figure over the last `span` days, beside the other stores'; a piece of one store alone has none: Amazon's mean, never 100 while one figure in it is under it; with none of Amazon's, the guard's own checks and how many; else —. */
+  function spanFigure(listings, span) {
     const today = new Date(); today.setHours(12, 0, 0, 0);
     const keys = Array.from({ length: span }, (_, n) => { const d = new Date(today); d.setDate(d.getDate() - n); return keyOf(d); });
-    const mean = meanOf((scoped ? [totalOf(listings)] : listings).flatMap((one) => keys.map((key) => one.shares.get(key) ?? null)));
-    const own = mean === undefined && !scoped ? checkedOf(listings, (day) => (keys.includes(day) ? "span" : undefined)).get("span") : undefined;
+    const mean = meanOf(listings.flatMap((one) => keys.map((key) => one.shares.get(key) ?? null)));
+    const own = mean === undefined ? checkedOf(listings, (day) => (keys.includes(day) ? "span" : undefined)).get("span") : undefined;
     return own ? `${own.v}%${W.checks(own.made)}` : mean === undefined ? "—" : `${mean}%`;
   }
 
@@ -1322,17 +1333,19 @@
     const total = cardOf(totalOf(all), undefined, v, { total: true, onMean: (mean, span) => {
       // Until every listings' file named is read, the figure stands as it does before any is known.
       shareFigure.textContent = mean === undefined || !S.whole ? "—" : `${mean}%`;
-      for (const [listings, pct, said, whole = true] of pcts) { pct.textContent = whole ? spanFigure(listings, span, !v.all || v.days !== undefined) : "—"; said?.(); }
+      for (const [listings, pct, said, whole = true] of pcts) { pct.textContent = whole ? spanFigure(listings, span) : "—"; said?.(); }
     } });
     made.push(total);
     // With no store nothing of Amazon's percentage can come: its figure and strip give way to what a store would bring.
     const noStore = all.length > 0 && all.every((L) => L.alone) && board.context?.connected?.[AMAZON] !== true;
-    fill(v, "figures", [h("dl", { class: "bp-figures" }, noStore ? undefined : figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole && (all.length > 0 || !v.all) ? String(all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.said ? String(openOnes.length + setups.length) : "—")))]);
+    fill(v, "figures", [h("dl", { class: "bp-figures" }, noStore || v.store !== undefined ? undefined : figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole && (all.length > 0 || !v.all) ? String(all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.said ? String(openOnes.length + setups.length) : "—")))]);
     fill(v, "days", [noStore ? h("p", { class: "bb-quiet" }, W.storeWould()) : all.length > 0 || v.all ? total.card : undefined]);
     // On a page of another tab that names no part of the Inbox's, no problem can be read, and none is said to be handled.
     const unread = elsewhere() && !inboxOn();
-    if (carded()) fill(v, "open", [asksOf([...setups, ...openOnes.map(({ problem }) => problem.file)], v)]);
-    else fill(v, "open", [openOnes.length > 0 ? h("div", { class: "entry bb-open" }, rowsInPlace(openOnes, ({ problem, L }) => line(problem, whereOf(L), v), "sum", v)) : unread ? h("p", { class: "board-empty" }, "—") : undefined], false);
+    // One that stands open `again` is closed in the Inbox, whose own card would say so: it is a row here.
+    const inRows = carded() ? openOnes.filter(({ problem }) => problem.again) : openOnes, openRows = inRows.length > 0 ? h("div", { class: "entry bb-open" }, rowsInPlace(inRows, ({ problem, L }) => line(problem, whereOf(L), v), "sum", v)) : undefined;
+    if (carded()) fill(v, "open", [asksOf([...setups, ...openOnes.filter(({ problem }) => !problem.again).map(({ problem }) => problem.file)], v), openRows]);
+    else fill(v, "open", [openRows ?? (unread ? h("p", { class: "board-empty" }, "—") : undefined)], false);
 
     // The listings: past one store, each store's under its head, folded; a file not yet under a store under its marketplace's name.
     const cards = (listings, where, box) => { box.replaceChildren(...waitsFirst([...listings].sort((a, b) => byMarket(a.market, b.market))).map((one) => { const c = cardOf(one, where(one), v); made.push(c); return h("li", {}, c.card); })); };
@@ -1357,10 +1370,10 @@
         const whole = S.whole, fine = whole && store.listings.some((L) => !L.gone) && store.listings.every((L) => L.gone || inOrder(L));
         const heard = () => [store.name, worst ? W.level(urgencyOf(store.listings)) : fine ? W.ok() : undefined, pct.textContent === "—" ? undefined : pct.textContent].filter(Boolean).join(w(", ", "，"));
         const toggle = h("button", { type: "button", class: "bb-fold", "aria-expanded": String(isOpen), "aria-controls": id },
-          h("span", { class: "bb-fold-name" }, worst !== undefined ? discOf(worst) : fine ? discOf("ok") : blankMark(), h("span", { dir: "auto" }, store.name)), pct);
+          h("span", { class: "bb-fold-name" }, worst !== undefined ? discOf(worst) : fine ? discOf("ok") : blankMark(), h("span", { dir: "auto" }, store.name)), v.store === undefined ? pct : undefined);
         const named = () => toggle.setAttribute("aria-label", heard());
         named();
-        pcts.push([store.listings, pct, named, whole]);
+        if (v.store === undefined) pcts.push([store.listings, pct, named, whole]);
         let filled = false;
         const unfold = () => { if (filled) return; filled = true; const before = made.length; cards(store.listings, market, box); const fresh = made.slice(before), shared = {}; for (const one of fresh) one.measure(shared); for (const one of fresh) one.start(); };
         toggle.addEventListener("click", () => {

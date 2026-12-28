@@ -9,7 +9,7 @@ The package's page is `page/buybox.html` in this package, two folders up from he
 | `show` | What it draws |
 |---|---|
 | `start` | with no guard yet, the box to say what to guard in |
-| `figures` | the three numbers: Buy Box percentage, guarded listings, to do |
+| `figures` | the three numbers: Buy Box percentage, guarded listings, to do; with a `store`, the last two |
 | `days` | every listing together, a block a day |
 | `open` | what waits for the seller: open problems, and what is asked while a guard is set up |
 | `helper` | the helper's card and 「添加守护」 / Add guard |

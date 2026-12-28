@@ -640,6 +640,61 @@ it("已处理: what cx settled carries cx's line of what it did and cx's mark be
   expect([document.querySelector(".bb-done h2")!.textContent, document.querySelector(".bb-done .board-empty")!.textContent]).toEqual(["已处理", "暂无已处理"]);
 });
 
+const NEWS = (at: Date, more: Partial<Problem> = {}): Problem => ({ at, level: 2, title: "Card", ...more });
+it("a card cx closed itself counts as open where a check made then or later found the Buy Box lost still and no other card of the listing's is open; what the seller closed stays closed, and so does a repair", async () => {
+  const lost = atMinute(1, 9, 0), found = atMinute(1, 10, 0), later = atMinute(1, 10, 5), did = "Nothing changed; another seller holds it still.";
+  const closed = (more: Partial<Problem>): Problem => NEWS(lost, { done: "read", doneAt: found, did, ...more }), seller = (done: string): Problem => NEWS(lost, { done, doneAt: found });
+  const said: [string, [Date, boolean, string?][], Problem[], string, number][] = [
+    ["closed at the check that found it lost still", [[lost, false, "Other"], [found, false, "Other"]], [closed({})], "1", 0],
+    ["closed before that check", [[lost, false, "Other"], [later, false, "Other"]], [closed({})], "1", 0],
+    ["the price changed after the check, and no check since", [[lost, false, "Other"]], [closed({ did: "Price to $18.99" })], "0", 1],
+    ["held at the last check", [[found, false, "Other"], [later, true, "Me"]], [closed({})], "0", 1],
+    ["marked as done by the seller", [[lost, false, "Other"], [later, false, "Other"]], [seller("read")], "0", 1],
+    ["dismissed by the seller", [[lost, false, "Other"], [later, false, "Other"]], [seller("dismissed")], "0", 1],
+    ["a newer card stands open", [[lost, false, "Other"], [later, false, "Other"]], [closed({}), NEWS(later)], "1", 1],
+    ["the seller closed the newest", [[lost, false, "Other"], [later, false, "Other"]], [closed({}), NEWS(found, { done: "read", doneAt: later })], "0", 2],
+  ];
+  for (const [what, checks, problems, open_, done] of said) {
+    open(boardOf([listing("B000000001", US, { checks, problems })]));
+    await settle();
+    expect([sums()[2], rows(".bb-open").length, rows(".bb-done").length], what).toEqual([open_, Number(open_), done]);
+    document.body.replaceChildren();
+  }
+});
+
+it("a card written at the check that found the Buy Box come back is no problem: it is not counted, marks no day, and the listing is in order; one whose own check is a loss, or not certain, stays, and so does any while the last check does not find it held", async () => {
+  type Check = [Date, boolean | "failed", string?];
+  const at = (hour: number, minute = 0, second = 0): Date => { const d = atMinute(1, hour, minute); d.setSeconds(second); return d; };
+  const L = (hour: number, minute = 0, second = 0): Check => [at(hour, minute, second), false, "Other"], H = (hour: number, minute = 0, second = 0): Check => [at(hour, minute, second), true, "Me"], F = (hour: number): Check => [at(hour), "failed"];
+  const said: [string, Check[], Date, "0" | "1"][] = [
+    ["back at this check", [L(9), H(10)], at(10), "0"],
+    ["written half a minute after it", [L(9), H(10)], at(10, 0, 30), "0"],
+    ["lost at this check", [H(9), L(10)], at(10), "1"],
+    ["held before and now", [H(9), H(10)], at(10), "1"],
+    ["the loss an hour before it, still open", [L(9), H(10)], at(9), "1"],
+    ["a loss, held again a minute and a half later", [L(9), H(9, 1, 30)], at(9), "1"],
+    ["the same, and lost again since", [L(9), H(9, 1, 30), L(10)], at(9), "1"],
+    ["a loss whose card came after the quick check that found it held", [L(9), H(9, 1, 30)], at(9, 2), "1"],
+    ["named some seconds before the check that found the loss, after an older recovery", [L(8), H(9), L(10, 0, 20), H(11)], at(10), "1"],
+    ["a check with no answer after a recovery", [L(8), H(9), F(10)], at(10), "1"],
+    ["no answer between the loss and this check", [L(8), F(9), H(10)], at(10), "1"],
+    ["back, and lost again since", [L(9), H(10), L(11)], at(10), "1"],
+    ["back, and no answer since", [L(9), H(10), F(11)], at(10), "1"],
+  ];
+  for (const [what, checks, written, open_] of said) {
+    const one = listing("B000000001", US, { checks: checks.filter((each): each is [Date, boolean, string?] => each[1] !== "failed"), problems: [NEWS(written)] });
+    for (const [when] of checks.filter((each) => each[1] === "failed")) (one.lines[`${checkKey(when).slice(0, 10)}.jsonl`] ??= []).push({ marketplace: US, asin: "B000000001", at: checkKey(when), failed: "No answer" });
+    // The card under its own second, which `cardName` leaves out.
+    const [name, words] = Object.entries(one.cards)[0]!;
+    one.cards = { [name.replace(/00(?=-buybox-)/, pad(written.getUTCSeconds()))]: words };
+    open(boardOf([one]));
+    await settle();
+    expect([sums()[2], rows(".bb-open").length, rows(".bb-done").length], what).toEqual([open_, Number(open_), 0]);
+    if (open_ === "1") expect(head(cards()[0]!)[0], what).toBe("warn"); else if (what === "back at this check") expect(head(cards()[0]!)[0]).toBe("ok");
+    document.body.replaceChildren();
+  }
+});
+
 it("已处理 draws cx's own figure as its mark where the board hands one, named cx", async () => {
   const figure = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   figure.append(document.createElementNS("http://www.w3.org/2000/svg", "g"));

@@ -68,15 +68,21 @@ it("`days` counts today and the days before it, and the figure is the mean of th
   expect([figures(piece(0))[0], piece(1).querySelector(".bb-pct")!.textContent, figures(piece(2))[0], piece(3).querySelector(".bb-pct")!.textContent]).toEqual(["100%", "100%", "70%", "70%"]);
 });
 
-it("a store's fold in a piece with a scope, days alone among them, says what `figures` says for that store; with no scope it stands as on the signed page, beside them", async () => {
+it("a store's fold says one figure in a piece with a scope, days alone among them, and on the signed page, the guard's own checks where Amazon has none; one store alone has no percentage", async () => {
   // The store at home has a listing in Japan too, with the guard's own check and none of Amazon's figures.
   const files = shop(), today = `${day(0).toISOString().slice(0, 10)}.jsonl`, folds = (at: Element): string[] => [...at.querySelectorAll(".bb-fold")].map((one) => one.textContent!);
   files[today] += `${JSON.stringify({ at: `${day(0).toISOString().slice(0, 19)}Z`, marketplace: JP, asin: "B000000003", sku: "JAR-JP", store: "na", storeName: "Home", won: true, by: "Me" })}\n`;
-  const { piece } = await open([guard("listings"), guard("listings", 'days="30"'), guard("listings", 'marketplace="JP"'), ...["", 'marketplace="JP"'].flatMap((more) => ["na", "fe"].map((store) => guard("figures", `store="${store}" days="30" ${more}`)))].join(""), files);
-  const said = [3, 4, 5, 6].map((n) => figures(piece(n))[0]);
-  expect(said).toEqual(["70%", "95%", "—", "95%"]);
+  const alone = ['store="na"', 'store="fe"', 'store="Home" days="30"', 'store="na" marketplace="JP"'];
+  const { piece } = await open([guard("listings"), guard("listings", 'days="30"'), guard("listings", 'marketplace="JP"'), ...alone.flatMap((one) => [guard("figures", one), guard("listings", one)])].join(""), files);
   expect(folds(piece(0))).toEqual(["Home · Japan100% (1 check)", "Home · United States70%", "Ie93%"]);
-  expect([folds(piece(1)), folds(piece(2))]).toEqual([["Home · Japan—", `Home · United States${said[0]}`, `Ie${said[1]}`], [`Home${said[2]}`, `Ie${said[3]}`]]);
+  expect([folds(piece(1)), folds(piece(2))]).toEqual([["Home · Japan100% (1 check)", "Home · United States70%", "Ie93%"], ["Home100% (1 check)", "Ie93%"]]);
+  // One store alone: the guarded listings and what is to do, and no percentage at the head of its marketplaces, nor in what a screen reader hears of them.
+  expect([3, 5, 7, 9].map((n) => figures(piece(n)))).toEqual([["2", "0"], ["2", "0"], ["2", "0"], ["1", "0"]]);
+  expect([3, 5, 7, 9].filter((n) => piece(n).textContent!.includes("%") || piece(n).textContent!.includes("percentage"))).toEqual([]);
+  expect([4, 6, 8, 10].map((n) => folds(piece(n)))).toEqual([["Home · Japan", "Home · United States"], [], ["Home · Japan", "Home · United States"], []]);
+  expect([...piece(4).querySelectorAll(".bb-fold")].map((one) => one.getAttribute("aria-label")!).filter((one) => one.includes("%"))).toEqual([]);
+  // Each listing keeps its own.
+  expect([...piece(6).querySelectorAll(".bb-pct")].map((one) => one.textContent)).toEqual(["100%", "80%"]);
 });
 
 it("a store by its id or its name; one listing by its ASIN and marketplace; a setting changed on the page is drawn", async () => {
@@ -91,6 +97,12 @@ it("a problem stands in the scope of its listing alone, and a scope with no guar
   const { piece } = await open([guard("open", 'marketplace="JP"'), guard("open", 'marketplace="US"'), guard("figures", 'marketplace="JP"'), guard("figures", 'marketplace="US"'), ...["figures", "days", "open", "listings", "done"].map((one) => guard(one, 'marketplace="FR"'))].join(""), shop(), { ...lost(JP, "B000000002"), ...lost(JP, "B000000001", 'done: "read"\n') });
   expect([piece(0).querySelectorAll("cx-board-tasks-card").length, piece(1).childElementCount, figures(piece(2))[2], figures(piece(3))[2]]).toEqual([1, 0, "1", "0"]);
   expect([figures(piece(4)), ...[5, 6, 7, 8].map((n) => piece(n).childElementCount)]).toEqual([["—", "0", "0"], 0, 0, 0, 0]);
+});
+
+it("a problem that stands open though cx closed its card is a row of the page's own beside the Inbox's cards, whose own card would call it done", async () => {
+  const at = `${day(0).toISOString().slice(0, 19)}Z`, files: Files = { [`${at.slice(0, 10)}.jsonl`]: ["B000000001", "B000000002"].map((asin) => `${JSON.stringify({ at, marketplace: US, asin, won: false, by: "Other" })}\n`).join("") };
+  const { piece } = await open(guard("open") + guard("figures") + guard("done"), files, { ...lost(US, "B000000001", `done: "read"\ndoneAt: "${at}"\ndid: "Nothing changed."\n`), ...lost(US, "B000000002") });
+  expect([[...piece(0).querySelectorAll("cx-board-tasks-card")].map((one) => one.getAttribute("file")!.slice(-13, -3)), [...piece(0).querySelectorAll(".bb-prob[data-card]")].map((one) => one.getAttribute("data-card")!.slice(-13, -3)), figures(piece(1))[2], piece(2).querySelectorAll(".bb-prob").length]).toEqual([["b000000002"], ["b000000001"], "2", 0]);
 });
 
 it("on another tab's page the guard's files are read by their tab; without the Inbox's part named no problem is said, and 开始 and the helper stay on the guard's own page", async () => {
