@@ -6,8 +6,8 @@
 - On a wide board the Tab key reaches the helper's card after the board's own card. It came after the listings.
 - With an Inbox before 0.12.0, open problems stand in a card of their own under the figures.
 - The page draws faster where listings have many checks and no percentage of Amazon's yet.
-- A lost Buy Box that came back by itself has its card in the Inbox settled by the check that finds it.
-- Where Amazon itself holds the Buy Box, the page says "Amazon" (亚马逊自营) in place of its seller id. Any other seller is named where the source gives a name.
+- The guard is now asked to close the Inbox card when a check finds the Buy Box has come back, even if no one changed anything.
+- The page shows Amazon (亚马逊自营) for 16 known Amazon seller IDs. The guard is asked to record a seller’s name when the source gives one, otherwise the ID.
 
 ## 0.12.1
 
