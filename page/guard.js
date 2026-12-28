@@ -1251,13 +1251,12 @@
     }
     return new Map([...found].map(([key, { v, made }]) => [key, { v: meanOf(v), made }]));
   }
-  /** A store's figure over the last `span` days, beside the other stores'; a piece of one store alone has none: Amazon's mean, never 100 while one figure in it is under it; with none of Amazon's, the guard's own checks and how many; else —.
-   * In a piece that was given a scope it is reckoned as `figures` reckons it for that store: the mean of its days, each the mean of its listings, and of Amazon's alone. */
-  function spanFigure(listings, span, scoped) {
+  /** A store's figure over the last `span` days, beside the other stores'; a piece of one store alone has none: Amazon's mean, never 100 while one figure in it is under it; with none of Amazon's, the guard's own checks and how many; else —. */
+  function spanFigure(listings, span) {
     const today = new Date(); today.setHours(12, 0, 0, 0);
     const keys = Array.from({ length: span }, (_, n) => { const d = new Date(today); d.setDate(d.getDate() - n); return keyOf(d); });
-    const mean = meanOf((scoped ? [totalOf(listings)] : listings).flatMap((one) => keys.map((key) => one.shares.get(key) ?? null)));
-    const own = mean === undefined && !scoped ? checkedOf(listings, (day) => (keys.includes(day) ? "span" : undefined)).get("span") : undefined;
+    const mean = meanOf(listings.flatMap((one) => keys.map((key) => one.shares.get(key) ?? null)));
+    const own = mean === undefined ? checkedOf(listings, (day) => (keys.includes(day) ? "span" : undefined)).get("span") : undefined;
     return own ? `${own.v}%${W.checks(own.made)}` : mean === undefined ? "—" : `${mean}%`;
   }
 
@@ -1334,7 +1333,7 @@
     const total = cardOf(totalOf(all), undefined, v, { total: true, onMean: (mean, span) => {
       // Until every listings' file named is read, the figure stands as it does before any is known.
       shareFigure.textContent = mean === undefined || !S.whole ? "—" : `${mean}%`;
-      for (const [listings, pct, said, whole = true] of pcts) { pct.textContent = whole ? spanFigure(listings, span, !v.all || v.days !== undefined) : "—"; said?.(); }
+      for (const [listings, pct, said, whole = true] of pcts) { pct.textContent = whole ? spanFigure(listings, span) : "—"; said?.(); }
     } });
     made.push(total);
     // With no store nothing of Amazon's percentage can come: its figure and strip give way to what a store would bring.
