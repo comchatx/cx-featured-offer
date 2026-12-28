@@ -1162,7 +1162,8 @@ const drawnAll = async (): Promise<unknown> => {
     await settle();
     said.push([head(card), strip, blocks(card).map((one) => one.getAttribute("aria-label"))]);
   }
-  return [sums(), heads().map((one) => one.replace(/ (true|false)$/, "")), rows(":is(.bb-open, .bb-sum)"), rows(".bb-done"), said];
+  // A fold's figure is reckoned as the head's since 0.13.0, so it is not compared.
+  return [sums(), heads().map((one) => one.replace(/(\d+%.*?)? (true|false)$/, "")), rows(":is(.bb-open, .bb-sum)"), rows(".bb-done"), said];
 };
 
 it("a seller who comes from an earlier version sees the days before the update as they were, from the first opening on, by the older files alone: from 0.9.0, and from before 0.7.1", async () => {

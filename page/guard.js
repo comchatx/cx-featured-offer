@@ -1234,11 +1234,11 @@
     }
     return new Map([...found].map(([key, { v, made }]) => [key, { v: meanOf(v), made }]));
   }
-  /** A store's figure over the last `span` days: Amazon's mean, never 100 while one figure in it is under it; with none of Amazon's, the guard's own checks and how many; else —. */
+  /** A store's figure over the last `span` days: the mean of its days' figures, as the head's, never 100 while one of them is under it; with none of Amazon's, the guard's own checks and how many; else —. */
   function spanFigure(listings, span) {
     const today = new Date(); today.setHours(12, 0, 0, 0);
     const keys = Array.from({ length: span }, (_, n) => { const d = new Date(today); d.setDate(d.getDate() - n); return keyOf(d); });
-    const mean = meanOf(listings.flatMap((one) => keys.map((key) => one.shares.get(key) ?? null)));
+    const { shares } = totalOf(listings), mean = meanOf(keys.map((key) => shares.get(key) ?? null));
     const own = mean === undefined ? checkedOf(listings, (day) => (keys.includes(day) ? "span" : undefined)).get("span") : undefined;
     return own ? `${own.v}%${W.checks(own.made)}` : mean === undefined ? "—" : `${mean}%`;
   }

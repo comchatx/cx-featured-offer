@@ -68,6 +68,11 @@ it("`days` counts today and the days before it, and the figure is the mean of th
   expect([figures(piece(0))[0], piece(1).querySelector(".bb-pct")!.textContent, figures(piece(2))[0], piece(3).querySelector(".bb-pct")!.textContent]).toEqual(["100%", "100%", "70%", "70%"]);
 });
 
+it("a store's fold says the figure that `figures` says for that store: the mean of its days, each the mean of its listings", async () => {
+  const { piece } = await open(guard("listings") + guard("figures", 'store="fe"') + guard("figures", 'store="na"'), shop());
+  expect([...piece(0).querySelectorAll(".bb-fold")].map((one) => `${one.querySelector("[dir]")!.textContent} ${one.querySelector(".bb-fold-pct")!.textContent}`).sort()).toEqual([`Home ${figures(piece(2))[0]}`, `Ie ${figures(piece(1))[0]}`]);
+});
+
 it("a store by its id or its name; one listing by its ASIN and marketplace; a setting changed on the page is drawn", async () => {
   const { piece } = await open([guard("listings", 'store="fe"'), guard("listings", 'store="Home"'), guard("listing", 'asin="b000000002" marketplace="JP"')].join(""), shop());
   expect([0, 1, 2].map((n) => names(piece(n)))).toEqual([["MUG-JP", "TRAY-JP"], ["MUG"], ["TRAY-JP"]]);

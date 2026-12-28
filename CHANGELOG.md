@@ -3,6 +3,7 @@
 ## Unreleased
 
 - You can ask cx to rearrange the Buy Box page, add to it, or make a page for one marketplace or store. The page is now an arrangement of pieces, `<cx-featured-offer-guard show="…">`, each taking a marketplace, a store and a number of days. A release goes on changing the pieces and leaves your arrangement as it is. The package's own page comes back when you ask.
+- A store's percentage on its fold is reckoned as the page's own: the mean of its days, each day the mean of its listings. It can differ by a few points from before where listings have figures on different days.
 - On a wide board the Tab key reaches the helper's card after the board's own card. It came after the listings.
 - With an Inbox before 0.12.0, open problems stand in a card of their own under the figures.
 - The page draws faster where listings have many checks and no percentage of Amazon's yet.
