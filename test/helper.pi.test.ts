@@ -117,7 +117,7 @@ async function until<T>(read: () => T | undefined, ms: number, what: string): Pr
 }
 const tail = (file: string, lines = 20): string => (existsSync(file) ? readFileSync(file, "utf8").trimEnd().split("\n").slice(-lines).join("\n") : "(none)");
 
-it("a guard is a scheduled task naming buy-box: its time starts the helper with no turn of cx's, which checks its own listing and wakes cx once at its end; an ask gets cx's answer; an older guard moves by changing its task", async () => {
+it("a guard is a scheduled task naming buy-box: the first is checked as soon as it is made; its time starts the helper with no turn of cx's, which checks its own listing and wakes cx once at its end; an ask gets cx's answer; an older guard moves by changing its task", async () => {
   home = scratch();
   const agent = join(home, "agent"), tenant = join(home, "tenant"), sessions = join(tenant, ".pi", "sessions"), board = join(tenant, "board", "p1"), runs = join(tenant, ".pi", "cx-helpers", "runs"), data = join(tenant, ".pi", "pi-scheduler");
   for (const directory of [agent, sessions, ...[A, B, C].map((asin) => join(tenant, "listings", asin)), board, join(home, "tmp")]) mkdirSync(directory, { recursive: true });
@@ -179,18 +179,29 @@ it("a guard is a scheduled task naming buy-box: its time starts the helper with 
   const RULE = "Never go below 19.99.";
   writeFileSync(own, `${head}${RULE}\n`);
 
-  // A: its own time, one minute after it is made, starts the helper; cx's only request is the one its end gives.
+  // A, the board's first guard: a check as cx comes to rest, before its own time, and nothing said in the chat of how it was started.
+  const first = Date.now();
   await turn(`GUARD A: ${A}'s Buy Box every minute.`);
+  await until(() => done(1), 45_000, "A's first check");
+  await until(() => (turns(first) === 2 ? true : undefined), 30_000, "cx's turn at that check's end");
+  expect(tasks().map((one) => [one.name, one.lastStatus, one.runHistory ?? []])).toEqual([[GUARD_A, undefined, []]]);
+  expect(readsOf(A)).toEqual([A]);
+  expect(frames.filter((frame) => /Triggered|cron run/.test(frame.text))).toEqual([]);
+  // A check on record: the guards made from here on wait for their times.
+  mkdirSync(join(board, "buy-box"), { recursive: true });
+  writeFileSync(join(board, "buy-box", `${new Date().toISOString().slice(0, 10)}.jsonl`), `${JSON.stringify({ at: new Date().toISOString(), marketplace: "ATVPDKIKX0DER", asin: A, won: true })}\n`);
+
+  // A's own time, one minute after it is made, starts the helper; cx's only request is the one its end gives.
   await turn(`GUARD B: ${B}'s Buy Box every Monday at nine.`);
   expect(tasks().map((one) => [one.name, one.prompt])).toEqual([[GUARD_A, guard(A)], [GUARD_B, guard(B)]]);
   const timed = Date.now();
-  await until(() => done(1), 120_000, "A's timed run");
+  await until(() => done(2), 120_000, "A's timed run");
   await until(() => (turns(timed) === 1 ? true : undefined), 30_000, "cx's turn at A's end");
   await pause(2_000);
   expect(cxBetween(timed, firstHelper(timed)!)).toEqual([]);
   expect(cxSince(timed)).toHaveLength(1);
   expect(cxSince(timed)[0]!.last).toContain("Nothing to report.");
-  expect(readsOf(A)).toEqual([A]);
+  expect(readsOf(A)).toEqual([A, A]);
   expect(readFileSync(own, "utf8")).toBe(`${head}${RULE}\n`);
   expect(told.at(-1)).toContain("helpers/agent-buy-box.md");
   expect(cards("background-tasks").concat(cards("后台任务")).find((card) => card.includes(GUARD_A))).toContain('runner: "buy-box"');
@@ -204,7 +215,7 @@ it("a guard is a scheduled task naming buy-box: its time starts the helper with 
   const pressed = Date.now();
   // ▶ calls the scheduler's own command, which starts no turn of cx's.
   send({ type: "prompt", message: `/cron run ${idOf(GUARD_B)}` });
-  await until(() => done(2), 90_000, "B's run, which asks");
+  await until(() => done(3), 90_000, "B's run, which asks");
   await pause(3_000);
   expect(cxBetween(pressed, firstHelper(pressed)!)).toEqual([]);
   expect(cxSince(pressed).some((one) => one.last.includes("buy-box asks you"))).toBe(true);
@@ -217,7 +228,7 @@ it("a guard is a scheduled task naming buy-box: its time starts the helper with 
   expect(tasks().find((one) => one.id === id)!.prompt).toBe(guard(C));
   const moved = Date.now();
   send({ type: "prompt", message: `/cron run ${id}` });
-  await until(() => done(3), 90_000, "C's run in the helper");
+  await until(() => done(4), 90_000, "C's run in the helper");
   await pause(2_000);
   expect(cxBetween(moved, firstHelper(moved)!)).toEqual([]);
   expect(readsOf(C)).toEqual([C]);

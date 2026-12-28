@@ -114,6 +114,27 @@ it("cx answers in the chat alone and rests: the box is back with the seller's wo
   expect([step(), box()!.value]).toEqual(["box", ""]);
 });
 
+it("as cx comes to rest, the outline stands until what it left is read: with a task there is no box in between, without one the box comes back", async () => {
+  for (const [left, last] of [[task("a"), "outline still"], [{}, "box"]] as [Files, string][]) {
+    const page = open();
+    await settle();
+    await page.work([{ tab: "buy-box" }]);
+    expect(step()).toBe("outline moves");
+    page.world.helpers = RULES;
+    page.world["background-tasks"] = left;
+    // The folders are slow to answer, as over a line.
+    const list = page.board.list.getMockImplementation()!, held: (() => void)[] = [];
+    page.board.list.mockImplementation(async (at) => { await new Promise<void>((done) => { held.push(done); }); return list(at); });
+    await page.work();
+    expect(held.length).toBeGreaterThan(0);
+    expect(step()).toContain("outline");
+    page.board.list.mockImplementation(list);
+    for (const free of held) free();
+    await settle();
+    expect(step()).toBe(last);
+  }
+});
+
 it("the page opened again stands at the step its files say: words sent, 指令 written, a task made, the first check under way", async () => {
   for (const [given, context, rail] of [
     [{}, { work: [{ tab: "buy-box" }] }, [true, 1]],

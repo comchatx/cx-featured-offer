@@ -569,7 +569,7 @@
   /** The card of a run on this page's words that stopped and still waits; none where the Inbox hands out no card to draw, so there the box is back at once. */
   const stopped = () => (carded() && G.last?.ended && !G.last.done && !ours() && !pending("first") ? G.last.file : undefined);
   /** Whether anything of a guard is on its way or stands, with no result yet. A board that does not say what cx works on names no `connected` either: there the 指令 alone say it. */
-  const begun = () => ours() || pending("first") || G.run !== undefined || G.tasks.length > 0 || G.setups.length > 0 || stopped() !== undefined || (G.rules && board.context?.connected === undefined);
+  const begun = () => resting || ours() || pending("first") || G.run !== undefined || G.tasks.length > 0 || G.setups.length > 0 || stopped() !== undefined || (G.rules && board.context?.connected === undefined);
   /** Whether all there is comes from the helper's run under way, a guard's first: its results and the card of a lost Buy Box are drawn together, as it ends. */
   const firstRun = () => { const from = Math.floor(G.run / 1000) * 1000; return G.run !== undefined && [...S.listings, ...S.others].every((L) => [...L.checks, ...L.found, ...L.problems].every((one) => +one.at >= from)); };
   // One load at a time, each drawn as it ends; a notice that comes during one loads once more after it.
@@ -1416,7 +1416,7 @@
   // Drawn again once, however many pieces or settings of theirs change together.
   let soon = false;
   const drawSoon = () => { if (soon || loads === 0) return; soon = true; queueMicrotask(() => { soon = false; drawNow(); }); };
-  let busy = false, begunAt = false;
+  let busy = false, begunAt = false, resting = false;
   /** What needs the page to be there, once, as the first piece is placed. */
   function begin() {
     if (begunAt) return;
@@ -1432,8 +1432,9 @@
       const was = busy;
       busy = ours();
       if (busy && sent !== undefined) sent.begun = true;
+      if (was && !busy) resting = true;
       if (loads > 0) drawNow();
-      if ((inboxOn() && !S.said) || (was && !busy)) void load();
+      if (was && !busy) void load().finally(() => { resting = false; drawNow(); }); else if (inboxOn() && !S.said) void load();
     });
     void load();
   }

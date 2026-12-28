@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.20.0
+
+- When a listing's latest check got no answer, for example because Amazon no longer accepts the store's authorization, the page no longer counts it as guarded. It counts again once a check gets an answer.
+- A new guard makes its first check as soon as cx has finished setting it up. Before, it waited for its first usual time, and the page stayed empty until then. The usual times stay as they are.
+- This holds where no check was ever recorded on your board and cx has not already started one. Listings you add later wait for their usual time, and so does a new guard where cx was restarted while setting it up.
+- While the page reads what cx has just set up, it no longer goes back for a moment to the box that asks what to guard.
+
+- listing 最近一次检查没有得到答复时，比如亚马逊不再接受店铺的授权，页面不再把它算进「守护中的 listing」。之后有一次检查得到答复，就会重新算进去。
+- 新的守护设好后，cx 会马上做第一次检查。以前要等到第一个定时的时间，这之前页面一直是空的。原来定的时间不变。
+- 只有看板上从来没有过检查记录、cx 也还没有开始检查时才会这样。以后再加的 listing 等到定时的时间再查；设置守护的途中 cx 重启过的，也是这样。
+- 页面读取 cx 刚设好的内容时，不会再有一瞬间跳回询问要守护什么的输入框。
+
 ## 0.19.0
 
 - Versions 0.15.0 to 0.18.0 kept a second copy of every message you sent cx, whatever it was about, in the file `buy-box/.said.jsonl` in your board's folder. The file was never cleared, and it stayed when the plugin was removed. After you update to 0.19.0, it is deleted the next time cx starts. The daily copies of cx's computer can hold it for up to 7 more days.

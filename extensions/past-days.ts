@@ -110,7 +110,7 @@ export async function fillAll(dir: string, tree: string, amazon: Amazon, ports: 
 }
 
 /** The seller's board: the one the computer names (`CX_PERSON_FACTS`), else the one directory under `board/`. */
-function boardOf(cwd: string): string | undefined {
+export function boardOf(cwd: string): string | undefined {
   const named = /Their board directory is (.+?)\/?\.\s*$/m.exec(process.env["CX_PERSON_FACTS"] ?? "")?.[1]?.trim();
   if (named) return named;
   try { const all = readdirSync(join(cwd, "board"), { withFileTypes: true }).filter((one) => one.isDirectory()); return all.length === 1 ? join(cwd, "board", all[0]!.name) : undefined; } catch { return undefined; }
