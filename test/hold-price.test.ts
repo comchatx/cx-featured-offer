@@ -76,11 +76,11 @@ it("a sentence that does not concern the guard is let go by its id alone, for la
 it("a record that is missing, empty, not begun or has a row not understood refuses, and naming ids or saving the 指令 clears none of it", () => {
   chat()("你好"); const [hello] = rows(), whole = readFileSync(said(), "utf8"), begun = `${whole.split("\n")[0]}\n`;
   writeFileSync(apart(), `${hello!.id}\n`); expect(run()()).toBeUndefined();
-  for (const [what, raw] of [["missing", undefined], ["empty", ""], ["not begun", whole.slice(begun.length)], ["an empty row", `${whole}{}\n`], ["a null", `${whole}null\n`], ["cut off", `${whole}{"id":"a","at":"b","te`], ["the 指令 not known", `${whole}${JSON.stringify({ id: "a", at: "b", text: NEVER, rules: null })}\n`], ["an old mark", `${whole}{"read":true}\n`]] as const) {
+  for (const [what, raw] of [["missing", undefined], ["empty", ""], ["not begun", whole.slice(begun.length)], ["an empty row", `${whole}{}\n`], ["a null", `${whole}null\n`], ["cut off", `${whole}{"id":"a","at":"b","te`], ["the 指令 not known", `${whole}${JSON.stringify({ id: "a", at: "b", text: NEVER, rules: null })}\n`], ["an empty hash", `${whole}${JSON.stringify({ id: "0a1b2c3d", at: "2026-12-28T08:00:00.000Z", text: NEVER, rules: "" })}\n`], ["an odd hash", `${whole}${JSON.stringify({ id: "0a1b2c3d", at: "2026-12-28T08:00:00.000Z", text: NEVER, rules: "abc" })}\n`], ["no id", `${whole}${JSON.stringify({ at: "2026-12-28T08:00:00.000Z", text: NEVER, rules: "0".repeat(64) })}\n`], ["no time", `${whole}${JSON.stringify({ id: "0a1b2c3d", at: "", text: NEVER, rules: "0".repeat(64) })}\n`], ["an old mark", `${whole}{"read":true}\n`]] as const) {
     if (raw === undefined) rmSync(said()); else writeFileSync(said(), raw);
     const send = run();
     expect(send(), what).toContain(UNREAD);
-    appendFileSync(apart(), "a\n"); save("新的指令"); expect(send(), what).toContain(UNREAD);
+    appendFileSync(apart(), "a\n0a1b2c3d\n"); save("新的指令"); expect(send(), what).toContain(UNREAD);
     save(OPEN);
   }
 });
@@ -118,6 +118,17 @@ it("where it is not known whose board it is, the change is refused, and a senten
   as(undefined); chat()(NEVER);
   as("p1"); expect(run()()).toContain(UNREAD);
   expect(existsSync(said("p2"))).toBe(false);
+  // The mark holds none of the words, and the record of a session with a board goes on beside it.
+  expect(readFileSync(join(tree, ".guard-said-lost"), "utf8")).toBe("");
+  chat()("你好"); expect(rows().map(({ text }) => text)).toEqual(["你好"]);
+});
+
+it("a sentence that could not be written down holds, also beside a record that is whole", () => {
+  const say = chat(); say("你好"); writeFileSync(apart(), `${rows()[0]!.id}\n`); expect(run()()).toBeUndefined();
+  const whole = readFileSync(said(), "utf8");
+  // No file can be written there: a folder stands in its place.
+  rmSync(said()); mkdirSync(said()); chat()(NEVER); rmSync(said(), { recursive: true }); writeFileSync(said(), whole);
+  expect(run()()).toContain(UNREAD); expect(run()()).toContain(".guard-said-lost");
 });
 
 it("what a program sends is not the seller's; what they type and what the page sends is", () => {
