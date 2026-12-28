@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0
+
+- When a listing has lost the Buy Box, the helper is now asked to name on its card the price of the seller who holds it now and how they deliver, as far as Amazon gives them, and to put a new holder's line in place of the old. Up to 0.17.0 nothing asked for the delivery. This rests on the helper reading and keeping to it; no program enforces it. In our trial, six made-up shops and one model, 22 cards ought to have named the other seller's delivery, and 17 did. The five that did not were all in one shop; two of them said the shipping was not in Amazon's answer, which was not so.
+
 ## 0.17.0
 
 - Up to 0.16.0, where the Instructions (指令) let prices follow and name no lowest price, nothing said how low the helper may go. It is now asked to look first whether a minimum price stands at Amazon, which counts as the lowest price, as before. Where it finds none, it is asked to change no price, and to ask you how low it may go. A lowest price in dollars is none for a listing sold in another currency, and is not converted.
