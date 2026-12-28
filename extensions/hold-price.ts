@@ -22,7 +22,7 @@ const orNone = (file: string): string => { try { return readFileSync(file, "utf8
 
 function saidIn(file: string): Said[] {
   const [first, ...rows] = readFileSync(file, "utf8").trimEnd().split("\n").map((line) => JSON.parse(line) as Record<string, unknown> | null);
-  if (typeof first?.["begun"] !== "string" || !rows.every((row) => typeof row?.["text"] === "string" && Object.entries(FORMS).every(([name, form]) => form.test(String(row[name]))))) throw new Error("a row not understood");
+  if (typeof first?.["begun"] !== "string" || !rows.every((row) => typeof row?.["text"] === "string" && Object.entries(FORMS).every(([name, form]) => typeof row[name] === "string" && form.test(row[name])))) throw new Error("a row not understood");
   return rows as unknown as Said[];
 }
 
