@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -110,7 +110,7 @@ export async function fillAll(dir: string, tree: string, amazon: Amazon, ports: 
 }
 
 /** The seller's board: the one the computer names (`CX_PERSON_FACTS`), else the one directory under `board/`. */
-export function boardOf(cwd: string): string | undefined {
+function boardOf(cwd: string): string | undefined {
   const named = /Their board directory is (.+?)\/?\.\s*$/m.exec(process.env["CX_PERSON_FACTS"] ?? "")?.[1]?.trim();
   if (named) return named;
   try { const all = readdirSync(join(cwd, "board"), { withFileTypes: true }).filter((one) => one.isDirectory()); return all.length === 1 ? join(cwd, "board", all[0]!.name) : undefined; } catch { return undefined; }
@@ -127,6 +127,9 @@ export default function (pi: ExtensionAPI): void {
   pi.on("session_start", (_event, ctx) => {
     const board = boardOf(ctx.cwd);
     if (board === undefined) return;
+    // What 0.15.0 to 0.18.0 kept of the chat, and their mark of a sentence lost: deleted here from 0.19.0 on. These two lines go out again with 0.25.0.
+    const old = [join(board, "buy-box", ".said.jsonl"), join(board, "buy-box", ".said-apart"), join(ctx.cwd, ".guard-said-lost")];
+    for (const one of old) try { rmSync(one, { force: true }); } catch { /* the next start tries again */ }
     clearInterval(timer); stop.abort();
     const { signal } = (stop = new AbortController()), dir = join(board, "buy-box"), tree = process.env["CMX_TENANT_ROOT"] ?? "/tenant";
     const ports: Ports = {

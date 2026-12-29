@@ -395,3 +395,16 @@ it("with cx's computer off nothing is asked by the clock; the page reads again w
   delete refused.code; await tell("files");
   expect(step()).toBe("guard");
 }, 15_000);
+
+it("with no task of the guard's switched on 守护中 says 0 and no listing has the ✓, while strips and percentages stay; one switched on brings both back, and a page that cannot reach the tasks says nothing of it", async () => {
+  const off = (id: string): Files => ({ [`schedule-${id}.md`]: task(id)[`schedule-${id}.md`]!.replace("enabled: true", "enabled: false") }), other = (id: string): Files => ({ [`schedule-${id}.md`]: task(id)[`schedule-${id}.md`]!.replace('runner: "buy-box"', 'runner: "cx"') });
+  const stands = { own: merged(line(ago(90)), line(ago(30))), helpers: RULES }, says = () => [document.querySelectorAll(".bp-figure dd")[1]!.textContent, $("article.bb-card .bb-title")!.parentElement!.querySelector(".bs-icon")!.getAttribute("data-k"), document.querySelectorAll("article.bb-card").length > 0];
+  for (const tasks of [{}, off("a"), merged(off("a"), off("b")), other("a")]) {
+    const { world, tell } = open({ ...stands, "background-tasks": tasks }); await settle();
+    expect(says()).toEqual(["0", null, true]);
+    Object.assign(world["background-tasks"], task("c")); await tell("files");
+    expect(says()).toEqual(["1", "ok", true]);
+  }
+  open({ ...stands, "background-tasks": off("a") }, { reaches: ["inbox", "helpers"] }); await settle();
+  expect(says()).toEqual(["1", "ok", true]);
+});

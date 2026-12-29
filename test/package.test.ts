@@ -10,7 +10,7 @@ const SENTENCE = "Guard the Buy Box of [ASINs]. What you may change, and the low
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const manifest = (): Record<string, any> => JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 
-it("the pinned pi loads one template, /featured-offer-guard, one skill, guard-instruction, and three extensions, which say the helper's name, fetch the past days and hold a price change", async () => {
+it("the pinned pi loads one template, /featured-offer-guard, one skill, guard-instruction, and two extensions, which say the helper's name and fetch the past days", async () => {
   const { loader } = await loadPackage(ROOT);
   const prompts = loader.getPrompts();
   expect(prompts.diagnostics).toEqual([]);
@@ -19,7 +19,7 @@ it("the pinned pi loads one template, /featured-offer-guard, one skill, guard-in
   expect(skills.diagnostics).toEqual([]);
   expect(skills.skills.map((skill) => [skill.name, skill.filePath])).toEqual([["guard-instruction", join(ROOT, "skills", "guard-instruction", "SKILL.md")]]);
   expect(manifest()["comchatx"]["skills"]).toEqual({ "guard-instruction": { zh: "说明 Buy Box 守护怎么设置，指令和检查结果各在哪里。", en: "How a Buy Box guard is set up, and where its instructions and findings are kept." } });
-  expect(loader.getExtensions().extensions.map((one) => one.path)).toEqual([join(ROOT, "extensions", "helper-name.ts"), join(ROOT, "extensions", "past-days.ts"), join(ROOT, "extensions", "hold-price.ts")]);
+  expect(loader.getExtensions().extensions.map((one) => one.path)).toEqual([join(ROOT, "extensions", "helper-name.ts"), join(ROOT, "extensions", "past-days.ts")]);
 });
 
 it("/featured-offer-guard reaches the model as its sentence, and with words after it as the sentence then the words", async () => {
@@ -36,7 +36,7 @@ it("is @comchatx/cx-featured-offer; the Plugins page installs every borrowed plu
   expect([manifest()["name"], manifest()["repository"]["url"]]).toEqual(["@comchatx/cx-featured-offer", "git+https://github.com/comchatx/cx-featured-offer.git"]);
   expect(manifest()["comchatx"]["needs"]).toEqual(["@comchatx/cx-schedule"]);
   expect(manifest()["comchatx"]["builds"]).toEqual(["@comchatx/cx-schedule", "cx-listing-playbook", { on: "cx-amazon-sp-api", need: "optional", why: { en: "Reads your offers and changes your prices.", zh: "用于读取报价，并在店铺里改价。" } }, { on: "cx-keepa", need: "optional", why: { en: "Lets cx read the Buy\u00a0Box's history as it looks for why.", zh: "用于让 cx 查原因时也看 Buy\u00a0Box 的历史。" } }, "@comchatx/cx-board", "@comchatx/cx-board-tasks", "@comchatx/cx-subagents"]);
-  expect(manifest()["pi"]).toEqual({ extensions: ["./extensions/helper-name.ts", "./extensions/past-days.ts", "./extensions/hold-price.ts"], skills: ["./skills"], prompts: ["./prompts"] });
+  expect(manifest()["pi"]).toEqual({ extensions: ["./extensions/helper-name.ts", "./extensions/past-days.ts"], skills: ["./skills"], prompts: ["./prompts"] });
   for (const field of ["dependencies", "bundleDependencies", "bundledDependencies"]) expect(manifest()[field], field).toBeUndefined();
 });
 
@@ -73,7 +73,7 @@ it("the tarball holds the helper, the template, the skill, the extensions, the b
     { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>;
   const packs = Array.isArray(answer) ? answer : Object.values(answer);
   expect(packs).toHaveLength(1);
-  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/helper-name.ts", "extensions/hold-price.ts", "extensions/past-days.ts", "package.json", "page/buybox.html", "page/guard.js", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md", "skills/guard-instruction/page.md"]);
+  expect(packs[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "agents/buy-box.md", "extensions/helper-name.ts", "extensions/past-days.ts", "package.json", "page/buybox.html", "page/guard.js", "prompts/featured-offer-guard.md", "skills/guard-instruction/SKILL.md", "skills/guard-instruction/page.md"]);
 }, 60_000);
 
 it("the comchatx field carries no description, which the Plugins page never draws: the card's Chinese line is about", () => {

@@ -323,7 +323,7 @@
   /** Whether the latest of these checks got no answer: what stands now is not known then, whatever one before it found. */
   const unanswered = (checks) => checks.at(-1)?.failed === true;
   /** Whether a listing may be said to be in order: every card read, none open, in the store still, its latest check answered and the Buy Box held at it, and each problem with no card here from before that check. A day not read since that check may hold a later one. */
-  const inOrder = (L) => { const last = L.checks.findLast((one) => one.won !== undefined); return !L.unread && !L.gone && !unanswered(L.checks) && last?.won === true && L.unsaid.every((at) => last.at > at) && openOf(L).length === 0 && ![...dayFiles].some(([date, files]) => date >= last.at.toISOString().slice(0, 10) && files.some((file) => !kept.has(file))); };
+  const inOrder = (L) => { if (G.off) return false; const last = L.checks.findLast((one) => one.won !== undefined); return !L.unread && !L.gone && !unanswered(L.checks) && last?.won === true && L.unsaid.every((at) => last.at > at) && openOf(L).length === 0 && ![...dayFiles].some(([date, files]) => date >= last.at.toISOString().slice(0, 10) && files.some((file) => !kept.has(file))); };
   const isShare = (share) => typeof share === "number" && share >= 0 && share <= 100;
   /** The facts of a file by listing: a line a fact, a check's finding or a day's share. A line that is not one, as a check cut off leaves, is passed over. */
   function factsOf(raw) {
@@ -522,11 +522,11 @@
   /** A card of what cx asks as it sets a guard up, by its file's name, as the skill has it; a run of the helper's; and a task's card. */
   const SETUP = /(?:^|\/)\d{8}-\d{6}-buybox-setup-[a-z0-9-]+\.md$/i, RUN = /^\d{8}-\d{6}-buy-box-subagent-[\w-]+\.md$/, TASK = /^schedule-.+\.md$/;
   /**
-   * `rules`: the helper's 指令 are written; `tasks`: its tasks, each by its file, name and schedule; `run`: when its run under way began; `setups`: the cards cx still
+   * `rules`: the helper's 指令 are written; `tasks`: its tasks, each by its file, name and schedule; `off`: none of them is switched on, so nobody checks; `run`: when its run under way began; `setups`: the cards cx still
    * asks on; `last`: the newest card the Inbox made of a run on this page's words, one that stopped (`ended`) or cx's answer, with those words.
    * `known` once they are read.
    */
-  const G = { known: false, rules: false, tasks: [], run: undefined, setups: [], mine: new Set(), last: undefined };
+  const G = { known: false, off: false, rules: false, tasks: [], run: undefined, setups: [], mine: new Set(), last: undefined };
   let inboxRows = [];
   /** What this page sent, while it is open: `begun` once the board said that cx is at work on it. */
   let sent;
@@ -545,7 +545,9 @@
     G.mine = [...read].reverse().reduce((mine, { file, head }) => { let from; try { from = JSON.parse(head.about); } catch { /* it names none */ } return SETUP.test(file) || from?.tab === HERE || (from?.tab === INBOX && mine.has(from.card)) ? mine.add(file) : mine; }, new Set());
     G.setups = read.filter(({ file, head }) => G.mine.has(file) && (SETUP.test(file) || head.asks === "true" || head.questions !== undefined) && !DONE.has(head.done)).map(({ file }) => file);
     const list = async (tab) => (reached(tab) ? ask(() => board.list({ tab })) : []);
-    G.tasks = (await headsOf(TASKS, (await list(TASKS)).filter((row) => TASK.test(row.file)))).filter(({ head }) => head.runner === HERE).map(({ file, head }) => `${file} ${head.name} ${head.schedule}`);
+    const tasks = (await headsOf(TASKS, (await list(TASKS)).filter((row) => TASK.test(row.file)))).filter(({ head }) => head.runner === HERE);
+    G.tasks = tasks.map(({ file, head }) => `${file} ${head.name} ${head.schedule}`);
+    G.off = reached(TASKS) && tasks.every(({ head }) => head.enabled === "false");
     // A guard that stands, and nothing sent from here: its files alone say the rest.
     if (sent === undefined && !ours() && S.listings.some((L) => L.checks.length > 1)) { G.run = undefined; G.known = true; return; }
     const helpers = await list(HELPERS);
@@ -1338,7 +1340,7 @@
     made.push(total);
     // With no store nothing of Amazon's percentage can come: its figure and strip give way to what a store would bring.
     const noStore = all.length > 0 && all.every((L) => L.alone) && board.context?.connected?.[AMAZON] !== true;
-    fill(v, "figures", [h("dl", { class: "bp-figures" }, noStore || v.store !== undefined ? undefined : figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole && (all.length > 0 || !v.all) ? String(all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.said ? String(openOnes.length + setups.length) : "—")))]);
+    fill(v, "figures", [h("dl", { class: "bp-figures" }, noStore || v.store !== undefined ? undefined : figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole && (all.length > 0 || !v.all) ? String(G.off ? 0 : all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.said ? String(openOnes.length + setups.length) : "—")))]);
     fill(v, "days", [noStore ? h("p", { class: "bb-quiet" }, W.storeWould()) : all.length > 0 || v.all ? total.card : undefined]);
     // On a page of another tab that names no part of the Inbox's, no problem can be read, and none is said to be handled.
     const unread = elsewhere() && !inboxOn();
