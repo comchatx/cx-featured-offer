@@ -3,14 +3,14 @@
 ## 0.20.0
 
 - When a listing's latest check got no answer, for example because Amazon no longer accepts the store's authorization, the page no longer counts it as guarded. It counts again once a check gets an answer.
-- A new guard makes its first check as soon as cx has finished setting it up. Before, it waited for its first usual time, and the page stayed empty until then. The usual times stay as they are.
-- This holds where no check was ever recorded on your board and cx has not already started one. Listings you add later wait for their usual time, and so does a new guard where cx was restarted while setting it up.
-- While the page reads what cx has just set up, it no longer goes back for a moment to the box that asks what to guard.
+- When you set up a new guard, cx now starts the first check as soon as the setup is done. Before, the first check waited for the scheduled time, and the page stayed empty until then. The schedule itself has not changed.
+- The first check still waits for the scheduled time if your board already has a check on record, if cx Helpers is not installed, if the guard was set up paused or to run only once, or if cx restarted during the setup. Listings you add later wait for the scheduled time too.
+- While the page loads what cx has just set up, it no longer flashes back to the box that asks what to guard.
 
-- listing 最近一次检查没有得到答复时，比如亚马逊不再接受店铺的授权，页面不再把它算进「守护中的 listing」。之后有一次检查得到答复，就会重新算进去。
-- 新的守护设好后，cx 会马上做第一次检查。以前要等到第一个定时的时间，这之前页面一直是空的。原来定的时间不变。
-- 只有看板上从来没有过检查记录、cx 也还没有开始检查时才会这样。以后再加的 listing 等到定时的时间再查；设置守护的途中 cx 重启过的，也是这样。
-- 页面读取 cx 刚设好的内容时，不会再有一瞬间跳回询问要守护什么的输入框。
+- listing 最近一次检查没有得到答复时，比如亚马逊不再接受店铺的授权，页面不再把它算进守护中的 listing。等到有一次检查得到答复，再重新算进去。
+- 新的守护设好后，cx 会马上开始第一次检查。以前要等到定时任务的时间才检查，在那之前页面一直是空的。定时任务的时间没有变。
+- 有几种情况，第一次检查还是要等到定时任务的时间：看板上已经有检查记录，没有安装「cx 帮手」，守护设成了暂停或只运行一次，或者设置途中 cx 重启过。以后再添加的 listing，也是到了时间才检查。
+- 页面载入 cx 刚设好的内容时，不会再闪回询问要守护什么的输入框。
 
 ## 0.19.0
 
