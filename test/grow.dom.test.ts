@@ -445,3 +445,17 @@ it("beside the sentence on what a store would bring stands 连接店铺 while th
   open({ ...stands, own: line(ago(30)) }, { connected: { "cx-amazon-sp-api": false } }); await settle();
   expect(quiet()).toBeNull();
 });
+
+it("守护中 leaves out a listing whose latest check got no answer, by the ✓'s own judgement, until one is answered again; one never checked counts", async () => {
+  const count = () => [...document.querySelectorAll(".bp-figure")].find((one) => one.textContent!.includes("守护中"))!.querySelector("dd")!.textContent, ticks = () => document.querySelectorAll('article.bb-card .bs-icon[data-k="ok"]').length;
+  const two = (more: object): Files => merged(line(ago(60)), line(ago(60), { asin: "B000000002", sku: "TRAY" }), line(ago(30), { asin: "B000000002", sku: "TRAY" }), line(ago(30), more)), failed = { won: undefined, by: undefined, failed: "invalid_grant" };
+  const { world, tell } = open({ own: two({}), helpers: RULES, "background-tasks": task("a") }); await settle();
+  expect([count(), ticks()]).toEqual(["2", 2]);
+  world.own = two(failed); await tell("files");
+  expect([count(), ticks()]).toEqual(["1", 1]);
+  world.own = merged(two(failed), line(ago(1))); await tell("files");
+  expect([count(), ticks()]).toEqual(["2", 2]);
+  const day = ago(1440).toISOString().slice(0, 10), share: Files = { [`shares/${day.slice(0, 7)}.jsonl`]: `${JSON.stringify({ day, marketplace: US, asin: "B000000001", share: 90 })}\n` };
+  open({ own: share, helpers: RULES, "background-tasks": task("a") }); await settle();
+  expect(count()).toBe("1");
+});

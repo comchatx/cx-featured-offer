@@ -1342,7 +1342,7 @@
     made.push(total);
     // With no store nothing of Amazon's percentage can come: its figure and strip give way to what a store would bring.
     const noStore = all.length > 0 && all.every((L) => L.alone) && board.context?.connected?.[AMAZON] !== true;
-    fill(v, "figures", [h("dl", { class: "bp-figures" }, noStore || v.store !== undefined ? undefined : figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole && (all.length > 0 || !v.all) ? String(G.off ? 0 : all.filter((one) => !one.gone).length) : "—")), figure(W.todo(), h("dd", {}, S.said ? String(openOnes.length + setups.length) : "—")))]);
+    fill(v, "figures", [h("dl", { class: "bp-figures" }, noStore || v.store !== undefined ? undefined : figure(W.share(), shareFigure), figure(W.guarded(), h("dd", {}, S.whole && (all.length > 0 || !v.all) ? String(G.off ? 0 : all.filter((one) => !one.gone && !unanswered(one.checks)).length) : "—")), figure(W.todo(), h("dd", {}, S.said ? String(openOnes.length + setups.length) : "—")))]);
     // One key for as long as the view lives, so the keyboard stays on it over a draw.
     const way = noStore && unlinked() ? (v.way ??= toStore()) : undefined;
     if (way) way.textContent = W.connect();
