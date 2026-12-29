@@ -446,7 +446,7 @@ it("beside the sentence on what a store would bring stands 连接店铺 while th
   expect(quiet()).toBeNull();
 });
 
-it("守护中 leaves out a listing whose latest check got no answer, by the ✓'s own judgement, until one is answered again; one never checked counts", async () => {
+it("守护中 leaves out a listing whose latest check got no answer, until one is answered again; one never checked counts", async () => {
   const count = () => [...document.querySelectorAll(".bp-figure")].find((one) => one.textContent!.includes("守护中"))!.querySelector("dd")!.textContent, ticks = () => document.querySelectorAll('article.bb-card .bs-icon[data-k="ok"]').length;
   const two = (more: object): Files => merged(line(ago(60)), line(ago(60), { asin: "B000000002", sku: "TRAY" }), line(ago(30), { asin: "B000000002", sku: "TRAY" }), line(ago(30), more)), failed = { won: undefined, by: undefined, failed: "invalid_grant" };
   const { world, tell } = open({ own: two({}), helpers: RULES, "background-tasks": task("a") }); await settle();
@@ -458,4 +458,16 @@ it("守护中 leaves out a listing whose latest check got no answer, by the ✓'
   const day = ago(1440).toISOString().slice(0, 10), share: Files = { [`shares/${day.slice(0, 7)}.jsonl`]: `${JSON.stringify({ day, marketplace: US, asin: "B000000001", share: 90 })}\n` };
   open({ own: share, helpers: RULES, "background-tasks": task("a") }); await settle();
   expect(count()).toBe("1");
+});
+
+it("守护中 counts a listing the store never answered for and another source does, in either order of a day's lines and with no ✓; once the store has answered, its refusal takes the listing out though the source goes on", async () => {
+  const count = () => [...document.querySelectorAll(".bp-figure")].find((one) => one.textContent!.includes("守护中"))!.querySelector("dd")!.textContent, ticks = () => document.querySelectorAll('article.bb-card .bs-icon[data-k="ok"]').length;
+  const refused = (days: number) => line(ago(days * 1440 + 30), { won: undefined, by: undefined, failed: "out_of_scope" }), found = (days: number) => line(ago(days * 1440 + 30), { source: "shelfglass", looked: ago(days * 1440 + 40).toISOString() });
+  const noStore = { connected: { "cx-amazon-sp-api": false } }, days = [2, 1, 0];
+  for (const own of [merged(...days.flatMap((n) => [refused(n), found(n)])), merged(...days.flatMap((n) => [found(n), refused(n)]))]) {
+    open({ own, helpers: RULES, "background-tasks": task("a") }, noStore); await settle();
+    expect([count(), ticks()]).toEqual(["1", 0]);
+    open({ own: merged(line(ago(3 * 1440)), own), helpers: RULES, "background-tasks": task("a") }); await settle();
+    expect([count(), ticks()]).toEqual(["0", 0]);
+  }
 });
