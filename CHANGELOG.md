@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.19.0
+
+- Versions 0.15.0 to 0.18.0 kept a second copy of every message you sent cx, whatever it was about, in the file `buy-box/.said.jsonl` in your board's folder. The file was never cleared, and it stayed when the plugin was removed. After you update to 0.19.0, it is deleted the next time cx starts. The daily copies of cx's computer can hold it for up to 7 more days.
+- If you had one of those versions and removed the plugin, the file is still there. You can ask cx to delete it.
+- The program that used that file is gone too. When you had said something in the chat and the Instructions (指令) had not been changed since, it held price changes back. Now only the Instructions decide whether a price may change. This rests on cx and the helper reading them and keeping to them; no program enforces it.
+- If you have told cx in the chat not to change prices, tell it again after you update, then check that the helper's Instructions say so.
+- When none of the guard's scheduled tasks is on, the page now says that 0 listings are guarded and shows no tick beside them. Until now it went on counting every listing it had ever checked. The strips of days and the percentages stay.
+- With no store connected and listings known only from other data sources, the page now has a Connect my store button under the sentence on what connecting would bring. It opens Amazon SP-API's settings; if you don't have that plugin yet, you can install it there. Until now there was only the sentence.
+
+- 0.15.0 到 0.18.0 版把你发给 cx 的每条消息，不管说的是什么，都另外存了一份，放在看板文件夹的 `buy-box/.said.jsonl` 里。这个文件一直没有清理过，移除插件后也还在。更新到 0.19.0 后，cx 下次启动时会删除它。cx 的电脑每天的备份里，最多还会留 7 天。
+- 装过这几版、后来移除了插件的，这个文件还在，可以请 cx 删除。
+- 用到这个文件的那段程序也去掉了。以前，你在对话里说过话、指令还没有跟着改，它就会拦住改价。现在能不能改价只看指令，靠 cx 和帮手自己读、自己遵守，没有程序拦着。
+- 在对话里跟 cx 说过别改价的，更新后请再说一次，再看一眼帮手的指令里有没有写上。
+- 守护的定时任务一个都没开时，页面现在写明守护中的 listing 是 0 个，也不再打勾。以前只要检查过的都会一直算进去。日期条和百分比不变。
+- 没有连接店铺、listing 的数据只来自别的数据源时，页面上说明连接店铺有什么用的那句话下面，现在多了「连接店铺」按钮。点击后打开「亚马逊卖家接口」的设置；还没装这个插件的，可以在那里安装。以前只有那句话。
+
 ## 0.18.0
 
 - When a listing has lost the Buy Box, the helper is now asked to name on its card the price of the seller who holds it now and how they deliver, as far as Amazon gives them, and to put a new holder's line in place of the old. Up to 0.17.0 nothing asked for the delivery. This rests on the helper reading and keeping to it; no program enforces it. In our trial, six made-up shops and one model, 22 cards ought to have named the other seller's delivery, and 17 did. The five that did not were all in one shop; two of them said the shipping was not in Amazon's answer, which was not so.
@@ -21,7 +37,8 @@
 - Held: a change of a listing or a feed that the helper sends as a command, also where the command does not show for certain what it changes. Where what you said cannot be read, could not be written down, or it is not known whose guard it is, the change is refused, and the helper is asked to tell you.
 - Once your wish stands in the Instructions, the program lets go: from then on the helper has to keep to it by reading it there, and the program does not enforce it.
 - Not held: a change sent from inside a script file; what cx itself changes in the chat; a wish written into the Instructions wrongly, or left out as something else was written there; a sentence the helper wrongly takes for one that has nothing to do with the guard; an answer you gave on a question card in the chat; what you said before this version was installed; what a colleague said about the same store; and what you said before, if the record of it was lost between two sessions.
-- For this the package keeps what you write in the chat in a file on your board, `buy-box/.said.jsonl`.
+- For this the package keeps a second copy of every message you send cx, whatever it is about, in the file `buy-box/.said.jsonl` in your board's folder. The file is never cleared, and it stays when the plugin is removed. Version 0.19.0 deletes it.
+- 为此，插件会把你发给 cx 的每条消息，不管说的是什么，都另外存一份，放在看板文件夹的 `buy-box/.said.jsonl` 里。这个文件不会清理，移除插件后也还在。0.19.0 版会删除它。
 
 ## 0.14.0
 

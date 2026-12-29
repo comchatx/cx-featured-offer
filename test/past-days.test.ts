@@ -187,3 +187,17 @@ it("does nothing in a helper's own process, and in cx's begins at the session's 
   extension({ on } as never);
   expect(on.mock.calls.map(([name]) => name as string)).toEqual(["session_start", "session_shutdown"]);
 });
+
+it("deletes at cx's start what 0.15.0 to 0.18.0 kept of the chat, and nothing else, also where only some of it stands", () => {
+  vi.stubEnv("PI_SUBAGENT_CHILD", ""); vi.stubEnv("CX_PERSON_FACTS", `Their board directory is ${join(tree, "board", "p1")}/.`);
+  const other = join(tree, "board", "p2", "buy-box"), left = (): string[] => [...readdirSync(dir), ...readdirSync(tree)].sort();
+  mkdirSync(other, { recursive: true }); writeFileSync(join(other, ".said.jsonl"), "theirs");
+  check("B000000001"); const stands = left();
+  const start = (): void => { const on = new Map<string, (...of: unknown[]) => void>(); extension({ on: (name: string, run: (...of: unknown[]) => void) => on.set(name, run), exec: vi.fn() } as never); on.get("session_start")!({}, { cwd: tree }); on.get("session_shutdown")!(); };
+  for (const old of [[join(dir, ".said.jsonl"), join(dir, ".said-apart"), join(tree, ".guard-said-lost")], [join(dir, ".said-apart")], []]) {
+    for (const one of old) writeFileSync(one, "words");
+    start();
+    expect(left()).toEqual(stands);
+  }
+  expect(readFileSync(join(other, ".said.jsonl"), "utf8")).toBe("theirs");
+});
