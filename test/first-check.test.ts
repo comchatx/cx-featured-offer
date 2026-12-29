@@ -5,7 +5,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import extension from "../extensions/first-check.js";
 import { scratch } from "./pi.js";
 
-type Made = { id?: unknown; name?: string; type?: string; enabled?: boolean };
 let tree = "", asked: unknown[] = [];
 let on: Record<string, (event: object, ctx: object) => void> = {}, bus: Record<string, (data: unknown) => void> = {};
 const load = (): void => {
@@ -13,8 +12,10 @@ const load = (): void => {
   extension({ on: (name: string, does: never) => { on[name] = does; }, events: { on: (name: string, does: never) => { bus[name] = does; }, emit: (name: string, data: unknown) => { asked.push([name, data]); } } } as unknown as ExtensionAPI);
 };
 const PROMPT = "helper: buy-box\n\nBuy Box check of B000000001.\nTwo lines.";
-const tool = (toolName: string, input: object, task?: Made): void => on["tool_result"]!({ toolName, input, details: task === undefined ? undefined : { task } }, {});
-const make = (task: Made = {}, prompt = PROMPT): void => tool("scheduler_create", { prompt }, { id: "t1", name: "Buy Box guard", type: "cron", enabled: true, ...task });
+/** A tool's end as pi says it, with the scheduler's own answers: a task made or changed, a deletion, or none where it was refused. */
+const tool = (toolName: string, input: object, details?: object): void => on["tool_result"]!({ toolName, input, details }, {});
+const make = (more: object = {}, id = "t1"): void => tool("scheduler_create", { name: "Buy Box guard", type: "cron", schedule: "0 * * * *", prompt: PROMPT, ...more }, { task: { id, enabled: true, type: "cron", prompt: PROMPT, ...more }, truncated: false });
+const change = (more: object, id = "t1"): void => tool("scheduler_update", { taskId: id, ...more }, { task: { id, enabled: true, type: "cron", prompt: PROMPT, ...more }, truncated: false });
 const rest = (): void => on["agent_settled"]!({}, { cwd: tree });
 const due = (key: string): void => bus["cx-schedule:due:v1"]!({ version: 1, key, prompt: PROMPT });
 const JOB = ["cx-subagents:run:v1", { version: 1, agent: "buy-box", key: "t1", name: "Buy Box guard", task: "Buy Box check of B000000001.\nTwo lines." }];
@@ -50,13 +51,31 @@ it("a board with a check on record gets none, whatever its day; the shares and w
   expect(asked).toHaveLength(1);
 });
 
-it("a task that is another's, paused, for once, or not made, and new hours for one that stands, ask for none", () => {
-  for (const prompt of ["Check the Buy Box.", "helper: writer\nx", "helper: buy-box", "Say helper: buy-box\nx"]) make({}, prompt);
-  make({ enabled: false }); make({ type: "once" });
-  tool("scheduler_create", { prompt: PROMPT });
-  tool("scheduler_update", { taskId: "t1", prompt: PROMPT, schedule: "0 9 * * *" }, { id: "t1", type: "cron", enabled: true });
+it("a task that is another's, paused, for once, or not made, and a change to one that stands, ask for none", () => {
+  for (const prompt of ["Check the Buy Box.", "helper: writer\nx", "helper: buy-box", "Say helper: buy-box\nx"]) make({ prompt });
+  make({ enabled: false }, "t2"); make({ type: "once" }, "t3");
+  tool("scheduler_create", { type: "cron", prompt: PROMPT }, { error: "no such time", truncated: false });
+  change({ prompt: PROMPT, enabled: true, schedule: "0 9 * * *" }, "t4");
   rest();
   expect(asked).toEqual([]);
+});
+
+it("a task cx changes before it comes to rest is asked for as it stands then: switched off or deleted, none; in other words or under another name, those; switched on again, one", () => {
+  make(); change({ enabled: false }); rest();
+  make(); tool("scheduler_delete", { taskId: "t1" }, { taskId: "t1", deleted: true, truncated: false }); rest();
+  expect(asked).toEqual([]);
+  make(); change({ prompt: "helper: buy-box\nBuy Box check of B000000002." }); change({ name: "Another" }); rest();
+  expect(asked).toEqual([[JOB[0], { ...(JOB[1] as object), name: "Another", task: "Buy Box check of B000000002." }]]);
+  load(); make({ enabled: false }); change({ enabled: true }); rest();
+  expect(asked).toEqual([JOB]);
+  load(); make(); change({ prompt: "Check the Buy Box." }); rest();
+  load(); make(); make({ prompt: "helper: buy-box\nx" }, "t2"); tool("scheduler_delete", { taskId: "t2" }, { taskId: "t2", deleted: true, truncated: false }); rest();
+  expect(asked).toEqual([JOB]);
+});
+
+it("a task too long for the scheduler's answer, which then holds its id alone, is asked for in cx's own words", () => {
+  tool("scheduler_create", { name: "Buy Box guard", type: "cron", schedule: "0 * * * *", prompt: PROMPT }, { task: { id: "t1", truncated: true }, truncated: true }); rest();
+  expect(asked).toEqual([JOB]);
 });
 
 it("a board that is not known, and a helper's own process, ask for none", () => {
