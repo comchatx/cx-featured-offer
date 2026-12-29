@@ -408,3 +408,19 @@ it("with no task of the guard's switched on 守护中 says 0 and no listing has 
   open({ ...stands, "background-tasks": off("a") }, { reaches: ["inbox", "helpers"] }); await settle();
   expect(says()).toEqual(["1", "ok", true]);
 });
+
+it("beside the sentence on what a store would bring stands 连接店铺 while the board says none is connected: it opens that plugin's settings, keeps the keyboard over a draw, and goes by itself; with checks of the shop's own there is neither", async () => {
+  const known = (more: object): Files => line(ago(30), { sku: undefined, source: "亚马逊商品页", looked: ago(30).toISOString(), ...more }), stands = { own: known({}), helpers: RULES, "background-tasks": task("a") };
+  const quiet = () => $(".bb-quiet"), key = () => quiet()?.nextElementSibling as HTMLButtonElement | null | undefined;
+  const { board, tell } = open(stands, { connected: { "cx-amazon-sp-api": false } }); await settle();
+  expect([quiet()!.textContent!.startsWith("连接店铺后"), key()!.textContent]).toEqual([true, "连接店铺"]);
+  key()!.click(); key()!.focus(); const was = key();
+  expect([board.settings.mock.calls, board.send.mock.calls.length]).toEqual([[["cx-amazon-sp-api"]], 0]);
+  await tell("files");
+  expect([key() === was, document.activeElement === was]).toEqual([true, true]);
+  board.context["connected"] = { "cx-amazon-sp-api": true }; await tell("context");
+  expect(quiet()).toBeNull();
+  for (const connected of [undefined, {}]) { open(stands, { connected }); await settle(); expect([quiet() !== null, key() ?? null]).toEqual([true, null]); }
+  open({ ...stands, own: line(ago(30)) }, { connected: { "cx-amazon-sp-api": false } }); await settle();
+  expect(quiet()).toBeNull();
+});
