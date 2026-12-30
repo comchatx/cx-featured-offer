@@ -346,45 +346,6 @@ it("one store in two marketplaces has a fold for each", async () => {
   expect([...document.querySelectorAll(".bb-fold")].map((one) => one.getAttribute("aria-label")!.split("，")[0])).toEqual(["Example Shop · 加拿大站", "Example Shop · 美国站"]);
 });
 
-it("a listing held on none of its days on record says so, and that another seller holds it only where the last check found one; one day says nothing", async () => {
-  for (const [last, words] of [[{ won: false, by: "Them" }, "有记录的 2 天都未持有，目前由其他卖家持有"], [{ won: false, by: undefined }, "有记录的 2 天都未持有"], [{ won: true }, undefined]] as const) {
-    open({ own: merged(line(ago(60 * 48), { won: false, by: "Them" }), line(ago(0), last)) });
-    await settle();
-    expect($("article.bb-card > .bb-line")?.textContent, JSON.stringify(last)).toBe(words);
-  }
-  open({ own: line(ago(0), { won: false, by: "Them" }) });
-  await settle();
-  expect($("article.bb-card > .bb-line")).toBeNull();
-});
-
-it("an older day, or a month of Amazon's figures, that is not read holds the words back too", async () => {
-  const lost = { won: false, by: "Them" }, oldest = line(ago(60 * 72), lost), month = `shares/${ago(60 * 72).toISOString().slice(0, 7)}.jsonl`;
-  const own = merged(oldest, line(ago(60 * 48), lost), line(ago(0), lost));
-  for (const [files, file] of [[own, Object.keys(oldest)[0]!], [{ ...own, [month]: `${JSON.stringify({ day: ago(60 * 72).toISOString().slice(0, 10), marketplace: US, asin: "B000000001", sku: "MUG", share: 40 })}\n` }, month]] as const) {
-    const { refused } = open({ own: files });
-    refused.file = file;
-    await settle();
-    expect([step(), $("article.bb-card > .bb-line")], file).toEqual(["guard", null]);
-  }
-});
-
-it("nothing is said of the days held while one of them is not read, first or changed since; read, what it says counts", async () => {
-  const lost = { won: false, by: "Them" }, newest = line(ago(0)), [file] = Object.keys(newest), older = merged(line(ago(60 * 72), lost), line(ago(60 * 48), lost));
-  const first = open({ own: merged(older, newest) });
-  first.refused.file = file!;
-  await settle();
-  expect([step(), $("article.bb-card > .bb-line")]).toEqual(["guard", null]);
-  delete first.refused.file; await first.tell("files");
-  expect($("article.bb-card > .bb-line")).toBeNull();
-  // The newest day read once, then changed and refused: its old copy says nothing of now.
-  const { world, refused, tell } = open({ own: merged(older, line(ago(1), lost)) });
-  await settle();
-  expect($("article.bb-card > .bb-line")!.textContent).toBe("有记录的 3 天都未持有，目前由其他卖家持有");
-  const day = Object.keys(line(ago(1)))[0]!;
-  world.own[day] += line(ago(0))[day] ?? newest[file!]!; refused.file = day; await tell("files");
-  expect($("article.bb-card > .bb-line")).toBeNull();
-});
-
 it("with cx's computer off nothing is asked by the clock; the page reads again when the board says files changed", async () => {
   const { board, refused, tell } = open({ own: line(ago(30)) });
   refused.code = "box_not_running";

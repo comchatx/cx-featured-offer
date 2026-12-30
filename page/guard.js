@@ -209,7 +209,6 @@
     connect: () => w("Connect my store", "连接店铺"),                                 // copy, 2565 (12-24)
     handed: () => w("Sent to cx", "已交给 cx"),                                       // main board.handed, heard only
     working: () => w("cx is working", "cx 正在工作"),                                 // main cx.working, heard only
-    never: (n, other) => w(`Not held on any of the ${n} days on record${other ? ". Another seller holds it now." : ""}`, `有记录的 ${n} 天都未持有${other ? "，目前由其他卖家持有" : ""}`),   // copy, 2565 (12-24)
     example: (words) => w(`For example: ${words}`, `例如：${words}`),                 // Claude 0A8AOh+hu8
     ago: (n) => w(`${n} days ago`, `${n} 天前`),                                      // Claude QE2U/vCRbC
     today: () => w("Today", "今天"),                                                  // main sw.today
@@ -990,7 +989,7 @@
     const quote = labelled(h("button", { type: "button", class: "bb-icon bb-key", "aria-label": W.named(W.quote(), titled),
       onclick: () => void board.quote?.({ text: [L.name, L.asin, marketName(L.market)].filter((one, k, all) => all.indexOf(one) === k).join(dot), title: titled })?.catch?.(() => {}) }, icon(...QUOTE)), W.quote());
     if (opts.total) card.append(track, tip);
-    else card.append(...[h("div", { class: "bb-top" }, title, h("div", { class: "bb-end" }, dayTag, pct, quote)), L.gone ? h("p", { class: "bb-line" }, W.gone()) : neverHeld(L), h("div", { class: "bb-days" }, track), tip].filter(Boolean));
+    else card.append(...[h("div", { class: "bb-top" }, title, h("div", { class: "bb-end" }, dayTag, pct, quote)), L.gone ? h("p", { class: "bb-line" }, W.gone()) : undefined, h("div", { class: "bb-days" }, track), tip].filter(Boolean));
     // The strip of every listing is reckoned also where the page has no `days`: over the days a strip as wide as the view's first piece shows.
     const sized = () => (opts.total && !track.isConnected ? view.first : track);
     const spanNow = () => view.days ?? spanOf(sized().clientWidth);
@@ -1216,14 +1215,6 @@
     return (amazon.length > 0 ? amazon : markets.map(marketName)).join(w(", ", "、"));
   };
   const openOf = (L) => (L.gone ? [] : L.problems.filter((one) => one.done === undefined));
-  /** A listing held on none of its days on record, Amazon's and the guard's own each counted once: how many, and whether another seller holds it at the last check. One day alone says nothing, nor does a listing one of whose days is not read as it stands now. */
-  function neverHeld(L) {
-    if (!S.whole || !daysNow().every((d) => L.shares.has(keyOf(d)) || utcDates(d).flatMap((date) => dayFiles.get(date) ?? []).every(fresh))) return undefined;
-    const days = new Map([...L.shares].map(([key, share]) => [key, share > 0]));
-    for (const [key, { won }] of byDay(L).won) days.set(key, days.get(key) === true || won > 0);
-    const last = L.checks.at(-1);
-    return days.size < 2 || [...days.values()].includes(true) ? undefined : h("p", { class: "bb-line" }, W.never(days.size, last?.won === false && last.by !== undefined));
-  }
   const worstOf = (listings) => dayKind(listings.flatMap(openOf));
   const urgencyOf = (listings) => Math.max(...listings.flatMap(openOf).map((one) => one.urgency));
   const waitsFirst = (listings) => [...listings.filter((one) => S.waits.has(one.file)), ...listings.filter((one) => !S.waits.has(one.file))];
