@@ -946,7 +946,7 @@ it("a task row's ▶, switch and × each send the scheduler's cron once, through
 });
 
 it("a load asks for its tab, the Inbox, 定时任务 and 帮手 together, before any of them has answered, each once", async () => {
-  const { board } = open({}, {}, "zh", 400, 0, { reaches: [INBOX, "background-tasks", "helpers"] });
+  const { board } = open({}, {}, "zh", 400, 0, { helpers: {}, reaches: [INBOX, "background-tasks", "helpers"] });
   expect(board.read).not.toHaveBeenCalled();
   expect(board.list.mock.calls.map(([given]) => given?.tab ?? "own").sort()).toEqual(["background-tasks", "helpers", INBOX, "own"].sort());
   await settle();
