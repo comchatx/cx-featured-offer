@@ -945,6 +945,14 @@ it("a task row's ▶, switch and × each send the scheduler's cron once, through
   expect(board.command.mock.calls.filter(([name]) => name === "cron").map(([, args]) => args)).toEqual(["run t1", "disable t1", "delete t1"]);
 });
 
+it("a load asks for its tab, the Inbox, 定时任务 and 帮手 together, before any of them has answered, each once", async () => {
+  const { board } = open({}, {}, "zh", 400, 0, { helpers: {}, reaches: [INBOX, "background-tasks", "helpers"] });
+  expect(board.read).not.toHaveBeenCalled();
+  expect(board.list.mock.calls.map(([given]) => given?.tab ?? "own").sort()).toEqual(["background-tasks", "helpers", INBOX, "own"].sort());
+  await settle();
+  expect(board.list.mock.calls.filter(([given]) => given?.tab === "background-tasks")).toHaveLength(1);
+});
+
 it("where the board lets the page reach no 帮手 tab, the page draws as it does without the card: no place kept, 添加守护 alone in its piece, nothing asked of 帮手", async () => {
   for (const reaches of [[], ["inbox"], "helpers", null]) {
     const { board } = open(GUARDED, {}, "zh", 400, 0, { helpers: Object.fromEntries([helperFile(["A"])]), reaches });

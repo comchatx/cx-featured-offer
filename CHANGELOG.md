@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.19.1
+
+- When you load the page again, it asks for all of its lists at once. Until now it waited for each one before it asked for the next.
+- The line on a listing's card that said it was "Not held on any of the days on record" is gone. The strip of days and the percentage stay.
+
+- 重新加载这一页时，几份列表现在同时去取。以前是取完一份再取下一份。
+- 商品卡片上「有记录的 N 天都未持有」那一行去掉了。每天的色条和百分比还在。
+
 ## 0.19.0
 
 - Versions 0.15.0 to 0.18.0 kept a second copy of every message you sent cx, whatever it was about, in the file `buy-box/.said.jsonl` in your board's folder. The file was never cleared, and it stayed when the plugin was removed. After you update to 0.19.0, it is deleted the next time cx starts. The daily copies of cx's computer can hold it for up to 7 more days.
