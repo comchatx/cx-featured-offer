@@ -539,21 +539,24 @@
     return heads.get(key);
   }));
   const wordsIn = (value) => { try { const all = JSON.parse(value); return Array.isArray(all) ? all.filter((one) => typeof one === "string" && one.trim() !== "") : []; } catch { return []; } };
-  async function readSteps() {
+  /** A guard that stands, and nothing sent from here: its files and its tasks alone say the rest. */
+  const stands = () => sent === undefined && !ours() && S.listings.some((L) => L.checks.length > 1);
+  /** The files of a tab the page reaches, asked for as a load begins; one the board refused is told to whoever waits for it. */
+  const listOf = (tab) => { const rows = reached(tab) ? ask(() => board.list({ tab })) : Promise.resolve([]); rows.catch(() => {}); return rows; };
+  async function readSteps(lists) {
     const rows = inboxOn() ? inboxRows : [], none = S.listings.length === 0, newest = (some) => some.sort((a, b) => (a.file < b.file ? 1 : -1));
     // The questions of this page: by the file's name, or where `about` names this page or a card of it that was answered. The Inbox names every answer's card alike, so its newest are read; beside a guard that stands, one that cannot be read is passed over.
     const read = (await Promise.all(newest(rows.filter((row) => /\.md$/i.test(row.file) && !CARD.test(row.file))).filter((row, n) => n < 24 || SETUP.test(row.file)).map((row) => headsOf(INBOX, [row]).catch((error) => { if (none || SETUP.test(row.file)) throw error; return []; })))).flat();
     G.mine = [...read].reverse().reduce((mine, { file, head }) => { let from; try { from = JSON.parse(head.about); } catch { /* it names none */ } return SETUP.test(file) || from?.tab === HERE || (from?.tab === INBOX && mine.has(from.card)) ? mine.add(file) : mine; }, new Set());
     G.setups = read.filter(({ file, head }) => G.mine.has(file) && (SETUP.test(file) || head.asks === "true" || head.questions !== undefined) && !DONE.has(head.done)).map(({ file }) => file);
-    const list = async (tab) => (reached(tab) ? ask(() => board.list({ tab })) : []);
-    const tasks = (await headsOf(TASKS, (await list(TASKS)).filter((row) => TASK.test(row.file)))).filter(({ head }) => head.runner === HERE);
+    const tasks = (await headsOf(TASKS, (await lists.tasks).filter((row) => TASK.test(row.file)))).filter(({ head }) => head.runner === HERE);
     G.tasks = tasks.map(({ file, head }) => `${file} ${head.name} ${head.schedule}`);
     G.off = reached(TASKS) && tasks.every(({ head }) => head.enabled === "false");
-    // A guard that stands, and nothing sent from here: its files alone say the rest.
-    if (sent === undefined && !ours() && S.listings.some((L) => L.checks.length > 1)) { G.run = undefined; G.known = true; return; }
-    const helpers = await list(HELPERS);
-    G.rules = (await headsOf(HELPERS, helpers.filter((row) => row.file === `agent-${HERE}.md`))).some((one) => one.written);
-    G.run = (await headsOf(HELPERS, newest(helpers.filter((row) => RUN.test(row.file))).slice(0, 1))).filter(({ head }) => head.state === "working" || head.state === "waiting").map(({ head }) => Date.parse(head.at))[0];
+    if (stands()) { G.run = undefined; G.known = true; return; }
+    const helpers = await (lists.helpers ?? listOf(HELPERS));
+    const [rules, run] = await Promise.all([helpers.filter((row) => row.file === `agent-${HERE}.md`), newest(helpers.filter((row) => RUN.test(row.file))).slice(0, 1)].map((some) => headsOf(HELPERS, some)));
+    G.rules = rules.some((one) => one.written);
+    G.run = run.filter(({ head }) => head.state === "working" || head.state === "waiting").map(({ head }) => Date.parse(head.at))[0];
     if (none || sent !== undefined) {
       const said = read.filter(({ file }) => !SETUP.test(file)).map(({ file, head }) => ({ file, words: wordsIn(head.asked).at(-1)?.trim(), about: head.about, ended: head.ended !== undefined, done: DONE.has(head.done) }));
       // `about` names the page the words came from. Sent again from the Inbox they name it and no card, as nothing else sent there does.
@@ -583,6 +586,7 @@
         again = false;
         const every = readAll;
         readAll = false;
+        const lists = { tasks: listOf(TASKS), helpers: stands() ? undefined : listOf(HELPERS), inbox: inboxOn() ? listOf(INBOX) : undefined };
         let rows;
         try { rows = await ask(() => (elsewhere() ? board.list({ tab: HERE }) : board.list())); } catch (error) { readAgain(error); continue; }
         rows = rows.filter((row) => DAY.test(row.file) || MONTH.test(row.file) || isOlder(row.file));
@@ -598,8 +602,8 @@
         const take = (file) => (!every && fresh(file) ? Promise.resolve() : keepFile(file).then(took, (error) => { refused = error; }));
         // The problems' cards, the newest first: the Inbox is listed once a load, and a card read again only where that list says it changed.
         const readCards = async () => {
-          if (!inboxOn()) return;
-          try { inboxRows = await ask(() => board.list({ tab: INBOX })); inbox = new Map(inboxRows.filter((row) => CARD.test(row.file)).map((row) => [row.file, row.modified])); behind = true; } catch (error) { refused = error; return; }
+          if (lists.inbox === undefined) return;
+          try { inboxRows = await lists.inbox; inbox = new Map(inboxRows.filter((row) => CARD.test(row.file)).map((row) => [row.file, row.modified])); behind = true; } catch (error) { refused = error; return; }
           for (const file of [...cards.keys()]) if (!inbox.has(file)) cards.delete(file);
           await Promise.all([...inbox].sort(([a], [b]) => (a < b ? 1 : -1)).map(async ([file, modified]) => {
             if (!every && cards.get(file)?.modified === modified) return;
@@ -616,7 +620,7 @@
         assemble();
         const past = new Set(S.listings.flatMap((L) => days.filter(({ key }) => !L.shares.has(key)).flatMap(({ dates }) => dates)));
         await Promise.all([reading, ...[...past].sort().reverse().flatMap((date) => dayFiles.get(date) ?? []).filter((file) => !needed.includes(file)).map(take)]);
-        try { await readSteps(); } catch (error) { refused = error; }
+        try { await readSteps(lists); } catch (error) { refused = error; }
         if (refused) readAgain(refused); else { clearTimeout(againTimer); againTimer = undefined; changed = false; }
         drawNow();
         count("loads", ++loads);
